@@ -105,11 +105,15 @@ func (s *ProjectsService) GetProjects(ctx context.Context) ([]*projsvc.ProjectFu
 	}
 
 	// Combine base and settings to get the full project data
+	anonymous := isAnonymous(ctx)
 	projectsFull := []*projsvc.ProjectFull{}
 	for uid, projectBase := range projectsBaseMap {
 		projectSettings := projectsSettingsMap[uid] // May be nil if settings don't exist
 		projectFull := ConvertToProjectFull(projectBase, projectSettings)
 		if projectFull != nil {
+			if anonymous {
+				redactProjectFullForAnonymous(projectFull)
+			}
 			projectsFull = append(projectsFull, projectFull)
 		}
 	}
@@ -314,6 +318,9 @@ func (s *ProjectsService) GetOneProjectBase(ctx context.Context, payload *projsv
 	}
 
 	project := ConvertToServiceProjectBase(projectDB)
+	if isAnonymous(ctx) {
+		redactProjectBaseForAnonymous(project)
+	}
 
 	revisionStr := strconv.FormatUint(revision, 10)
 

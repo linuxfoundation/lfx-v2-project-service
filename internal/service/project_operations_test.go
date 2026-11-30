@@ -25,11 +25,44 @@ import (
 func TestProjectsService_GetProjects(t *testing.T) {
 	tests := []struct {
 		name        string
+		principal   string
 		setupMocks  func(*domainmocks.MockProjectRepository, *domainmocks.MockMessageBuilder)
 		expectedLen int
 		wantErr     bool
 		expectedErr error
+		validate    func(*testing.T, []*projsvc.ProjectFull)
 	}{
+		{
+			name:      "anonymous caller gets restricted fields redacted",
+			principal: constants.AnonymousPrincipal,
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				mockRepo.On("ListAllProjects", mock.Anything).Return(
+					[]*models.ProjectBase{anonymousRedactionTestProject()},
+					[]*models.ProjectSettings{{UID: anonymousRedactionTestProject().UID, MissionStatement: "Mission"}},
+					nil,
+				)
+			},
+			expectedLen: 1,
+			validate: func(t *testing.T, projects []*projsvc.ProjectFull) {
+				assertProjectFullRedacted(t, projects[0], true)
+				assert.Equal(t, "Mission", *projects[0].MissionStatement)
+			},
+		},
+		{
+			name:      "authenticated caller gets the whole project",
+			principal: "test-user",
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				mockRepo.On("ListAllProjects", mock.Anything).Return(
+					[]*models.ProjectBase{anonymousRedactionTestProject()},
+					[]*models.ProjectSettings{},
+					nil,
+				)
+			},
+			expectedLen: 1,
+			validate: func(t *testing.T, projects []*projsvc.ProjectFull) {
+				assertProjectFullRedacted(t, projects[0], false)
+			},
+		},
 		{
 			name: "successful get all projects",
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
@@ -116,7 +149,11 @@ func TestProjectsService_GetProjects(t *testing.T) {
 
 			tt.setupMocks(mockRepo, mockBuilder)
 
-			result, err := service.GetProjects(context.Background())
+			ctx := context.Background()
+			if tt.principal != "" {
+				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
+			}
+			result, err := service.GetProjects(ctx)
 
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -126,7 +163,10 @@ func TestProjectsService_GetProjects(t *testing.T) {
 				assert.Nil(t, result)
 			} else {
 				assert.NoError(t, err)
-				assert.Len(t, result, tt.expectedLen)
+				require.Len(t, result, tt.expectedLen)
+				if tt.validate != nil {
+					tt.validate(t, result)
+				}
 			}
 
 			mockRepo.AssertExpectations(t)
@@ -599,12 +639,40 @@ func TestProjectsService_GetOneProjectBase(t *testing.T) {
 
 	tests := []struct {
 		name        string
+		principal   string
 		payload     *projsvc.GetOneProjectBasePayload
 		setupMocks  func(*domainmocks.MockProjectRepository, *domainmocks.MockMessageBuilder)
 		wantErr     bool
 		expectedErr error
 		validate    func(*testing.T, *projsvc.GetOneProjectBaseResult)
 	}{
+		{
+			name:      "anonymous caller gets restricted fields redacted",
+			principal: constants.AnonymousPrincipal,
+			payload:   &projsvc.GetOneProjectBasePayload{UID: misc.StringPtr(anonymousRedactionTestProject().UID)},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, anonymousRedactionTestProject().UID).Return(
+					anonymousRedactionTestProject(), uint64(7), nil,
+				)
+			},
+			validate: func(t *testing.T, result *projsvc.GetOneProjectBaseResult) {
+				assertProjectBaseRedacted(t, result.Project, true)
+				assert.Equal(t, "7", *result.Etag)
+			},
+		},
+		{
+			name:      "authenticated caller gets the whole project",
+			principal: "test-user",
+			payload:   &projsvc.GetOneProjectBasePayload{UID: misc.StringPtr(anonymousRedactionTestProject().UID)},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, anonymousRedactionTestProject().UID).Return(
+					anonymousRedactionTestProject(), uint64(7), nil,
+				)
+			},
+			validate: func(t *testing.T, result *projsvc.GetOneProjectBaseResult) {
+				assertProjectBaseRedacted(t, result.Project, false)
+			},
+		},
 		{
 			name: "successful get project base",
 			payload: &projsvc.GetOneProjectBasePayload{
@@ -689,7 +757,11 @@ func TestProjectsService_GetOneProjectBase(t *testing.T) {
 			}
 			tt.setupMocks(mockRepo, mockBuilder)
 
-			result, err := service.GetOneProjectBase(context.Background(), tt.payload)
+			ctx := context.Background()
+			if tt.principal != "" {
+				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
+			}
+			result, err := service.GetOneProjectBase(ctx, tt.payload)
 
 			if tt.wantErr {
 				assert.Error(t, err)
