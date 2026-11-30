@@ -14,9 +14,9 @@ For what the service manages (projects and their settings, links, folders and do
 |---|---|---|---|
 | `GET` | `/readyz` | Readiness check | |
 | `GET` | `/livez` | Liveness check | |
-| `GET` | `/projects` | List all projects | Will be removed in favour of the query service |
+| `GET` | `/projects` | List all projects | Will be removed in favour of the query service. Anonymous callers do not receive the [restricted project fields](#restricted-project-fields) |
 | `POST` | `/projects` | Create a project | |
-| `GET` | `/projects/:id` | Get project base info | |
+| `GET` | `/projects/:id` | Get project base info | Anonymous callers do not receive the [restricted project fields](#restricted-project-fields) |
 | `PUT` | `/projects/:id` | Update project base info | See OpenAPI spec for updatable fields |
 | `DELETE` | `/projects/:id` | Delete a project | |
 | `GET` | `/projects/:id/settings` | Get project settings | |
@@ -35,6 +35,16 @@ For what the service manages (projects and their settings, links, folders and do
 | `DELETE` | `/projects/:id/documents/:document_uid` | Delete a document | Requires `If-Match: <etag>` |
 | `GET` | `/projects/:id/documents/:document_uid/download` | Download document binary | Returns `Content-Disposition: attachment` with original filename |
 | `GET` | `/projects/slug-to-uid/:slug` | Resolve a project slug to its UID | Requires authentication; returns `{ "uid": "..." }`. Internal-only HTTP transport adapter: exists because Heimdall's `project_slug_resolver_contextualizer` (defined in `lfx-v2-helm`, used by services like `lfx-v2-campaign-service` to authorize project-nested routes on UID-keyed OpenFGA tuples when the URL only carries a slug) can call HTTP but not this service's NATS RPC (`lfx.projects-api.slug_to_uid`) that already backs the same lookup. Not intended for direct end-user or browser use; its Heimdall rule intentionally omits `anonymous_authenticator` so anonymous callers cannot reach it. |
+
+#### Restricted project fields
+
+Public projects are readable without logging in. For the anonymous principal
+(`_anonymous`), `GET /projects` and `GET /projects/:id` omit these fields:
+`autojoin_enabled`, `contact_email`, `created_at`, `entity_dissolution_date`,
+`entity_formation_document_url`, `formation_date`, `funding`, `funding_model`,
+`is_foundation`, `legal_entity_name`, `legal_entity_type`, `legal_parent_uid` and
+`updated_at`. Authenticated callers receive every field. `lfx-v2-query-service`
+withholds the same fields from anonymous `project` results; keep the two lists in sync.
 
 ### NATS Message Handlers
 
