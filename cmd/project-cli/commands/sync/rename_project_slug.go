@@ -23,7 +23,7 @@ type renameProjectSlugSubcommand struct{}
 func (s *renameProjectSlugSubcommand) Name() string { return "rename-project-slug" }
 
 func (s *renameProjectSlugSubcommand) Help() string {
-	return "rename a project slug across OpenSearch and NATS JetStream KV buckets"
+	return "rename a project slug across OpenSearch, the committee PostgreSQL database and NATS JetStream KV buckets"
 }
 
 func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunContext) error {
@@ -32,6 +32,7 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 	dryRun := fs.Bool("dry-run", env.GetBool("DRY_RUN", true), "deprecated: preview is the default; use --update to write")
 	concurrency := fs.Int("concurrency", env.GetInt("CONCURRENCY", 50), "max concurrent NATS KV record updates per bucket")
 	natsBuckets := fs.String("nats-buckets", env.Get("NATS_BUCKETS", strings.Join(defaultNATSBuckets, ",")), "comma-separated NATS KV bucket names to migrate")
+	committeePostgres := fs.String("committee-postgres", env.Get("COMMITTEE_POSTGRES", committeePostgresAuto), "also rename the slug in the committee service's PostgreSQL database: auto (when POSTGRES_URL or PGHOST is set), on or off")
 	oldSlugFlag := fs.String("old-slug", env.Get("OLD_SLUG", ""), "current slug (alternative to first positional arg)")
 	newSlugFlag := fs.String("new-slug", env.Get("NEW_SLUG", ""), "new slug (alternative to second positional arg)")
 	if help, err := commands.ParseFlags(fs, rc.Args); help || err != nil {
@@ -50,6 +51,11 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 	}
 
 	rc.DryRun = isDryRun
+
+	usePostgres, err := resolveCommitteePostgres(*committeePostgres, committeePostgresConfigured())
+	if err != nil {
+		return err
+	}
 
 	natsConn, js, err := natsinfra.Connect(ctx, rc.NATSConfig)
 	if err != nil {
@@ -71,6 +77,17 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 	)
 
 	runner := NewRenameSlugRunner(osClient, js)
+	if usePostgres {
+		db, err := connectCommitteePostgres(ctx)
+		if err != nil {
+			return err
+		}
+		defer db.Close(ctx) //nolint:errcheck
+		runner.WithCommitteePostgres(db)
+	} else if *committeePostgres != committeePostgresOff {
+		slog.WarnContext(ctx, "committee PostgreSQL is not configured: only the NATS KV copies of committees and members are renamed; "+
+			"set POSTGRES_URL or the PG* variables if the committee service stores them in PostgreSQL (dual-pg, postgres)")
+	}
 	return runner.Run(ctx, RenameSlugOptions{
 		OldSlug:     oldSlug,
 		NewSlug:     newSlug,

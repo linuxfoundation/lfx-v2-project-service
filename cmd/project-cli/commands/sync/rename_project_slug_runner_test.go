@@ -9,6 +9,7 @@ import (
 	"fmt"
 	gosync "sync"
 	"testing"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/assert"
@@ -298,6 +299,68 @@ func TestRenameSlugRunner_Run(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRenameSlugRunner_Run_committeePostgres(t *testing.T) {
+	const updateOK = `{"total":2,"updated":2,"version_conflicts":0,"noops":0,"failures":[]}`
+	at := time.Date(2026, 12, 2, 17, 17, 41, 995717123, time.UTC) // truncated to the microsecond by Run
+
+	newJS := func() *fakeJetStream {
+		return &fakeJetStream{buckets: map[string]*fakeBucketKV{
+			"committees": newFakeBucket(map[string][]byte{
+				"c1": []byte(`{"project_slug":"old-slug","updated_at":"2026-04-17T04:01:11.3662397Z"}`),
+			}),
+		}}
+	}
+	opts := RenameSlugOptions{OldSlug: "old-slug", NewSlug: "new-slug", Concurrency: 1, NATSBuckets: []string{"committees"}, UpdatedAt: at}
+
+	t.Run("PostgreSQL and KV get the same updated_at", func(t *testing.T) {
+		js, db := newJS(), newFakeCommitteeDB()
+		r := NewRenameSlugRunner(newRoutedOpenSearchClient(t, 200, updateOK, nil), js).WithCommitteePostgres(db)
+
+		require.NoError(t, r.Run(context.Background(), opts))
+
+		want := at.Truncate(time.Microsecond)
+		assert.True(t, db.renamed)
+		assert.Equal(t, want, db.renameAt)
+		assert.JSONEq(t, `{"project_slug":"new-slug","updated_at":"`+want.Format(time.RFC3339Nano)+`"}`,
+			string(js.buckets["committees"].rec.entries["c1"]))
+	})
+
+	t.Run("a dry run leaves PostgreSQL and KV untouched", func(t *testing.T) {
+		js, db := newJS(), newFakeCommitteeDB()
+		dry := opts
+		dry.DryRun = true
+		r := NewRenameSlugRunner(newRoutedOpenSearchClient(t, 200, `{"hits":{"total":{"value":2}}}`, nil), js).WithCommitteePostgres(db)
+
+		require.NoError(t, r.Run(context.Background(), dry))
+
+		assert.False(t, db.renamed)
+		assert.Equal(t, committeeSlugTables, db.countedIn)
+		assert.JSONEq(t, `{"project_slug":"old-slug","updated_at":"2026-04-17T04:01:11.3662397Z"}`,
+			string(js.buckets["committees"].rec.entries["c1"]))
+	})
+
+	t.Run("a PostgreSQL failure stops before KV is touched", func(t *testing.T) {
+		js, db := newJS(), newFakeCommitteeDB()
+		db.renameErr = errors.New("connection refused")
+		r := NewRenameSlugRunner(newRoutedOpenSearchClient(t, 200, updateOK, nil), js).WithCommitteePostgres(db)
+
+		err := r.Run(context.Background(), opts)
+
+		require.ErrorContains(t, err, "committee postgres migration failed")
+		assert.JSONEq(t, `{"project_slug":"old-slug","updated_at":"2026-04-17T04:01:11.3662397Z"}`,
+			string(js.buckets["committees"].rec.entries["c1"]))
+	})
+
+	t.Run("without a committee database only KV is renamed", func(t *testing.T) {
+		js := newJS()
+		r := NewRenameSlugRunner(newRoutedOpenSearchClient(t, 200, updateOK, nil), js)
+
+		require.NoError(t, r.Run(context.Background(), opts))
+
+		assert.Contains(t, string(js.buckets["committees"].rec.entries["c1"]), "new-slug")
+	})
 }
 
 func TestRenameSlugRunner_runNATS(t *testing.T) {
