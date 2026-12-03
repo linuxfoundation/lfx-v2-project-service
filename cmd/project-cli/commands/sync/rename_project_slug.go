@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-project-service/cmd/project-cli/commands"
 	"github.com/linuxfoundation/lfx-v2-project-service/internal/infrastructure/log"
@@ -23,7 +24,7 @@ type renameProjectSlugSubcommand struct{}
 func (s *renameProjectSlugSubcommand) Name() string { return "rename-project-slug" }
 
 func (s *renameProjectSlugSubcommand) Help() string {
-	return "rename a project slug across OpenSearch and NATS JetStream KV buckets"
+	return "rename a project slug across OpenSearch, the committee PostgreSQL database and NATS JetStream KV buckets"
 }
 
 func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunContext) error {
@@ -32,6 +33,8 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 	dryRun := fs.Bool("dry-run", env.GetBool("DRY_RUN", true), "deprecated: preview is the default; use --update to write")
 	concurrency := fs.Int("concurrency", env.GetInt("CONCURRENCY", 50), "max concurrent NATS KV record updates per bucket")
 	natsBuckets := fs.String("nats-buckets", env.Get("NATS_BUCKETS", strings.Join(defaultNATSBuckets, ",")), "comma-separated NATS KV bucket names to migrate")
+	committeePostgres := fs.String("committee-postgres", env.Get("COMMITTEE_POSTGRES", committeePostgresAuto), "also rename the slug in the committee service's PostgreSQL database: auto (when POSTGRES_URL or PGHOST is set), on or off")
+	updatedAtFlag := fs.String("updated-at", env.Get("UPDATED_AT", ""), "RFC 3339 update time written to every record the run rewrites (default: now); pass the time logged by an interrupted run to finish it with the same updated_at")
 	oldSlugFlag := fs.String("old-slug", env.Get("OLD_SLUG", ""), "current slug (alternative to first positional arg)")
 	newSlugFlag := fs.String("new-slug", env.Get("NEW_SLUG", ""), "new slug (alternative to second positional arg)")
 	if help, err := commands.ParseFlags(fs, rc.Args); help || err != nil {
@@ -50,6 +53,19 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 	}
 
 	rc.DryRun = isDryRun
+
+	var updatedAt time.Time
+	if v := strings.TrimSpace(*updatedAtFlag); v != "" {
+		if updatedAt, err = time.Parse(time.RFC3339Nano, v); err != nil {
+			return fmt.Errorf("invalid --updated-at %q: use RFC 3339, for example 2026-12-02T17:17:41Z", v)
+		}
+	}
+
+	postgresMode := normalizeCommitteePostgresMode(*committeePostgres)
+	usePostgres, err := resolveCommitteePostgres(postgresMode, committeePostgresConfigured())
+	if err != nil {
+		return err
+	}
 
 	natsConn, js, err := natsinfra.Connect(ctx, rc.NATSConfig)
 	if err != nil {
@@ -71,12 +87,24 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 	)
 
 	runner := NewRenameSlugRunner(osClient, js)
+	if usePostgres {
+		db, err := connectCommitteePostgres(ctx)
+		if err != nil {
+			return err
+		}
+		defer db.Close(ctx) //nolint:errcheck
+		runner.WithCommitteePostgres(db)
+	} else if postgresMode != committeePostgresOff {
+		slog.WarnContext(ctx, "committee PostgreSQL is not configured: only the NATS KV copies of committees and members are renamed; "+
+			"set POSTGRES_URL or the PG* variables if the committee service stores them in PostgreSQL (dual-pg, postgres)")
+	}
 	return runner.Run(ctx, RenameSlugOptions{
 		OldSlug:     oldSlug,
 		NewSlug:     newSlug,
 		DryRun:      isDryRun,
 		Concurrency: *concurrency,
 		NATSBuckets: parseNATSBuckets(*natsBuckets),
+		UpdatedAt:   updatedAt,
 	})
 }
 

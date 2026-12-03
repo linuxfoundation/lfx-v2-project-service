@@ -20,6 +20,25 @@ var errSlugMismatch = errors.New("project_slug does not match old slug")
 // at a different project than the one being renamed.
 var errSlugIndexCollision = errors.New("new slug is already indexed to a different project")
 
+// updatedAtKey carries the run-wide update time in the context.
+type updatedAtKey struct{}
+
+// withRunUpdatedAt stamps every record a run rewrites with one update time, so
+// the KV records and the committee PostgreSQL rows end up with the same
+// updated_at and a content comparison of the two stores does not flag them.
+func withRunUpdatedAt(ctx context.Context, t time.Time) context.Context {
+	return context.WithValue(ctx, updatedAtKey{}, t)
+}
+
+// runUpdatedAt returns the run-wide update time, or the current time when the
+// context carries none (a record processed outside a run).
+func runUpdatedAt(ctx context.Context) time.Time {
+	if t, ok := ctx.Value(updatedAtKey{}).(time.Time); ok {
+		return t
+	}
+	return time.Now().UTC()
+}
+
 // recordKV is the subset of jetstream.KeyValue needed by processKVRecord and
 // processProjectRecord to read/update a record and reconcile the projects
 // bucket's slug index. Narrowing it lets tests exercise the wiring with a
@@ -123,7 +142,7 @@ func updateSlugField(ctx context.Context, kvStore recordKV, key string, fields [
 		}
 
 		if _, ok := raw["updated_at"]; ok {
-			ts, _ := json.Marshal(time.Now().UTC().Format(time.RFC3339Nano))
+			ts, _ := json.Marshal(runUpdatedAt(ctx).Format(time.RFC3339Nano))
 			raw["updated_at"] = ts
 		}
 

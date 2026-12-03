@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	opensearchgo "github.com/opensearch-project/opensearch-go/v2"
@@ -54,6 +55,9 @@ type RenameSlugOptions struct {
 	DryRun      bool
 	Concurrency int
 	NATSBuckets []string
+	// UpdatedAt is the update time written to every record the run rewrites, in
+	// NATS KV and in the committee database alike. Zero means the current time.
+	UpdatedAt time.Time
 }
 
 type renameSlugSummary struct {
@@ -72,8 +76,9 @@ type renameSlugSummary struct {
 
 // RenameSlugRunner executes slug rename migrations using shared infrastructure clients.
 type RenameSlugRunner struct {
-	openSearch *opensearchgo.Client
-	jetStream  jetstream.JetStream
+	openSearch  *opensearchgo.Client
+	jetStream   jetstream.JetStream
+	committeeDB committeeSlugDB
 }
 
 // NewRenameSlugRunner creates a RenameSlugRunner backed by the provided clients.
@@ -84,7 +89,16 @@ func NewRenameSlugRunner(openSearch *opensearchgo.Client, jetStream jetstream.Je
 	}
 }
 
-// Run renames oldSlug to newSlug across OpenSearch and NATS KV stores.
+// WithCommitteePostgres makes Run also rename the slug in the committee
+// PostgreSQL database, between OpenSearch and NATS KV. Without it the committee
+// service's PostgreSQL rows are left on the old slug.
+func (r *RenameSlugRunner) WithCommitteePostgres(db committeeSlugDB) *RenameSlugRunner {
+	r.committeeDB = db
+	return r
+}
+
+// Run renames oldSlug to newSlug across OpenSearch, the committee PostgreSQL
+// database (when WithCommitteePostgres was used) and NATS KV stores.
 //
 // The projects bucket's slug index reservation (reserveSlugIndex) only
 // guards against concurrent runs of this migration; it cannot protect
@@ -114,7 +128,17 @@ func (r *RenameSlugRunner) Run(ctx context.Context, opts RenameSlugOptions) erro
 		buckets = defaultNATSBuckets
 	}
 
-	slog.InfoContext(ctx, "starting rename-project-slug")
+	// One update time for the whole run, truncated to the microsecond PostgreSQL
+	// stores, so a KV record and its PostgreSQL row carry the same updated_at.
+	updatedAt := opts.UpdatedAt
+	if updatedAt.IsZero() {
+		updatedAt = time.Now()
+	}
+	updatedAt = updatedAt.UTC().Truncate(time.Microsecond)
+	ctx = withRunUpdatedAt(ctx, updatedAt)
+
+	// Logged so an interrupted run can be finished with the same time (--updated-at).
+	slog.InfoContext(ctx, "starting rename-project-slug", "committee_postgres", r.committeeDB != nil, "updated_at", updatedAt.Format(time.RFC3339Nano))
 
 	summary, err := r.runOpenSearch(ctx, opts.OldSlug, opts.NewSlug, opts.DryRun)
 	if err != nil {
@@ -123,6 +147,14 @@ func (r *RenameSlugRunner) Run(ctx context.Context, opts RenameSlugOptions) erro
 	logRenameSlugSummary(ctx, summary)
 	if err != nil {
 		return fmt.Errorf("opensearch migration failed: %w", err)
+	}
+
+	if r.committeeDB != nil {
+		summary, err = r.runPostgres(ctx, opts.OldSlug, opts.NewSlug, opts.DryRun, updatedAt)
+		logRenameSlugSummary(ctx, summary)
+		if err != nil {
+			return fmt.Errorf("committee postgres migration failed: %w", err)
+		}
 	}
 
 	summary, err = r.runNATS(ctx, opts.OldSlug, opts.NewSlug, opts.DryRun, opts.Concurrency, buckets)

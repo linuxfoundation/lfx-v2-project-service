@@ -40,7 +40,13 @@ These env vars are read in `main` and passed to subcommands via `RunContext`. Su
 
 #### `sync rename-project-slug`
 
-Renames a project slug across **both** OpenSearch (`resources` index) and NATS JetStream KV buckets in a single run. Connects to NATS and OpenSearch at the start of `Run()`. OpenSearch is updated first, then NATS KV.
+Renames a project slug across OpenSearch (`resources` index), the committee service's PostgreSQL database and NATS JetStream KV buckets in a single run. Connects to NATS and OpenSearch at the start of `Run()`. OpenSearch is updated first, then the committee PostgreSQL database (when it is configured, see below), then NATS KV.
+
+**Committee data in PostgreSQL.** With committee storage in `dual-pg` or `postgres` mode the committee service reads PostgreSQL, not the KV buckets, so a rename that only rewrote the `committees` and `committee-members` KV buckets would leave committees and members on the old slug (the committee `storage verify --by-content` then reports them as differing). When a database connection is configured, the run also sets `project_slug`, `updated_at` and a new `revision` (taken from the committee revision sequence) on the matching rows of the `committees` and `committee_members` tables, in one transaction. The new revision makes a committee service write that read a row before the rename conflict instead of putting the old slug back, but the database is still written behind the service: stop committee writes while the command runs, as for the KV buckets. The service's audit capture (`COMMITTEE_AUDIT_ENABLED`) does not see this write. In `dual` mode, where PostgreSQL mirrors the KV revisions and `committee-cli storage migrate` refuses a row whose PostgreSQL revision is ahead of KV's, do not let the command write PostgreSQL: run it with `--committee-postgres=off`, then run `committee-cli storage migrate` while committee writes are still stopped, so PostgreSQL receives the actual KV revisions.
+
+The run stamps every record it rewrites, in KV and in PostgreSQL, with one `updated_at`, which it logs when it starts, so the two stores agree and `storage verify --by-content` does not flag them. To finish an interrupted run (PostgreSQL committed, KV failed), pass that time again with `--updated-at`; rerunning without it stamps the KV records with a later time than the PostgreSQL rows have.
+
+The opposite order is not repaired by a rerun: when the KV buckets were already renamed on their own (for example by an earlier version of this command that only wrote KV), the run renames the PostgreSQL rows and stamps them with the run's `updated_at`, but skips the KV records that are already on the new slug, so their `updated_at` stays as it is and `storage verify --by-content` still reports the two stores as different. Copy each KV record's `updated_at` onto its PostgreSQL row to bring them together. The run fails, before it writes anything to the database, if the database has a table with a `project_slug` column that the command does not know, so a table the committee service adds later is not silently missed. Run the command with the committee service's database settings (the `lfx-v2-committee-service-secrets` secret) and keep the KV buckets in `--nats-buckets` so the KV copy stays in step. The command only needs `SELECT` and `UPDATE` on the two tables and `USAGE` on the revision sequence, so a dedicated role with those grants is a safer choice than the service's own. It logs the host and database it connected to (never the credentials); in `auto` mode check that this is the committee database, as any `PGHOST` in the environment turns the step on. Use `PGSSLMODE=verify-full` with `PGSSLROOTCERT` (the RDS CA bundle) where the Job can mount it: `require` encrypts but does not verify the server.
 
 For the `projects` bucket, the migration also keeps the secondary `slug/<slug>` -> uid lookup index (used by `GetProjectUIDFromSlug` and the `lfx.projects-api.slug_to_uid` NATS RPC) in sync with the record's `slug` field. Reconciliation is driven off each record's **observed current slug**, not whether the current run performed the field write, so a record left inconsistent by a prior partial failure (field renamed, index still stale) is repaired on rerun instead of becoming permanently unresolvable. A pre-flight check fails the operation for a given record (without mutating it) if `slug/<newSlug>` already resolves to a different project.
 
@@ -54,6 +60,8 @@ For the `projects` bucket, the migration also keeps the secondary `slug/<slug>` 
 | `--dry-run` | `true` | Deprecated: previewing is the default. `--dry-run=false` still works and means `--update`; combining it with a contradictory `--update` is an error |
 | `--concurrency` | `50` | Max concurrent NATS KV record updates per bucket |
 | `--nats-buckets` | see below | Comma-separated KV bucket names |
+| `--updated-at` | now | RFC 3339 update time for every record the run rewrites; use the time logged by an interrupted run to finish it with the same `updated_at` |
+| `--committee-postgres` | `auto` | Also rename the slug in the committee PostgreSQL database: `auto` does it when `POSTGRES_URL` or `PGHOST` is set (and warns when it is not), `on` requires a connection, `off` skips it |
 
 Flag defaults can be overridden by environment variables (useful in Kubernetes Jobs):
 
@@ -65,6 +73,10 @@ Flag defaults can be overridden by environment variables (useful in Kubernetes J
 | `DRY_RUN` | `true` | Deprecated: `DRY_RUN=false` still means `UPDATE=true`. Setting `DRY_RUN` to any value logs a deprecation warning, and setting it together with `UPDATE` fails the run with "conflicting write mode" unless the two agree, so remove `DRY_RUN` when you add `UPDATE` |
 | `CONCURRENCY` | `50` | Max concurrent NATS KV updates per bucket |
 | `NATS_BUCKETS` | see below | Comma-separated KV bucket names |
+| `UPDATED_AT` | now | As `--updated-at` |
+| `COMMITTEE_POSTGRES` | `auto` | `auto`, `on` or `off`, as `--committee-postgres` |
+| `POSTGRES_URL` | — | Committee database connection string; it wins over the `PG*` variables. Holds a credential and is never logged |
+| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGSSLMODE`, `PGSSLROOTCERT` | — | The same connection as the standard libpq variables |
 
 Default `--nats-buckets` / `NATS_BUCKETS`:
 
@@ -74,7 +86,7 @@ Provide slugs either as two positional args **or** via `--old-slug` / `--new-slu
 
 **Exit code:** `0` on success, `1` on failure.
 
-**Output:** Structured JSON logs include `job_run_id`, `old_slug`, `new_slug`, and `dry_run`. Per-store summaries log `store` (`opensearch` or `nats`), counts, and `dry_run`.
+**Output:** Structured JSON logs include `job_run_id`, `old_slug`, `new_slug`, and `dry_run`. Per-store summaries log `store` (`opensearch`, `postgres` or `nats`), counts, and `dry_run`.
 
 **Examples**
 
@@ -349,6 +361,21 @@ spec:
               value: nats://lfx-platform-nats.lfx.svc.cluster.local:4222
             - name: OPENSEARCH_URL
               value: http://opensearch-cluster-master.lfx.svc.cluster.local:9200
+            # Committee database, so committees and members are renamed in PostgreSQL too.
+            # Run the Job in the committee service's namespace so it can read this secret;
+            # drop these when committee storage is KV only.
+            - name: PGHOST
+              valueFrom: {secretKeyRef: {name: lfx-v2-committee-service-secrets, key: host}}
+            - name: PGPORT
+              valueFrom: {secretKeyRef: {name: lfx-v2-committee-service-secrets, key: port}}
+            - name: PGDATABASE
+              valueFrom: {secretKeyRef: {name: lfx-v2-committee-service-secrets, key: dbname}}
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: lfx-v2-committee-service-secrets, key: username}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: lfx-v2-committee-service-secrets, key: password}}
+            - name: PGSSLMODE
+              value: require
             - name: LOG_LEVEL
               value: info
             - name: JOB_RUN_ID
