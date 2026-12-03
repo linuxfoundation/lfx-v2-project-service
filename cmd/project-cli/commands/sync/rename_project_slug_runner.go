@@ -137,7 +137,8 @@ func (r *RenameSlugRunner) Run(ctx context.Context, opts RenameSlugOptions) erro
 	updatedAt = updatedAt.UTC().Truncate(time.Microsecond)
 	ctx = withRunUpdatedAt(ctx, updatedAt)
 
-	slog.InfoContext(ctx, "starting rename-project-slug", "committee_postgres", r.committeeDB != nil)
+	// Logged so an interrupted run can be finished with the same time (--updated-at).
+	slog.InfoContext(ctx, "starting rename-project-slug", "committee_postgres", r.committeeDB != nil, "updated_at", updatedAt.Format(time.RFC3339Nano))
 
 	summary, err := r.runOpenSearch(ctx, opts.OldSlug, opts.NewSlug, opts.DryRun)
 	if err != nil {

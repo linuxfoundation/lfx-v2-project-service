@@ -200,9 +200,11 @@ func TestRenameSlugRunner_runPostgres(t *testing.T) {
 	})
 }
 
-// TestPGCommitteeDB runs the pgx implementation against a real database. It
-// needs TEST_DATABASE_URL and creates its tables in a schema of its own.
-func TestPGCommitteeDB(t *testing.T) {
+// newTestCommitteeDB opens a connection scoped to a schema of its own, holding the
+// committee tables and revision sequence with a row set the tests share. It skips
+// the test when TEST_DATABASE_URL is not set.
+func newTestCommitteeDB(t *testing.T) (*pgCommitteeDB, *pgx.Conn) {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL is not set")
@@ -226,31 +228,52 @@ func TestPGCommitteeDB(t *testing.T) {
 	db := &pgCommitteeDB{conn: conn}
 	t.Cleanup(func() { _ = db.Close(ctx) })
 
+	_, err = conn.Exec(ctx, "CREATE SEQUENCE committee_revision_seq START 1000")
+	require.NoError(t, err)
 	for _, table := range committeeSlugTables {
-		_, err = conn.Exec(ctx, "CREATE TABLE "+table+" (uid text PRIMARY KEY, project_slug text NOT NULL, updated_at timestamptz NOT NULL)")
+		_, err = conn.Exec(ctx, "CREATE TABLE "+table+" (uid text PRIMARY KEY, project_slug text NOT NULL, "+
+			"revision bigint NOT NULL DEFAULT nextval('committee_revision_seq'), updated_at timestamptz NOT NULL)")
 		require.NoError(t, err)
 	}
 	before := time.Date(2026, 4, 17, 4, 1, 19, 285049000, time.UTC)
-	_, err = conn.Exec(ctx, `INSERT INTO committees VALUES ('c-1','old-slug',$1),('c-2','other-slug',$1)`, before)
+	_, err = conn.Exec(ctx, `INSERT INTO committees (uid, project_slug, updated_at) VALUES ('c-1','old-slug',$1),('c-2','other-slug',$1)`, before)
 	require.NoError(t, err)
-	_, err = conn.Exec(ctx, `INSERT INTO committee_members VALUES ('m-1','old-slug',$1),('m-2','old-slug',$1),('m-3','other-slug',$1)`, before)
+	_, err = conn.Exec(ctx, `INSERT INTO committee_members (uid, project_slug, updated_at) VALUES ('m-1','old-slug',$1),('m-2','old-slug',$1),('m-3','other-slug',$1)`, before)
 	require.NoError(t, err)
+	return db, conn
+}
 
-	t.Run("finds the tables with a project_slug column", func(t *testing.T) {
-		tables, err := db.slugTables(ctx)
-		require.NoError(t, err)
-		assert.Equal(t, []string{"committee_members", "committees"}, tables)
-		require.NoError(t, verifyCommitteeSlugTables(ctx, db))
-	})
+func TestPgCommitteeDB_slugTables(t *testing.T) {
+	db, _ := newTestCommitteeDB(t)
 
-	t.Run("counts the rows on the old slug", func(t *testing.T) {
-		n, err := db.countSlug(ctx, "committee_members", "old-slug")
-		require.NoError(t, err)
-		assert.EqualValues(t, 2, n)
-	})
+	tables, err := db.slugTables(context.Background())
 
-	t.Run("renames only the matching rows and stamps updated_at", func(t *testing.T) {
-		at := time.Date(2026, 12, 2, 17, 17, 41, 995717000, time.UTC)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"committee_members", "committees"}, tables)
+	require.NoError(t, verifyCommitteeSlugTables(context.Background(), db))
+}
+
+func TestPgCommitteeDB_countSlug(t *testing.T) {
+	db, _ := newTestCommitteeDB(t)
+	ctx := context.Background()
+
+	n, err := db.countSlug(ctx, "committee_members", "old-slug")
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, n)
+
+	n, err = db.countSlug(ctx, "committee_members", "no-such-slug")
+	require.NoError(t, err)
+	assert.Zero(t, n)
+}
+
+func TestPgCommitteeDB_renameSlug(t *testing.T) {
+	ctx := context.Background()
+	at := time.Date(2026, 12, 2, 17, 17, 41, 995717000, time.UTC)
+
+	t.Run("renames only the matching rows, stamps updated_at and takes a new revision", func(t *testing.T) {
+		db, conn := newTestCommitteeDB(t)
+		var oldRevision int64
+		require.NoError(t, conn.QueryRow(ctx, "SELECT revision FROM committee_members WHERE uid='m-1'").Scan(&oldRevision))
 
 		changed, err := db.renameSlug(ctx, committeeSlugTables, "old-slug", "new-slug", at)
 
@@ -259,19 +282,65 @@ func TestPGCommitteeDB(t *testing.T) {
 		assert.EqualValues(t, 2, changed["committee_members"])
 
 		var slug string
+		var revision int64
 		var updated time.Time
-		require.NoError(t, conn.QueryRow(ctx, "SELECT project_slug, updated_at FROM committee_members WHERE uid='m-1'").Scan(&slug, &updated))
+		require.NoError(t, conn.QueryRow(ctx, "SELECT project_slug, revision, updated_at FROM committee_members WHERE uid='m-1'").Scan(&slug, &revision, &updated))
 		assert.Equal(t, "new-slug", slug)
+		assert.Greater(t, revision, oldRevision, "a write holding the old revision must now conflict")
 		assert.True(t, updated.Equal(at), "updated_at %s, want %s", updated, at)
 
-		require.NoError(t, conn.QueryRow(ctx, "SELECT project_slug, updated_at FROM committee_members WHERE uid='m-3'").Scan(&slug, &updated))
+		var otherRevision int64
+		require.NoError(t, conn.QueryRow(ctx, "SELECT project_slug, revision, updated_at FROM committee_members WHERE uid='m-3'").Scan(&slug, &otherRevision, &updated))
 		assert.Equal(t, "other-slug", slug, "a row on another slug is left alone")
-		assert.True(t, updated.Equal(before), "and keeps its updated_at")
+		assert.Less(t, otherRevision, revision, "and keeps its revision")
+		assert.False(t, updated.Equal(at), "and its updated_at")
 	})
 
 	t.Run("a second run finds nothing to change", func(t *testing.T) {
+		db, _ := newTestCommitteeDB(t)
+		_, err := db.renameSlug(ctx, committeeSlugTables, "old-slug", "new-slug", at)
+		require.NoError(t, err)
+
 		changed, err := db.renameSlug(ctx, committeeSlugTables, "old-slug", "new-slug", time.Now())
+
 		require.NoError(t, err)
 		assert.Zero(t, changed["committees"]+changed["committee_members"])
+	})
+
+	t.Run("a failing table rolls the whole transaction back", func(t *testing.T) {
+		db, conn := newTestCommitteeDB(t)
+
+		_, err := db.renameSlug(ctx, []string{"committees", "no_such_table"}, "old-slug", "new-slug", at)
+
+		require.Error(t, err)
+		var slug string
+		require.NoError(t, conn.QueryRow(ctx, "SELECT project_slug FROM committees WHERE uid='c-1'").Scan(&slug))
+		assert.Equal(t, "old-slug", slug, "the first table's update is rolled back")
+	})
+}
+
+func TestConnectCommitteePostgres(t *testing.T) {
+	t.Run("POSTGRES_URL is used when set", func(t *testing.T) {
+		url := os.Getenv("TEST_DATABASE_URL")
+		if url == "" {
+			t.Skip("TEST_DATABASE_URL is not set")
+		}
+		t.Setenv("POSTGRES_URL", url)
+		ctx := context.Background()
+
+		db, err := connectCommitteePostgres(ctx)
+
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close(ctx) })
+		assert.NoError(t, db.conn.Ping(ctx))
+	})
+
+	t.Run("an invalid URL fails without echoing it", func(t *testing.T) {
+		t.Setenv("POSTGRES_URL", "postgres://first-last:not-a-real-password@db.example.com:notaport/committee")
+
+		_, err := connectCommitteePostgres(context.Background())
+
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "not-a-real-password")
 	})
 }

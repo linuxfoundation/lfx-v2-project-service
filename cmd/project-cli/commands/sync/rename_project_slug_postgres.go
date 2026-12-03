@@ -37,9 +37,10 @@ type committeeSlugDB interface {
 	slugTables(ctx context.Context) ([]string, error)
 	// countSlug counts the rows of table whose project_slug is slug.
 	countSlug(ctx context.Context, table, slug string) (int64, error)
-	// renameSlug sets project_slug to newSlug and updated_at to at on every row
-	// of the given tables whose project_slug is oldSlug, all in one transaction,
-	// and returns the number of rows changed per table.
+	// renameSlug sets project_slug to newSlug and updated_at to at, and takes a
+	// new revision from the committee revision sequence, on every row of the
+	// given tables whose project_slug is oldSlug, all in one transaction, and
+	// returns the number of rows changed per table.
 	renameSlug(ctx context.Context, tables []string, oldSlug, newSlug string, at time.Time) (map[string]int64, error)
 }
 
@@ -87,6 +88,9 @@ func connectCommitteePostgres(ctx context.Context) (*pgCommitteeDB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to the committee PostgreSQL database: %w", err)
 	}
+	// Name the target, never the credentials, so an operator can see which database
+	// auto mode picked up from the environment.
+	slog.InfoContext(ctx, "connected to the committee PostgreSQL database", "host", cfg.Host, "database", cfg.Database)
 	return &pgCommitteeDB{conn: conn}, nil
 }
 
@@ -133,7 +137,10 @@ func (d *pgCommitteeDB) renameSlug(ctx context.Context, tables []string, oldSlug
 	changed := make(map[string]int64, len(tables))
 	for _, table := range tables {
 		tag, err := tx.Exec(ctx,
-			"UPDATE "+pgx.Identifier{table}.Sanitize()+" SET project_slug = $2, updated_at = $3 WHERE project_slug = $1",
+			// revision is the committee service's optimistic-concurrency token: taking a new one
+			// makes a write that read the row before the rename conflict instead of putting
+			// the old slug back.
+			"UPDATE "+pgx.Identifier{table}.Sanitize()+" SET project_slug = $2, updated_at = $3, revision = nextval('committee_revision_seq') WHERE project_slug = $1",
 			oldSlug, newSlug, at)
 		if err != nil {
 			return nil, fmt.Errorf("failed to update %s: %w", table, err)

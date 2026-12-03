@@ -459,3 +459,18 @@ func (e erroringSlugKV) Create(context.Context, string, []byte, ...jetstream.KVC
 func (e erroringSlugKV) Delete(context.Context, string, ...jetstream.KVDeleteOpt) error {
 	return e.deleteErr
 }
+
+func TestRunUpdatedAt(t *testing.T) {
+	at := time.Date(2026, 12, 2, 17, 17, 41, 995717000, time.UTC)
+
+	t.Run("a run stamps its records with the time it carries", func(t *testing.T) {
+		assert.Equal(t, at, runUpdatedAt(withRunUpdatedAt(context.Background(), at)))
+	})
+
+	t.Run("without one it falls back to the current time", func(t *testing.T) {
+		before := time.Now().UTC()
+		got := runUpdatedAt(context.Background())
+		assert.False(t, got.Before(before))
+		assert.Equal(t, time.UTC, got.Location())
+	})
+}
