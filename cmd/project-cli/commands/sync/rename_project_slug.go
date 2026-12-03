@@ -61,7 +61,8 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 		}
 	}
 
-	usePostgres, err := resolveCommitteePostgres(*committeePostgres, committeePostgresConfigured())
+	postgresMode := normalizeCommitteePostgresMode(*committeePostgres)
+	usePostgres, err := resolveCommitteePostgres(postgresMode, committeePostgresConfigured())
 	if err != nil {
 		return err
 	}
@@ -93,7 +94,7 @@ func (s *renameProjectSlugSubcommand) Run(ctx context.Context, rc commands.RunCo
 		}
 		defer db.Close(ctx) //nolint:errcheck
 		runner.WithCommitteePostgres(db)
-	} else if *committeePostgres != committeePostgresOff {
+	} else if postgresMode != committeePostgresOff {
 		slog.WarnContext(ctx, "committee PostgreSQL is not configured: only the NATS KV copies of committees and members are renamed; "+
 			"set POSTGRES_URL or the PG* variables if the committee service stores them in PostgreSQL (dual-pg, postgres)")
 	}

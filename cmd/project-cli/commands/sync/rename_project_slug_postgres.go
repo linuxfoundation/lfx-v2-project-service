@@ -44,13 +44,24 @@ type committeeSlugDB interface {
 	renameSlug(ctx context.Context, tables []string, oldSlug, newSlug string, at time.Time) (map[string]int64, error)
 }
 
+// normalizeCommitteePostgresMode lower-cases and trims the --committee-postgres
+// value; empty means auto. Every decision about the mode uses the result, so
+// " OFF " behaves as off everywhere.
+func normalizeCommitteePostgresMode(mode string) string {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" {
+		return committeePostgresAuto
+	}
+	return mode
+}
+
 // resolveCommitteePostgres reports whether the run should rename the slug in
 // the committee PostgreSQL database. In auto mode it does when a connection is
 // configured (POSTGRES_URL or PGHOST), which is how the committee service
 // itself is configured; off skips it, and on requires a connection.
 func resolveCommitteePostgres(mode string, configured bool) (bool, error) {
-	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case "", committeePostgresAuto:
+	switch normalizeCommitteePostgresMode(mode) {
+	case committeePostgresAuto:
 		return configured, nil
 	case committeePostgresOn:
 		if !configured {
@@ -96,11 +107,20 @@ func connectCommitteePostgres(ctx context.Context) (*pgCommitteeDB, error) {
 
 func (d *pgCommitteeDB) Close(ctx context.Context) error { return d.conn.Close(ctx) }
 
+// slugTables reads the system catalogs and not information_schema.columns, which
+// only lists the columns of tables the connected role holds a privilege on: with
+// a least-privilege role, a new table with a project_slug column and no grants
+// would be invisible and the guard in verifyCommitteeSlugTables would pass.
 func (d *pgCommitteeDB) slugTables(ctx context.Context) ([]string, error) {
 	rows, err := d.conn.Query(ctx,
-		`SELECT table_name FROM information_schema.columns
-		 WHERE table_schema = current_schema() AND column_name = 'project_slug'
-		 ORDER BY table_name`)
+		`SELECT c.relname
+		 FROM pg_catalog.pg_attribute a
+		 JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+		 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+		 WHERE n.nspname = current_schema()
+		   AND a.attname = 'project_slug' AND a.attnum > 0 AND NOT a.attisdropped
+		   AND c.relkind IN ('r', 'p')
+		 ORDER BY c.relname`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list the tables with a project_slug column: %w", err)
 	}

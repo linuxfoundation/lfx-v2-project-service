@@ -54,6 +54,23 @@ func (f *fakeCommitteeDB) renameSlug(_ context.Context, tables []string, _, newS
 	return f.rows, nil
 }
 
+func TestNormalizeCommitteePostgresMode(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"", committeePostgresAuto},
+		{"  ", committeePostgresAuto},
+		{"auto", committeePostgresAuto},
+		{"OFF", committeePostgresOff},
+		{" Off ", committeePostgresOff},
+		{"On", committeePostgresOn},
+		{"maybe", "maybe"},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%q", tt.in), func(t *testing.T) {
+			assert.Equal(t, tt.want, normalizeCommitteePostgresMode(tt.in))
+		})
+	}
+}
+
 func TestResolveCommitteePostgres(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -244,13 +261,49 @@ func newTestCommitteeDB(t *testing.T) (*pgCommitteeDB, *pgx.Conn) {
 }
 
 func TestPgCommitteeDB_slugTables(t *testing.T) {
-	db, _ := newTestCommitteeDB(t)
+	ctx := context.Background()
 
-	tables, err := db.slugTables(context.Background())
+	t.Run("finds the tables with a project_slug column", func(t *testing.T) {
+		db, _ := newTestCommitteeDB(t)
 
-	require.NoError(t, err)
-	assert.Equal(t, []string{"committee_members", "committees"}, tables)
-	require.NoError(t, verifyCommitteeSlugTables(context.Background(), db))
+		tables, err := db.slugTables(ctx)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"committee_members", "committees"}, tables)
+		require.NoError(t, verifyCommitteeSlugTables(ctx, db))
+	})
+
+	t.Run("sees a table the connected role has no grants on", func(t *testing.T) {
+		db, conn := newTestCommitteeDB(t)
+		role := fmt.Sprintf("slugtest_role_%d", time.Now().UnixNano())
+		var schema string
+		require.NoError(t, conn.QueryRow(ctx, "SELECT current_schema()").Scan(&schema))
+
+		// A table the committee service might add later, which the restricted role cannot read.
+		for _, stmt := range []string{
+			"CREATE TABLE committee_links (uid text PRIMARY KEY, project_slug text NOT NULL)",
+			"CREATE ROLE " + role + " NOLOGIN",
+			"GRANT USAGE ON SCHEMA " + schema + " TO " + role,
+			"GRANT SELECT, UPDATE ON committees, committee_members TO " + role,
+		} {
+			_, err := conn.Exec(ctx, stmt)
+			require.NoError(t, err, stmt)
+		}
+		t.Cleanup(func() {
+			_, _ = conn.Exec(ctx, "RESET ROLE")
+			_, _ = conn.Exec(ctx, "DROP OWNED BY "+role)
+			_, _ = conn.Exec(ctx, "DROP ROLE "+role)
+		})
+		_, err := conn.Exec(ctx, "SET ROLE "+role)
+		require.NoError(t, err)
+
+		// information_schema.columns would not list committee_links for this role.
+		tables, err := db.slugTables(ctx)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"committee_links", "committee_members", "committees"}, tables)
+		require.ErrorContains(t, verifyCommitteeSlugTables(ctx, db), "unknown: [committee_links]")
+	})
 }
 
 func TestPgCommitteeDB_countSlug(t *testing.T) {
