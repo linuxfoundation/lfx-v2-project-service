@@ -26,9 +26,27 @@ type Service interface {
 	GetOneProjectBase(context.Context, *GetOneProjectBasePayload) (res *GetOneProjectBaseResult, err error)
 	// Get a single project's settings.
 	GetOneProjectSettings(context.Context, *GetOneProjectSettingsPayload) (res *GetOneProjectSettingsResult, err error)
-	// Update an existing project's base information.
+	// Update an existing project's base information. Update semantics: full
+	// replace (PUT), not a merge. slug, description, name and parent_uid are
+	// required, and any other writable field that is omitted is cleared. The
+	// server keeps created_at from the stored record, and keeps industry,
+	// technology and technical_activity_type from the stored record when they are
+	// omitted (send an empty list to clear them). Concurrency: send the ETag from
+	// the matching GET in If-Match; it is required (a missing or non-numeric value
+	// returns 400), and a stale value returns 409 (this service predates the
+	// 412/428 convention). If-Match is not enforced only when the service runs
+	// with SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
-	// Update an existing project's settings.
+	// Update an existing project's settings. Update semantics: full replace (PUT),
+	// not a merge, with two exceptions. Omitting mentorship_program_admins keeps
+	// the stored list (send an empty list to clear it), and omitting
+	// formation_lead keeps the stored value (send an empty object to clear it).
+	// Every other writable field that is omitted is cleared. The server keeps
+	// created_at from the stored record. Concurrency: send the ETag from the
+	// matching GET in If-Match; it is required (a missing or non-numeric value
+	// returns 400), and a stale value returns 409 (this service predates the
+	// 412/428 convention). If-Match is not enforced only when the service runs
+	// with SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectSettings(context.Context, *UpdateProjectSettingsPayload) (res *ProjectSettings, err error)
 	// Delete an existing project.
 	DeleteProject(context.Context, *DeleteProjectPayload) (err error)
@@ -43,7 +61,13 @@ type Service interface {
 	// Get a single project link.
 	GetProjectLink(context.Context, *GetProjectLinkPayload) (res *GetProjectLinkResult, err error)
 	// Update a project link. Full replace: omitting description clears it, and
-	// omitting folder_uid moves the link to the project root.
+	// omitting folder_uid moves the link to the project root. Update semantics:
+	// full replace (PUT), not a merge. name and url are required. The server keeps
+	// the creation audit fields from the stored record. Concurrency: send the ETag
+	// from the matching GET in If-Match; it is required (a missing or non-numeric
+	// value returns 400), and a stale value returns 409 (this service predates the
+	// 412/428 convention). If-Match is not enforced only when the service runs
+	// with SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectLink(context.Context, *UpdateProjectLinkPayload) (res *ProjectLink, err error)
 	// Delete a project link.
 	DeleteProjectLink(context.Context, *DeleteProjectLinkPayload) (err error)
@@ -51,7 +75,14 @@ type Service interface {
 	CreateProjectFolder(context.Context, *CreateProjectFolderPayload) (res *ProjectFolder, err error)
 	// Get a single project folder.
 	GetProjectFolder(context.Context, *GetProjectFolderPayload) (res *GetProjectFolderResult, err error)
-	// Rename a project folder. The name must be unique within the project.
+	// Rename a project folder. The name must be unique within the project. Update
+	// semantics: full replace (PUT) of the only writable field, name, which is
+	// required. The server keeps the creation audit fields from the stored record,
+	// and the documents and links in the folder are unchanged. Concurrency: send
+	// the ETag from the matching GET in If-Match; it is required (a missing or
+	// non-numeric value returns 400), and a stale value returns 409 (this service
+	// predates the 412/428 convention). If-Match is not enforced only when the
+	// service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectFolder(context.Context, *UpdateProjectFolderPayload) (res *ProjectFolder, err error)
 	// Delete a project folder. The folder must be empty.
 	DeleteProjectFolder(context.Context, *DeleteProjectFolderPayload) (err error)
@@ -67,7 +98,14 @@ type Service interface {
 	DownloadProjectDocument(context.Context, *DownloadProjectDocumentPayload) (body io.ReadCloser, err error)
 	// Update a project document's name, description and folder. Full replace:
 	// omitting description clears it, and omitting folder_uid moves the document
-	// to the project root. The uploaded file is not changed.
+	// to the project root. The uploaded file is not changed. Update semantics:
+	// full replace (PUT), not a merge, of the document metadata. name is required.
+	// The server keeps the uploaded file and the creation audit fields from the
+	// stored record. Concurrency: send the ETag from the matching GET in If-Match;
+	// it is required (a missing or non-numeric value returns 400), and a stale
+	// value returns 409 (this service predates the 412/428 convention). If-Match
+	// is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true,
+	// which is for local development.
 	UpdateProjectDocument(context.Context, *UpdateProjectDocumentPayload) (res *ProjectDocument, err error)
 	// Delete a project document.
 	DeleteProjectDocument(context.Context, *DeleteProjectDocumentPayload) (err error)

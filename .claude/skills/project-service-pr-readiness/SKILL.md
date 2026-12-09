@@ -151,6 +151,9 @@ shape checks for generated-code boundaries:
 - `api/project/v1/design/**` changed without `api/project/v1/gen/**`:
   `SHOULD_FIX`, because generated code is probably stale until
   `/project-service-preflight` runs `make apigen`.
+- A new or changed `PUT` or `PATCH` in `api/project/v1/design/**` that does not state full-replace or merge in its Goa description and declare its
+  `If-Match` behavior (412 for a stale value, 428 for a missing one on v2-owned resources; this repo's existing endpoints use 409 and 400, see
+  `AGENTS.md`): `SHOULD_FIX`.
 - Publisher files changed without the matching contract doc:
   `SHOULD_FIX`. For indexer/FGA publisher changes, expect
   `docs/indexer-contract.md` or `docs/fga-contract.md` in the same PR.

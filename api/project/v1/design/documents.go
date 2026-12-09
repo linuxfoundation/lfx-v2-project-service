@@ -142,7 +142,8 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-document", func() {
-		Description("Update a project document's name, description and folder. Full replace: omitting description clears it, and omitting folder_uid moves the document to the project root. The uploaded file is not changed.")
+		Description("Update a project document's name, description and folder. Full replace: omitting description clears it, and omitting folder_uid moves the document to the project root. The uploaded file is not changed. Update semantics: full replace (PUT), not a merge, of the document metadata. name is required. The server keeps the uploaded file and the creation audit fields from the stored record." +
+			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
 

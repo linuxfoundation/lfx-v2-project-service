@@ -90,7 +90,8 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-folder", func() {
-		Description("Rename a project folder. The name must be unique within the project.")
+		Description("Rename a project folder. The name must be unique within the project. Update semantics: full replace (PUT) of the only writable field, name, which is required. The server keeps the creation audit fields from the stored record, and the documents and links in the folder are unchanged." +
+			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
 

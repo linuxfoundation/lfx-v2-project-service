@@ -101,6 +101,9 @@ If `api/project/v1/design/**` changed:
 - Dry-run mode: do not run `make apigen`; require matching changes under
   `api/project/v1/gen/**` or report generated code as likely stale.
 
+A new or changed `PUT` or `PATCH` must state full-replace or merge in its Goa description and declare its `If-Match` behavior (412 for a stale
+value, 428 for a missing one on v2-owned resources; see `AGENTS.md` "Update semantics").
+
 If `api/project/v1/gen/**` changed without a matching design change, flag it as
 a protected-boundary issue and require an explanation. Generated code should be
 produced by `make apigen`, not hand-edited.

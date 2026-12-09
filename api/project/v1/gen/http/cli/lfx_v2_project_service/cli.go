@@ -436,24 +436,24 @@ func projectServiceUsage() {
 	fmt.Fprintln(os.Stderr, `    create-project: Create a new project.`)
 	fmt.Fprintln(os.Stderr, `    get-one-project-base: Get a single project's base information.`)
 	fmt.Fprintln(os.Stderr, `    get-one-project-settings: Get a single project's settings.`)
-	fmt.Fprintln(os.Stderr, `    update-project-base: Update an existing project's base information.`)
-	fmt.Fprintln(os.Stderr, `    update-project-settings: Update an existing project's settings.`)
+	fmt.Fprintln(os.Stderr, `    update-project-base: Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record, and keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them). Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
+	fmt.Fprintln(os.Stderr, `    update-project-settings: Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with two exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). Every other writable field that is omitted is cleared. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    delete-project: Delete an existing project.`)
 	fmt.Fprintln(os.Stderr, `    resolve-project-slug: Resolve a project slug to its UID.`)
 	fmt.Fprintln(os.Stderr, `    readyz: Check if the service is able to take inbound requests.`)
 	fmt.Fprintln(os.Stderr, `    livez: Check if the service is alive.`)
 	fmt.Fprintln(os.Stderr, `    create-project-link: Create a new link for a project.`)
 	fmt.Fprintln(os.Stderr, `    get-project-link: Get a single project link.`)
-	fmt.Fprintln(os.Stderr, `    update-project-link: Update a project link. Full replace: omitting description clears it, and omitting folder_uid moves the link to the project root.`)
+	fmt.Fprintln(os.Stderr, `    update-project-link: Update a project link. Full replace: omitting description clears it, and omitting folder_uid moves the link to the project root. Update semantics: full replace (PUT), not a merge. name and url are required. The server keeps the creation audit fields from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    delete-project-link: Delete a project link.`)
 	fmt.Fprintln(os.Stderr, `    create-project-folder: Create a new folder for a project.`)
 	fmt.Fprintln(os.Stderr, `    get-project-folder: Get a single project folder.`)
-	fmt.Fprintln(os.Stderr, `    update-project-folder: Rename a project folder. The name must be unique within the project.`)
+	fmt.Fprintln(os.Stderr, `    update-project-folder: Rename a project folder. The name must be unique within the project. Update semantics: full replace (PUT) of the only writable field, name, which is required. The server keeps the creation audit fields from the stored record, and the documents and links in the folder are unchanged. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    delete-project-folder: Delete a project folder. The folder must be empty.`)
 	fmt.Fprintln(os.Stderr, `    upload-project-document: Upload a new document for a project (multipart/form-data).`)
 	fmt.Fprintln(os.Stderr, `    get-project-document: Get project document metadata.`)
 	fmt.Fprintln(os.Stderr, `    download-project-document: Download the binary file of a project document.`)
-	fmt.Fprintln(os.Stderr, `    update-project-document: Update a project document's name, description and folder. Full replace: omitting description clears it, and omitting folder_uid moves the document to the project root. The uploaded file is not changed.`)
+	fmt.Fprintln(os.Stderr, `    update-project-document: Update a project document's name, description and folder. Full replace: omitting description clears it, and omitting folder_uid moves the document to the project root. The uploaded file is not changed. Update semantics: full replace (PUT), not a merge, of the document metadata. name is required. The server keeps the uploaded file and the creation audit fields from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    delete-project-document: Delete a project document.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -560,7 +560,7 @@ func projectServiceUpdateProjectBaseUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Update an existing project's base information.`)
+	fmt.Fprintln(os.Stderr, `Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record, and keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them). Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -588,7 +588,7 @@ func projectServiceUpdateProjectSettingsUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Update an existing project's settings.`)
+	fmt.Fprintln(os.Stderr, `Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with two exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). Every other writable field that is omitted is cleared. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -747,7 +747,7 @@ func projectServiceUpdateProjectLinkUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Update a project link. Full replace: omitting description clears it, and omitting folder_uid moves the link to the project root.`)
+	fmt.Fprintln(os.Stderr, `Update a project link. Full replace: omitting description clears it, and omitting folder_uid moves the link to the project root. Update semantics: full replace (PUT), not a merge. name and url are required. The server keeps the creation audit fields from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -855,7 +855,7 @@ func projectServiceUpdateProjectFolderUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Rename a project folder. The name must be unique within the project.`)
+	fmt.Fprintln(os.Stderr, `Rename a project folder. The name must be unique within the project. Update semantics: full replace (PUT) of the only writable field, name, which is required. The server keeps the creation audit fields from the stored record, and the documents and links in the folder are unchanged. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -987,7 +987,7 @@ func projectServiceUpdateProjectDocumentUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Update a project document's name, description and folder. Full replace: omitting description clears it, and omitting folder_uid moves the document to the project root. The uploaded file is not changed.`)
+	fmt.Fprintln(os.Stderr, `Update a project document's name, description and folder. Full replace: omitting description clears it, and omitting folder_uid moves the document to the project root. The uploaded file is not changed. Update semantics: full replace (PUT), not a merge, of the document metadata. name is required. The server keeps the uploaded file and the creation audit fields from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
