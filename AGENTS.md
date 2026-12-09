@@ -370,7 +370,7 @@ Once the PR exists, never run a local review of any kind. PR iteration uses Copi
 The platform policy for `PUT`, `PATCH` and ETag/`If-Match` is
 [update-semantics-policy.md](https://github.com/linuxfoundation/lfx-skills/blob/main/skills/lfx-platform-architecture/references/update-semantics-policy.md).
 
-Rule: A new or changed PUT or PATCH must state full-replace or merge in its Goa description and declare its If-Match behavior (412 for a stale value, 428 for a missing one on v2-owned resources).
+Rule: A new or changed PUT or PATCH must state in its Goa description whether it is a full replace, a merge, or a targeted action (and describe a targeted action's actual effects), and must declare its If-Match behavior. New endpoints on v2-owned resources use 412 for a stale value and 428 for a missing one; an existing endpoint states the status codes it returns today (this service returns 409 for stale and 400 for missing, which is deliberate).
 
 This repo's existing endpoints deliberately differ: a stale revision returns 409 and a missing `If-Match` returns 400. Do not change this here; it needs a versioned contract change.
 
