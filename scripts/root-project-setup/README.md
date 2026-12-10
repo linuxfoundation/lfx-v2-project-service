@@ -67,7 +67,7 @@ If the ROOT project already exists:
 
 ## Dependencies
 
-- Go 1.27.4+
+- Go 1.27.5+
 - NATS server with JetStream enabled
 - Access to the project service's NATS key-value bucket
 

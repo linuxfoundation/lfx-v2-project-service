@@ -144,7 +144,7 @@ The LFX V2 Project Service is a RESTful API service that manages projects within
 
 ### Key Technologies
 
-- **Language**: Go 1.27.4+
+- **Language**: Go 1.27.5+
 - **API Framework**: Goa v3 (code generation framework)
 - **Messaging**: NATS with JetStream for event-driven architecture
 - **Storage**: NATS Key-Value stores (no traditional database)
@@ -242,7 +242,7 @@ scripts/                # One-off and operational programs and shell scripts (ad
 ### Prerequisites
 
 ```bash
-# Install Go 1.27.4+
+# Install Go 1.27.5+
 # Install Goa framework
 go install goa.design/goa/v3/cmd/goa@v3.22.6
 
@@ -252,7 +252,7 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
 ### Go version
 
-This repo targets Go 1.27.x (currently 1.27.4, the latest patch). This
+This repo targets Go 1.27.x (currently 1.27.5, the latest patch). This
 supersedes the Go version policy in the `lfx-megalinter` skill, which targets
 the latest stable minor minus one: don't move `go.mod` back to Go 1.26. Take
 every 1.27.x patch release, and update `go.mod`, this file, `DEVELOPMENT.md`
