@@ -14,6 +14,10 @@ var (
 	ErrProjectNotFound = errors.New("project not found")
 	// ErrInvalidParentProject is returned when a parent project is invalid.
 	ErrInvalidParentProject = errors.New("invalid parent project")
+	// ErrProjectRuleViolation is returned when a project write breaks a business rule; the message names the rule.
+	ErrProjectRuleViolation = errors.New("project rule violation")
+	// ErrInvalidLegalParentProject is returned when legal_parent_uid does not reference an existing project.
+	ErrInvalidLegalParentProject = errors.New("legal_parent_uid must reference an existing project")
 	// ErrProjectSlugExists is returned when a project slug already exists.
 	ErrProjectSlugExists = errors.New("project slug already exists")
 	// ErrInternal is returned when an internal error occurs.
@@ -65,4 +69,19 @@ func NewValidationError(reason string) error {
 		return ErrValidationFailed
 	}
 	return fmt.Errorf("%w: %s", ErrValidationFailed, reason)
+}
+
+// RuleViolationError is a business-rule failure whose static message is safe to return to the client.
+type RuleViolationError struct {
+	Message string
+}
+
+func (e *RuleViolationError) Error() string { return e.Message }
+
+// Is reports whether target is ErrProjectRuleViolation.
+func (e *RuleViolationError) Is(target error) bool { return target == ErrProjectRuleViolation }
+
+// NewRuleViolation returns a RuleViolationError with the given message.
+func NewRuleViolation(message string) error {
+	return &RuleViolationError{Message: message}
 }

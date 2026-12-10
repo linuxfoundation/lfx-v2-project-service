@@ -243,7 +243,8 @@ type CreateProjectPayload struct {
 	LegalEntityType *string
 	// The legal entity name of the project
 	LegalEntityName *string
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -567,7 +568,8 @@ type ProjectBase struct {
 	LegalEntityType *string
 	// The legal entity name of the project
 	LegalEntityName *string
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -681,7 +683,8 @@ type ProjectFull struct {
 	LegalEntityType *string
 	// The legal entity name of the project
 	LegalEntityName *string
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -862,7 +865,8 @@ type UpdateProjectBasePayload struct {
 	LegalEntityType *string
 	// The legal entity name of the project
 	LegalEntityName *string
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"

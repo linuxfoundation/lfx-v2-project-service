@@ -92,11 +92,18 @@ app:
   lfxSelfServeBaseURL: ""
   # archivedDissolutionDateRequiredFrom is a temporary waiver (LFXV2-1733) of the rule that an
   # Archived project must carry an entity dissolution date, so legacy v1 archived projects can be
-  # imported. Applies to project creation only; updates always enforce the rule.
+  # imported. Applies to project creation only; updates always enforce the rule. While active,
+  # creation also skips the stage-gated required-field legal entity rules.
   # Format YYYY-MM-DD (UTC). Before this date the rule is skipped on create; on and after it the
   # rule is enforced again, so the waiver ends automatically without a code change.
   # Empty (default) = always enforced; an invalid value is logged and also enforces the rule.
   archivedDissolutionDateRequiredFrom: ""
+  # lfProjectsLegalParentUID and jdfProjectsLegalParentUID are the UIDs of the two designated
+  # legal parents of a Series LLC (LF Projects, LLC and JDF Projects LLC). When empty, the
+  # service finds each by its slug (lfprojects, jdf-llc); set the UID so a slug rename cannot
+  # break the Series LLC rules.
+  lfProjectsLegalParentUID: ""
+  jdfProjectsLegalParentUID: ""
   # jwtAuthDisabledMockLocalPrincipal mocks auth for local development to use a set principal
   # (only use for local development)
   jwtAuthDisabledMockLocalPrincipal: ""

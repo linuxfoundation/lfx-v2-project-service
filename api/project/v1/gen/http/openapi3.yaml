@@ -3125,7 +3125,7 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity, should be empty if there is none
+                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
@@ -3936,7 +3936,7 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity, should be empty if there is none
+                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
@@ -4315,7 +4315,7 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity, should be empty if there is none
+                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
@@ -4884,7 +4884,7 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity, should be empty if there is none
+                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:

@@ -65,6 +65,20 @@ func TestParseEnv(t *testing.T) {
 			},
 		},
 		{
+			name: "designated legal parent UIDs are read and trimmed",
+			env: map[string]string{
+				"LF_PROJECTS_LEGAL_PARENT_UID":  " 00000000-0000-0000-0000-0000000000c1 ",
+				"JDF_PROJECTS_LEGAL_PARENT_UID": "00000000-0000-0000-0000-0000000000c2",
+			},
+			want: environment{
+				NatsURL:                   "nats://localhost:4222",
+				Port:                      "8080",
+				LFXSelfServeBaseURL:       "https://app.lfx.dev",
+				LFProjectsLegalParentUID:  "00000000-0000-0000-0000-0000000000c1",
+				JDFProjectsLegalParentUID: "00000000-0000-0000-0000-0000000000c2",
+			},
+		},
+		{
 			name: "boolean flags are enabled only by the exact string true",
 			env: map[string]string{
 				"SKIP_ETAG_VALIDATION": "1",
@@ -89,7 +103,7 @@ func TestParseEnv(t *testing.T) {
 		},
 	}
 
-	keys := []string{"PORT", "NATS_URL", "SKIP_ETAG_VALIDATION", "LFX_SELF_SERVE_BASE_URL", "LFX_ENVIRONMENT", "EMAILS_ENABLED", "INVITES_ENABLED", "FGA_ENABLED", "ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM"}
+	keys := []string{"PORT", "NATS_URL", "SKIP_ETAG_VALIDATION", "LFX_SELF_SERVE_BASE_URL", "LFX_ENVIRONMENT", "EMAILS_ENABLED", "INVITES_ENABLED", "FGA_ENABLED", "ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM", "LF_PROJECTS_LEGAL_PARENT_UID", "JDF_PROJECTS_LEGAL_PARENT_UID"}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
