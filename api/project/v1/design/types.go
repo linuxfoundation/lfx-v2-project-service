@@ -45,7 +45,7 @@ func IfMatchAttribute() {
 func UpdateVersionAttribute() {
 	Attribute("version", String, "Version of the API. Version 1 (the default) keeps the legacy behavior in which omitted classification fields (base) and omitted mentorship_program_admins and formation_lead (settings) keep their stored values. Version 2 is a true full replace: every omitted writable field is cleared, so send the whole document, including each classification list or role you want to keep.", func() {
 		Enum("1", "2")
-		Example("2")
+		Example("1")
 	})
 }
 
