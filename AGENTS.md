@@ -374,7 +374,7 @@ Rule: A new or changed PUT or PATCH must state in its Goa description whether it
 
 This repo's existing endpoints deliberately differ: a stale revision returns 409 and a missing `If-Match` returns 400. Do not change this here; it needs a versioned contract change.
 
-The project base and settings `PUT`s take an API version (`v` query parameter). Version 1, the default, keeps the legacy behavior in which a few omitted fields keep their stored values (`industry`, `technology` and `technical_activity_type` on base; `mentorship_program_admins` and `formation_lead` on settings). Version 2 is a true full replace: every omitted writable field is cleared, and a `GET` body can be sent back unchanged. The version branch lives in `isStrictReplace` in `internal/service/project_operations.go`; do not change what version 1 does.
+The project base and settings `PUT`s take an API version (`v` query parameter). Version 1, the default, keeps the legacy behavior in which a few omitted fields keep their stored values (`industry`, `technology` and `technical_activity_type` on base; `mentorship_program_admins` and `formation_lead` on settings). Version 2 is a true full replace: every omitted writable field is cleared, and a `GET` body can be sent back with one caveat on base: `GET` omits an empty `description` and a root project's `parent_uid`, but both are required on `PUT`, so send them as empty strings. The version branch lives in `isStrictReplace` in `internal/service/project_operations.go`; do not change what version 1 does.
 
 ## Code Generation (Goa Framework)
 

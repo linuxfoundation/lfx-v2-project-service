@@ -199,7 +199,7 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-base", func() {
-		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record. API version: at version 1 (the default) it also keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them); at version 2 (v=2) those omitted fields are cleared like every other omitted writable field, so a GET body can be sent back unchanged." +
+		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record. API version: at version 1 (the default) it also keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them); at version 2 (v=2) those omitted fields are cleared like every other omitted writable field, so a GET body can be sent back with one caveat: GET omits an empty description and a root project's parent_uid, but both are required on PUT, so send them as empty strings." +
 			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
