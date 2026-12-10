@@ -88,15 +88,16 @@ type CreateProjectRequestBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoRequestBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoRequestBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoRequestBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfoRequestBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLeadRequestBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 }
 
@@ -123,14 +124,16 @@ type UpdateProjectBaseRequestBody struct {
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
 	// A list of funding models for the project
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies; at API version 1 omit on
+	// update to preserve, at version 2 omitting clears; send an empty array to
+	// clear
 	Industry []string `form:"industry" json:"industry" xml:"industry"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies; at API version 1 omit on
+	// update to preserve, at version 2 omitting clears; send an empty array to
+	// clear
 	Technology []string `form:"technology" json:"technology" xml:"technology"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project; at API version 1 omit on update to
+	// preserve, at version 2 omitting clears; send an empty array to clear
 	TechnicalActivityType []string `form:"technical_activity_type" json:"technical_activity_type" xml:"technical_activity_type"`
 	// The URL of the project charter document
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
@@ -177,15 +180,16 @@ type UpdateProjectSettingsRequestBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoRequestBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoRequestBody `form:"mentorship_program_admins" json:"mentorship_program_admins" xml:"mentorship_program_admins"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoRequestBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfoRequestBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLeadRequestBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 }
 
@@ -342,15 +346,16 @@ type CreateProjectResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 }
 
@@ -447,15 +452,16 @@ type UpdateProjectSettingsResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
@@ -1605,15 +1611,16 @@ type ProjectFullResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 }
 
@@ -1735,15 +1742,16 @@ type ProjectSettingsResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`

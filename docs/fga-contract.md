@@ -81,8 +81,8 @@ from project settings as administrators are assigned. Any full-state
 `update_access` for a project with an empty roster omits the relation and
 therefore removes its existing mentorship-admin tuples.
 
-On `PUT /settings`, omitting `mentorship_program_admins` preserves the stored
-roster. Send an explicit empty list to clear it.
+On `PUT /settings` at API version 1 (the default), omitting `mentorship_program_admins` preserves the stored
+roster. At version 2 (`v=2`) omitting it clears the roster. Send an explicit empty list to clear it at either version.
 
 ### References
 

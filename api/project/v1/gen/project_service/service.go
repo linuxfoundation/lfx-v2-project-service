@@ -29,20 +29,25 @@ type Service interface {
 	// Update an existing project's base information. Update semantics: full
 	// replace (PUT), not a merge. slug, description, name and parent_uid are
 	// required, and any other writable field that is omitted is cleared. The
-	// server keeps created_at from the stored record, and keeps industry,
-	// technology and technical_activity_type from the stored record when they are
-	// omitted (send an empty list to clear them). Concurrency: send the ETag from
-	// the matching GET in If-Match; it is required (a missing or non-numeric value
-	// returns 400), and a stale value returns 409 (this service predates the
-	// 412/428 convention). If-Match is not enforced only when the service runs
-	// with SKIP_ETAG_VALIDATION=true, which is for local development.
+	// server keeps created_at from the stored record. API version: at version 1
+	// (the default) it also keeps industry, technology and technical_activity_type
+	// from the stored record when they are omitted (send an empty list to clear
+	// them); at version 2 (v=2) those omitted fields are cleared like every other
+	// omitted writable field, so a GET body can be sent back unchanged.
+	// Concurrency: send the ETag from the matching GET in If-Match; it is required
+	// (a missing or non-numeric value returns 400), and a stale value returns 409
+	// (this service predates the 412/428 convention). If-Match is not enforced
+	// only when the service runs with SKIP_ETAG_VALIDATION=true, which is for
+	// local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
 	// Update an existing project's settings. Update semantics: full replace (PUT),
-	// not a merge, with two exceptions. Omitting mentorship_program_admins keeps
-	// the stored list (send an empty list to clear it), and omitting
-	// formation_lead keeps the stored value (send an empty object to clear it).
-	// Every other omitted top-level writable field is cleared. Inside the role
-	// fields (writers, auditors, meeting_coordinators, mentorship_program_admins,
+	// not a merge. API version: at version 1 (the default) there are two
+	// exceptions: omitting mentorship_program_admins keeps the stored list (send
+	// an empty list to clear it), and omitting formation_lead keeps the stored
+	// value (send an empty object to clear it). At version 2 (v=2) there are no
+	// exceptions and a GET body can be sent back unchanged. Every other omitted
+	// top-level writable field is cleared at both versions. Inside the role fields
+	// (writers, auditors, meeting_coordinators, mentorship_program_admins,
 	// executive_director, program_manager, opportunity_owner), an entry whose
 	// email matches a stored entry in the same role that has a stored username
 	// takes that entry's stored username, name and avatar, overriding any values
@@ -277,15 +282,16 @@ type CreateProjectPayload struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLead
 }
 
@@ -721,15 +727,16 @@ type ProjectFull struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLead
 }
 
@@ -776,15 +783,16 @@ type ProjectSettings struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLead
 	// The date and time the project was created
 	CreatedAt *string
@@ -826,7 +834,12 @@ type UpdateProjectBasePayload struct {
 	XSync *bool
 	// If-Match header value for conditional requests
 	IfMatch *string
-	// Version of the API
+	// Version of the API. Version 1 (the default) keeps the legacy behavior in
+	// which omitted classification fields (base) and omitted
+	// mentorship_program_admins and formation_lead (settings) keep their stored
+	// values. Version 2 is a true full replace: every omitted writable field is
+	// cleared, so send the whole document, including each classification list or
+	// role you want to keep.
 	Version *string
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string
@@ -850,14 +863,16 @@ type UpdateProjectBasePayload struct {
 	Funding *string
 	// A list of funding models for the project
 	FundingModel []string
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies; at API version 1 omit on
+	// update to preserve, at version 2 omitting clears; send an empty array to
+	// clear
 	Industry []string `form:"industry" json:"industry" xml:"industry"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies; at API version 1 omit on
+	// update to preserve, at version 2 omitting clears; send an empty array to
+	// clear
 	Technology []string `form:"technology" json:"technology" xml:"technology"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project; at API version 1 omit on update to
+	// preserve, at version 2 omitting clears; send an empty array to clear
 	TechnicalActivityType []string `form:"technical_activity_type" json:"technical_activity_type" xml:"technical_activity_type"`
 	// The URL of the project charter document
 	CharterURL *string
@@ -964,7 +979,12 @@ type UpdateProjectSettingsPayload struct {
 	XSync *bool
 	// If-Match header value for conditional requests
 	IfMatch *string
-	// Version of the API
+	// Version of the API. Version 1 (the default) keeps the legacy behavior in
+	// which omitted classification fields (base) and omitted
+	// mentorship_program_admins and formation_lead (settings) keep their stored
+	// values. Version 2 is a true full replace: every omitted writable field is
+	// cleared, so send the whole document, including each classification list or
+	// role you want to keep.
 	Version *string
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string
@@ -981,15 +1001,16 @@ type UpdateProjectSettingsPayload struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On PUT /settings at API version 1, omitting this field
+	// preserves the stored list; at version 2 omitting it clears the list. Send an
+	// empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo `form:"mentorship_program_admins" json:"mentorship_program_admins" xml:"mentorship_program_admins"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
 	// The opportunity owner of the project with their profile information
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead; at API version 1 omit on settings update to preserve, at
+	// version 2 omitting clears; send an empty object to clear
 	FormationLead *FormationLead
 }
 

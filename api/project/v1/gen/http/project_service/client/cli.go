@@ -456,8 +456,8 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 	{
 		if projectServiceUpdateProjectBaseVersion != "" {
 			version = &projectServiceUpdateProjectBaseVersion
-			if !(*version == "1") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1"}))
+			if !(*version == "1" || *version == "2") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1", "2"}))
 			}
 			if err != nil {
 				return nil, err
@@ -566,8 +566,8 @@ func BuildUpdateProjectSettingsPayload(projectServiceUpdateProjectSettingsBody s
 	{
 		if projectServiceUpdateProjectSettingsVersion != "" {
 			version = &projectServiceUpdateProjectSettingsVersion
-			if !(*version == "1") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1"}))
+			if !(*version == "1" || *version == "2") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1", "2"}))
 			}
 			if err != nil {
 				return nil, err

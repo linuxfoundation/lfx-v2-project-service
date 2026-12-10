@@ -1511,6 +1511,46 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 		},
 		{
+			name: "version 2 omitted classifications are cleared on base PUT",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Version: misc.StringPtr("2"), Slug: "test-project", Name: "Test Project",
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+					UID: "project-uid-1", Slug: "test-project", Industry: []string{"Energy & Climate"},
+					Technology: []string{"Blockchain"}, TechnicalActivityType: []string{"Open Data"},
+				}, nil)
+				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
+					return len(p.Industry) == 0 && len(p.Technology) == 0 && len(p.TechnicalActivityType) == 0
+				}), uint64(1)).Return(nil)
+				publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
+			},
+			validate: func(t *testing.T, result *projsvc.ProjectBase) {
+				assert.Empty(t, result.Industry)
+				assert.Empty(t, result.Technology)
+				assert.Empty(t, result.TechnicalActivityType)
+			},
+		},
+		{
+			name: "version 2 sent classifications are stored as sent on base PUT",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Version: misc.StringPtr("2"), Slug: "test-project", Name: "Test Project",
+				Industry: []string{"Manufacturing"}, Technology: []string{}, TechnicalActivityType: []string{"Open Data"},
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+					UID: "project-uid-1", Slug: "test-project", Industry: []string{"Energy & Climate"},
+					Technology: []string{"Blockchain"}, TechnicalActivityType: []string{"Other"},
+				}, nil)
+				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
+					return assert.ObjectsAreEqual([]string{"Manufacturing"}, p.Industry) &&
+						len(p.Technology) == 0 &&
+						assert.ObjectsAreEqual([]string{"Open Data"}, p.TechnicalActivityType)
+				}), uint64(1)).Return(nil)
+				publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
+			},
+		},
+		{
 			name: "explicit empty classification arrays clear and other fields update independently",
 			payload: &projsvc.UpdateProjectBasePayload{
 				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
@@ -2851,6 +2891,63 @@ func TestProjectsService_UpdateProjectSettings(t *testing.T) {
 					require.NotNil(t, msg.NewSettings.FormationLead)
 					assert.Equal(t, "alice@example.com", msg.NewSettings.FormationLead.Email)
 				})
+			},
+			wantErr: false,
+		},
+		{
+			name: "version 2 omitted mentorship admins and formation lead are cleared",
+			payload: &projsvc.UpdateProjectSettingsPayload{
+				UID:     misc.StringPtr("project-uid-1"),
+				IfMatch: misc.StringPtr("1"),
+				Version: misc.StringPtr("2"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				existingSettings := &models.ProjectSettings{
+					UID:                     "project-uid-1",
+					MentorshipProgramAdmins: []models.UserInfo{{Username: "mentor-admin", Email: "mentor-admin@example.com"}},
+					FormationLead:           &models.FormationLead{Name: "Alice Example", Email: "alice@example.com"},
+				}
+				projectDB := &models.ProjectBase{UID: "project-uid-1"}
+				mockRepo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
+				mockRepo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(existingSettings, uint64(1), nil)
+				mockRepo.On("UpdateProjectSettings", mock.Anything, mock.MatchedBy(func(s *models.ProjectSettings) bool {
+					return len(s.MentorshipProgramAdmins) == 0 && s.FormationLead == nil
+				}), uint64(1)).Return(nil)
+				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("PublishAccessMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			},
+			wantErr: false,
+			validate: func(t *testing.T, result *projsvc.ProjectSettings) {
+				assert.Empty(t, result.MentorshipProgramAdmins)
+				assert.Nil(t, result.FormationLead)
+			},
+		},
+		{
+			name: "version 1 omitted mentorship admins and formation lead keep stored values",
+			payload: &projsvc.UpdateProjectSettingsPayload{
+				UID:     misc.StringPtr("project-uid-1"),
+				IfMatch: misc.StringPtr("1"),
+				Version: misc.StringPtr("1"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				existingSettings := &models.ProjectSettings{
+					UID:                     "project-uid-1",
+					MentorshipProgramAdmins: []models.UserInfo{{Username: "mentor-admin", Email: "mentor-admin@example.com"}},
+					FormationLead:           &models.FormationLead{Name: "Alice Example", Email: "alice@example.com"},
+				}
+				projectDB := &models.ProjectBase{UID: "project-uid-1"}
+				mockRepo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
+				mockRepo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(existingSettings, uint64(1), nil)
+				mockRepo.On("UpdateProjectSettings", mock.Anything, mock.MatchedBy(func(s *models.ProjectSettings) bool {
+					return len(s.MentorshipProgramAdmins) == 1 && s.MentorshipProgramAdmins[0].Username == "mentor-admin" &&
+						s.FormationLead != nil && s.FormationLead.Email == "alice@example.com"
+				}), uint64(1)).Return(nil)
+				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("PublishAccessMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 			},
 			wantErr: false,
 		},

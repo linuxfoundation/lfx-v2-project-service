@@ -38,6 +38,17 @@ func IfMatchAttribute() {
 	})
 }
 
+// UpdateVersionAttribute is the version attribute of the project base and settings
+// PUT endpoints. Version 1 (the default) keeps the legacy behavior in which a few
+// omitted fields keep their stored values. Version 2 is a true full replace in which
+// every omitted writable field is cleared.
+func UpdateVersionAttribute() {
+	Attribute("version", String, "Version of the API. Version 1 (the default) keeps the legacy behavior in which omitted classification fields (base) and omitted mentorship_program_admins and formation_lead (settings) keep their stored values. Version 2 is a true full replace: every omitted writable field is cleared, so send the whole document, including each classification list or role you want to keep.", func() {
+		Enum("1", "2")
+		Example("2")
+	})
+}
+
 // VersionAttribute is a reusable version attribute.
 func VersionAttribute() {
 	Attribute("version", String, "Version of the API", func() {
@@ -105,7 +116,7 @@ func ProjectClassificationUpdateAttributes() {
 		{"technology", "Technology sectors to which the project applies"},
 		{"technical_activity_type", "Technical activity types of the project"},
 	} {
-		Attribute(field.name, ArrayOf(String), field.description+"; omit on update to preserve, send an empty array to clear", func() {
+		Attribute(field.name, ArrayOf(String), field.description+"; at API version 1 omit on update to preserve, at version 2 omitting clears; send an empty array to clear", func() {
 			Meta("struct:tag:form", field.name)
 			Meta("struct:tag:json", field.name)
 			Meta("struct:tag:xml", field.name)
@@ -423,7 +434,7 @@ var FormationLead = Type("FormationLead", func() {
 
 // ProjectFormationLeadAttribute adds the Formation Lead to project settings.
 func ProjectFormationLeadAttribute() {
-	Attribute("formation_lead", FormationLead, "Formation Lead; omit on settings update to preserve, send an empty object to clear")
+	Attribute("formation_lead", FormationLead, "Formation Lead; at API version 1 omit on settings update to preserve, at version 2 omitting clears; send an empty object to clear")
 }
 
 // ProjectExecutiveDirectorAttribute is the DSL attribute for a project executive director.
@@ -440,7 +451,7 @@ func ProjectExecutiveDirectorAttribute() {
 
 // ProjectMentorshipProgramAdminsAttribute is the DSL attribute for project mentorship program administrators.
 func ProjectMentorshipProgramAdminsAttribute() {
-	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.", func() {
+	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On PUT /settings at API version 1, omitting this field preserves the stored list; at version 2 omitting it clears the list. Send an empty list to clear it.", func() {
 		Example([]map[string]interface{}{
 			{
 				"name":     "Jane Smith",
@@ -455,7 +466,7 @@ func ProjectMentorshipProgramAdminsAttribute() {
 // ProjectMentorshipProgramAdminsUpdateAttribute is the update-request DSL
 // attribute for project mentorship program administrators.
 func ProjectMentorshipProgramAdminsUpdateAttribute() {
-	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.", func() {
+	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On PUT /settings at API version 1, omitting this field preserves the stored list; at version 2 omitting it clears the list. Send an empty list to clear it.", func() {
 		Meta("struct:tag:form", "mentorship_program_admins")
 		Meta("struct:tag:json", "mentorship_program_admins")
 		Meta("struct:tag:xml", "mentorship_program_admins")
