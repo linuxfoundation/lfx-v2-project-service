@@ -176,6 +176,7 @@ func TestProjectsService_GetProjects(t *testing.T) {
 }
 
 func TestProjectsService_CreateProject(t *testing.T) {
+	const legalParentUID = "00000000-0000-0000-0000-000000000002"
 	// Fixed clock for the temporary archived dissolution-date waiver cases.
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 	waiverActive := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -200,6 +201,7 @@ func TestProjectsService_CreateProject(t *testing.T) {
 				Public:                misc.BoolPtr(true),
 				Stage:                 misc.StringPtr("incubating"),
 				Category:              misc.StringPtr("foundation"),
+				LegalParentUID:        misc.StringPtr(legalParentUID),
 				ContactEmail:          misc.StringPtr("project-lead@example.com"),
 				Industry:              []string{"Energy & Climate", "Manufacturing"},
 				Technology:            []string{"Blockchain"},
@@ -208,8 +210,12 @@ func TestProjectsService_CreateProject(t *testing.T) {
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				mockRepo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil)
+				mockRepo.On("ProjectExists", mock.Anything, legalParentUID).Return(true, nil).Once()
+				mockRepo.On("GetProjectUIDFromSlug", mock.Anything, "lfprojects").Return("", domain.ErrProjectNotFound).Maybe()
+				mockRepo.On("GetProjectUIDFromSlug", mock.Anything, "jdf-llc").Return("", domain.ErrProjectNotFound).Maybe()
 				mockRepo.On("CreateProject", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
-					return assert.ObjectsAreEqual([]string{"Energy & Climate", "Manufacturing"}, p.Industry) &&
+					return p.LegalParentUID == legalParentUID &&
+						assert.ObjectsAreEqual([]string{"Energy & Climate", "Manufacturing"}, p.Industry) &&
 						assert.ObjectsAreEqual([]string{"Blockchain"}, p.Technology) &&
 						assert.ObjectsAreEqual([]string{"Open Data"}, p.TechnicalActivityType)
 				}), mock.AnythingOfType("*models.ProjectSettings")).Return(nil)
@@ -240,6 +246,7 @@ func TestProjectsService_CreateProject(t *testing.T) {
 				assert.NotNil(t, result)
 				assert.NotNil(t, result.UID)
 				assert.Equal(t, "test-project", *result.Slug)
+				assert.Equal(t, misc.StringPtr(legalParentUID), result.LegalParentUID)
 				assert.Equal(t, "Test Project", *result.Name)
 				assert.Equal(t, "Test Description", *result.Description)
 				assert.Equal(t, true, *result.Public)
@@ -248,6 +255,60 @@ func TestProjectsService_CreateProject(t *testing.T) {
 				assert.Equal(t, []string{"Blockchain"}, result.Technology)
 				assert.Equal(t, []string{"Open Data"}, result.TechnicalActivityType)
 			},
+		},
+		{
+			name: "archived project without legal fields is rejected once the waiver has expired",
+			payload: &projsvc.CreateProjectPayload{
+				Slug:                  "test-project",
+				Name:                  "Test Project",
+				Stage:                 misc.StringPtr("Archived"),
+				EntityDissolutionDate: misc.StringPtr("2021-12-31"),
+			},
+			requiredFrom: waiverExpired,
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "legal entity rule violation on create",
+			payload: &projsvc.CreateProjectPayload{
+				Slug:  "test-project",
+				Name:  "Test Project",
+				Stage: misc.StringPtr("Active"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "legacy empty dissolution date does not satisfy the archived requirement",
+			payload: &projsvc.CreateProjectPayload{
+				Slug:                  "test-project",
+				Name:                  "Test Project",
+				Stage:                 misc.StringPtr("Archived"),
+				EntityDissolutionDate: misc.StringPtr("0001-01-01"),
+			},
+			setupMocks:  func(*domainmocks.MockProjectRepository, *domainmocks.MockMessageBuilder) {},
+			wantErr:     true,
+			expectedErr: domain.ErrArchivedRequiresDissolutionDate,
+		},
+		{
+			name: "legal parent project not found on create",
+			payload: &projsvc.CreateProjectPayload{
+				Slug:           "test-project",
+				Name:           "Test Project",
+				LegalParentUID: misc.StringPtr(legalParentUID),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+				repo.On("ProjectExists", mock.Anything, legalParentUID).Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrInvalidLegalParentProject,
 		},
 		{
 			name: "FGA publish failure after repository creation returns internal error",
@@ -383,10 +444,11 @@ func TestProjectsService_CreateProject(t *testing.T) {
 		{
 			name: "archived stage with dissolution date succeeds",
 			payload: &projsvc.CreateProjectPayload{
-				Slug:                  "archived-with-date",
-				Name:                  "Archived Project",
-				Description:           "Desc",
-				Stage:                 misc.StringPtr("Archived"),
+				Slug:            "archived-with-date",
+				Name:            "Archived Project",
+				Description:     "Desc",
+				Stage:           misc.StringPtr("Archived"),
+				LegalEntityType: misc.StringPtr("Incorporated Entity"), LegalEntityName: misc.StringPtr("Example Entity"), FormationDate: misc.StringPtr("2020-01-01"),
 				EntityDissolutionDate: misc.StringPtr("2021-12-31"),
 				XSync:                 misc.BoolPtr(false), //nolint:staticcheck // SA1019: deprecated no-op field the API still accepts
 			},
@@ -1319,6 +1381,7 @@ func TestProjectsService_ProjectValidation(t *testing.T) {
 }
 
 func TestProjectsService_UpdateProjectBase(t *testing.T) {
+	const legalParentUID = "00000000-0000-0000-0000-000000000002"
 	// Fixed clock for the temporary archived dissolution-date waiver cases.
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 	waiverActive := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -1334,6 +1397,96 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 		expectedErr  error
 		validate     func(*testing.T, *projsvc.ProjectBase)
 	}{
+		{
+			name: "update is not covered by the creation waiver",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Active"),
+			},
+			requiredFrom: waiverActive,
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "update requires the parent reaching the legal rules",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Engaged"), LegalEntityType: misc.StringPtr("Subproject"),
+				LegalParentUID: misc.StringPtr(legalParentUID),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", LegalParentUID: legalParentUID}, nil).Once()
+				repo.On("GetProjectUIDFromSlug", mock.Anything, "lfprojects").Return("", domain.ErrProjectNotFound).Maybe()
+				repo.On("GetProjectUIDFromSlug", mock.Anything, "jdf-llc").Return("", domain.ErrProjectNotFound).Maybe()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "update requires the legal parent reaching the legal rules",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Engaged"), LegalEntityType: misc.StringPtr("Subproject"),
+				ParentUID: "11111111-2222-3333-4444-555555555555",
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", ParentUID: "11111111-2222-3333-4444-555555555555"}, nil).Once()
+				repo.On("ProjectExists", mock.Anything, "11111111-2222-3333-4444-555555555555").Return(true, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "legacy empty formation date clears the stored date on update",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				FormationDate: misc.StringPtr("0001-01-01"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
+				formationDate := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+					UID: "project-uid-1", Slug: "test-project", FormationDate: &formationDate,
+				}, nil).Once()
+				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
+					return p.FormationDate == nil
+				}), uint64(1)).Return(nil).Once()
+				publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
+			},
+		},
+		{
+			name: "new legal parent project not found on update",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				LegalParentUID: misc.StringPtr(legalParentUID),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, nil).Once()
+				repo.On("ProjectExists", mock.Anything, legalParentUID).Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrInvalidLegalParentProject,
+		},
+		{
+			name: "unchanged legal parent does not block unrelated edit",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Updated Project",
+				LegalParentUID: misc.StringPtr(legalParentUID),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+					UID: "project-uid-1", Slug: "test-project", Name: "Test Project", LegalParentUID: legalParentUID,
+				}, nil).Once()
+				repo.On("GetProjectUIDFromSlug", mock.Anything, "lfprojects").Return("", domain.ErrProjectNotFound).Maybe()
+				repo.On("GetProjectUIDFromSlug", mock.Anything, "jdf-llc").Return("", domain.ErrProjectNotFound).Maybe()
+				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
+					return p.Name == "Updated Project" && p.LegalParentUID == legalParentUID
+				}), uint64(1)).Return(nil).Once()
+				publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
+			},
+		},
 		{
 			name: "omitted classifications preserve stored values on base PUT",
 			payload: &projsvc.UpdateProjectBasePayload{
@@ -1537,11 +1690,12 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 		{
 			name: "archived stage with dissolution date succeeds",
 			payload: &projsvc.UpdateProjectBasePayload{
-				UID:                   misc.StringPtr("project-uid-1"),
-				IfMatch:               misc.StringPtr("1"),
-				Slug:                  "test-project",
-				Name:                  "Test Project",
-				Stage:                 misc.StringPtr("Archived"),
+				UID:             misc.StringPtr("project-uid-1"),
+				IfMatch:         misc.StringPtr("1"),
+				Slug:            "test-project",
+				Name:            "Test Project",
+				Stage:           misc.StringPtr("Archived"),
+				LegalEntityType: misc.StringPtr("Incorporated Entity"), LegalEntityName: misc.StringPtr("Example Entity"), FormationDate: misc.StringPtr("2020-01-01"),
 				EntityDissolutionDate: misc.StringPtr("2021-12-31"),
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
@@ -1560,11 +1714,12 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 		{
 			name: "non-archived stage without dissolution date succeeds",
 			payload: &projsvc.UpdateProjectBasePayload{
-				UID:     misc.StringPtr("project-uid-1"),
-				IfMatch: misc.StringPtr("1"),
-				Slug:    "test-project",
-				Name:    "Test Project",
-				Stage:   misc.StringPtr("Active"),
+				UID:             misc.StringPtr("project-uid-1"),
+				IfMatch:         misc.StringPtr("1"),
+				Slug:            "test-project",
+				Name:            "Test Project",
+				Stage:           misc.StringPtr("Active"),
+				LegalEntityType: misc.StringPtr("Incorporated Entity"), LegalEntityName: misc.StringPtr("Example Entity"), FormationDate: misc.StringPtr("2020-01-01"),
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}
@@ -1654,11 +1809,12 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 		{
 			name: "stage moves out of Formation - Confidential — publishes every global grant",
 			payload: &projsvc.UpdateProjectBasePayload{
-				UID:     misc.StringPtr("project-uid-1"),
-				IfMatch: misc.StringPtr("1"),
-				Slug:    "test-project",
-				Name:    "Test Project",
-				Stage:   misc.StringPtr("Active"),
+				UID:             misc.StringPtr("project-uid-1"),
+				IfMatch:         misc.StringPtr("1"),
+				Slug:            "test-project",
+				Name:            "Test Project",
+				Stage:           misc.StringPtr("Active"),
+				LegalEntityType: misc.StringPtr("Incorporated Entity"), LegalEntityName: misc.StringPtr("Example Entity"), FormationDate: misc.StringPtr("2020-01-01"),
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Confidential"}

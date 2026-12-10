@@ -130,6 +130,9 @@ func (s *ProjectsService) CreateProject(ctx context.Context, payload *projsvc.Cr
 		return nil, domain.ErrServiceUnavailable
 	}
 
+	payload.EntityDissolutionDate = clearLegacyEmptyDate(payload.EntityDissolutionDate)
+	payload.FormationDate = clearLegacyEmptyDate(payload.FormationDate)
+
 	// Checked before any DB calls so invalid payloads are rejected cheaply.
 	// Create is the only path eligible for the temporary dissolution-date waiver
 	// (legacy v1 archived imports); updates always enforce the rule.
@@ -166,6 +169,27 @@ func (s *ProjectsService) CreateProject(ctx context.Context, payload *projsvc.Cr
 			)
 			return nil, domain.ErrInvalidParentProject
 		}
+	}
+
+	if legalParentUID := misc.ValueOrZero(payload.LegalParentUID); legalParentUID != "" {
+		if err := s.validateLegalParent(ctx, legalParentUID); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := s.validateLegalRules(ctx, legalRuleInput{
+		Stage:                misc.ValueOrZero(payload.Stage),
+		EntityType:           misc.ValueOrZero(payload.LegalEntityType),
+		EntityName:           misc.ValueOrZero(payload.LegalEntityName),
+		LegalParentUID:       misc.ValueOrZero(payload.LegalParentUID),
+		ParentUID:            payload.ParentUID,
+		Funding:              misc.ValueOrZero(payload.Funding),
+		FormationDate:        misc.ValueOrZero(payload.FormationDate),
+		CharterURL:           misc.ValueOrZero(payload.CharterURL),
+		FormationDocumentURL: misc.ValueOrZero(payload.EntityFormationDocumentURL),
+		WaiveCompleteness:    dissolutionDateWaived(s.Config.ArchivedDissolutionDateRequiredFrom, s.currentTime()),
+	}); err != nil {
+		return nil, err
 	}
 
 	// Enrich usernames from the auth service before persisting; caller-supplied LFIDs are untrusted.
@@ -392,6 +416,9 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		return nil, domain.ErrValidationFailed
 	}
 
+	payload.EntityDissolutionDate = clearLegacyEmptyDate(payload.EntityDissolutionDate)
+	payload.FormationDate = clearLegacyEmptyDate(payload.FormationDate)
+
 	// Validated before any repository access so invalid payloads are rejected cheaply,
 	// including when SkipEtagValidation is true (which would otherwise trigger a DB read first).
 	if err := s.validateProjectFields(ctx, payload.Slug, payload.Stage, payload.EntityDissolutionDate, payload.Name, false); err != nil {
@@ -491,6 +518,27 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 			)
 			return nil, domain.ErrInvalidParentProject
 		}
+	}
+
+	// A stale, unchanged legal parent should not prevent unrelated edits or repair.
+	if legalParentUID := misc.ValueOrZero(payload.LegalParentUID); legalParentUID != "" && legalParentUID != existingProjectDB.LegalParentUID {
+		if err := s.validateLegalParent(ctx, legalParentUID); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := s.validateLegalRules(ctx, legalRuleInput{
+		Stage:                misc.ValueOrZero(payload.Stage),
+		EntityType:           misc.ValueOrZero(payload.LegalEntityType),
+		EntityName:           misc.ValueOrZero(payload.LegalEntityName),
+		LegalParentUID:       misc.ValueOrZero(payload.LegalParentUID),
+		ParentUID:            payload.ParentUID,
+		Funding:              misc.ValueOrZero(payload.Funding),
+		FormationDate:        misc.ValueOrZero(payload.FormationDate),
+		CharterURL:           misc.ValueOrZero(payload.CharterURL),
+		FormationDocumentURL: misc.ValueOrZero(payload.EntityFormationDocumentURL),
+	}); err != nil {
+		return nil, err
 	}
 
 	// Prepare the updated project
@@ -938,6 +986,18 @@ func (s *ProjectsService) validateProjectFields(ctx context.Context, slug string
 	if err := validateProjectName(name); err != nil {
 		slog.WarnContext(ctx, "invalid project name", constants.ErrKey, err)
 		return err
+	}
+	return nil
+}
+
+func (s *ProjectsService) validateLegalParent(ctx context.Context, uid string) error {
+	exists, err := s.ProjectRepository.ProjectExists(ctx, uid)
+	if err != nil {
+		slog.ErrorContext(ctx, "error checking if legal parent project exists", constants.ErrKey, err)
+		return domain.ErrInternal
+	}
+	if !exists {
+		return domain.ErrInvalidLegalParentProject
 	}
 	return nil
 }

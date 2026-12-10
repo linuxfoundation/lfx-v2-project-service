@@ -54,7 +54,8 @@ type CreateProjectRequestBody struct {
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
 	// The legal entity name of the project
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -137,7 +138,8 @@ type UpdateProjectBaseRequestBody struct {
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
 	// The legal entity name of the project
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -302,7 +304,8 @@ type CreateProjectResponseBody struct {
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
 	// The legal entity name of the project
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -399,7 +402,8 @@ type UpdateProjectBaseResponseBody struct {
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
 	// The legal entity name of the project
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -1563,7 +1567,8 @@ type ProjectFullResponseBody struct {
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
 	// The legal entity name of the project
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"
@@ -1686,7 +1691,8 @@ type ProjectBaseResponseBody struct {
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
 	// The legal entity name of the project
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity, should be empty if there is none
+	// The UID of the legal parent entity. Omit if there is none. Setting or
+	// changing this field requires a reference to an existing project.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
 	// The date the project entity was dissolved. Required when the project stage
 	// is set to "Archived"; creates and updates that result in stage "Archived"

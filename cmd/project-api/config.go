@@ -74,6 +74,10 @@ type environment struct {
 	// ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM value; it is parsed by
 	// archivedDissolutionDateRequiredFrom once logging is configured.
 	ArchivedDissolutionDateRequiredFrom string
+	// LFProjectsLegalParentUID and JDFProjectsLegalParentUID are the optional
+	// UIDs of the two designated legal parents of a Series LLC.
+	LFProjectsLegalParentUID  string
+	JDFProjectsLegalParentUID string
 }
 
 func parseEnv() environment {
@@ -101,6 +105,8 @@ func parseEnv() environment {
 		FGAEnabled:          os.Getenv("FGA_ENABLED") == "true",
 
 		ArchivedDissolutionDateRequiredFrom: strings.TrimSpace(os.Getenv("ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM")),
+		LFProjectsLegalParentUID:            strings.TrimSpace(os.Getenv("LF_PROJECTS_LEGAL_PARENT_UID")),
+		JDFProjectsLegalParentUID:           strings.TrimSpace(os.Getenv("JDF_PROJECTS_LEGAL_PARENT_UID")),
 	}
 }
 

@@ -538,7 +538,7 @@ func ProjectLegalEntityNameAttribute() {
 
 // ProjectLegalParentUIDAttribute is the DSL attribute for a project legal parent UID.
 func ProjectLegalParentUIDAttribute() {
-	Attribute("legal_parent_uid", String, "The UID of the legal parent entity, should be empty if there is none", func() {
+	Attribute("legal_parent_uid", String, "The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.", func() {
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 		Format(FormatUUID)
 	})

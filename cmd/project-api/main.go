@@ -116,6 +116,8 @@ func run() int {
 		InvitesEnabled:      env.InvitesEnabled,
 
 		ArchivedDissolutionDateRequiredFrom: archivedDissolutionDateRequiredFrom(env.ArchivedDissolutionDateRequiredFrom, time.Now()),
+		LFProjectsLegalParentUID:            env.LFProjectsLegalParentUID,
+		JDFProjectsLegalParentUID:           env.JDFProjectsLegalParentUID,
 	}, deps)
 	svc := NewProjectsAPI(projectService, jwtAuth)
 

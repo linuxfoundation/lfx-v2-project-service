@@ -180,6 +180,8 @@ func TestHandleError(t *testing.T) {
 		{name: "forbidden", err: domain.ErrForbidden, wantType: &projsvc.ForbiddenError{}, wantMessage: domain.ErrForbidden.Error()},
 		{name: "validation failed", err: domain.ErrValidationFailed, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrValidationFailed.Error()},
 		{name: "invalid parent project", err: domain.ErrInvalidParentProject, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrInvalidParentProject.Error()},
+		{name: "project rule violation", err: domain.NewRuleViolation("charter_url must be an http or https URL"), wantType: &projsvc.BadRequestError{}, wantMessage: "charter_url must be an http or https URL"},
+		{name: "invalid legal parent project", err: domain.ErrInvalidLegalParentProject, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrInvalidLegalParentProject.Error()},
 		{name: "cannot delete non-crowdfunding project", err: domain.ErrCannotDeleteNonCrowdfundingProject, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrCannotDeleteNonCrowdfundingProject.Error()},
 		{name: "archived requires dissolution date", err: domain.ErrArchivedRequiresDissolutionDate, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrArchivedRequiresDissolutionDate.Error()},
 		{name: "invalid content type", err: domain.ErrInvalidContentType, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrInvalidContentType.Error()},

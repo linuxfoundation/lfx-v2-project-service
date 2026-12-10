@@ -32,6 +32,12 @@ func handleError(ctx context.Context, err error) error {
 	case errors.Is(err, domain.ErrInvalidParentProject):
 		slog.WarnContext(ctx, "bad request", constants.ErrKey, err)
 		return createResponse(http.StatusBadRequest, domain.ErrInvalidParentProject)
+	case errors.Is(err, domain.ErrProjectRuleViolation):
+		slog.WarnContext(ctx, "bad request", constants.ErrKey, err)
+		return createResponse(http.StatusBadRequest, err)
+	case errors.Is(err, domain.ErrInvalidLegalParentProject):
+		slog.WarnContext(ctx, "bad request", constants.ErrKey, err)
+		return createResponse(http.StatusBadRequest, domain.ErrInvalidLegalParentProject)
 	case errors.Is(err, domain.ErrCannotDeleteNonCrowdfundingProject):
 		slog.WarnContext(ctx, "bad request", constants.ErrKey, err)
 		return createResponse(http.StatusBadRequest, domain.ErrCannotDeleteNonCrowdfundingProject)

@@ -61,6 +61,10 @@ spec:
               value: {{ .Values.app.lfxSelfServeBaseURL | quote }}
             - name: ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM
               value: {{ .Values.app.archivedDissolutionDateRequiredFrom | quote }}
+            - name: LF_PROJECTS_LEGAL_PARENT_UID
+              value: {{ .Values.app.lfProjectsLegalParentUID | quote }}
+            - name: JDF_PROJECTS_LEGAL_PARENT_UID
+              value: {{ .Values.app.jdfProjectsLegalParentUID | quote }}
             - name: JWT_AUTH_DISABLED_MOCK_LOCAL_PRINCIPAL
               value: {{ .Values.app.jwtAuthDisabledMockLocalPrincipal }}
             {{- with .Values.app.extraEnv }}
