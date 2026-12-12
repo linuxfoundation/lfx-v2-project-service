@@ -2923,6 +2923,82 @@ func TestProjectsService_UpdateProjectSettings(t *testing.T) {
 			},
 		},
 		{
+			name: "formation committee and mailing list set from payload",
+			payload: &projsvc.UpdateProjectSettingsPayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"),
+				FormationCommitteeUID:   misc.StringPtr("11111111-1111-4111-8111-111111111111"),
+				FormationMailingListUID: misc.StringPtr("22222222-2222-4222-8222-222222222222"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				existing := &models.ProjectSettings{UID: "project-uid-1"}
+				mockRepo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
+				mockRepo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(existing, uint64(1), nil)
+				mockRepo.On("UpdateProjectSettings", mock.Anything, mock.MatchedBy(func(s *models.ProjectSettings) bool {
+					return s.FormationCommitteeUID != nil && *s.FormationCommitteeUID == "11111111-1111-4111-8111-111111111111" &&
+						s.FormationMailingListUID != nil && *s.FormationMailingListUID == "22222222-2222-4222-8222-222222222222"
+				}), uint64(1)).Return(nil)
+				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1"}, nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("PublishAccessMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			},
+			validate: func(t *testing.T, settings *projsvc.ProjectSettings) {
+				require.NotNil(t, settings.FormationCommitteeUID)
+				assert.Equal(t, "11111111-1111-4111-8111-111111111111", *settings.FormationCommitteeUID)
+				require.NotNil(t, settings.FormationMailingListUID)
+				assert.Equal(t, "22222222-2222-4222-8222-222222222222", *settings.FormationMailingListUID)
+			},
+		},
+		{
+			name: "omitted formation committee and mailing list keep stored values",
+			payload: &projsvc.UpdateProjectSettingsPayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				existing := &models.ProjectSettings{UID: "project-uid-1", FormationCommitteeUID: misc.StringPtr("11111111-1111-4111-8111-111111111111"), FormationMailingListUID: misc.StringPtr("22222222-2222-4222-8222-222222222222")}
+				mockRepo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
+				mockRepo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(existing, uint64(1), nil)
+				mockRepo.On("UpdateProjectSettings", mock.Anything, mock.MatchedBy(func(s *models.ProjectSettings) bool {
+					return s.FormationCommitteeUID != nil && *s.FormationCommitteeUID == "11111111-1111-4111-8111-111111111111" &&
+						s.FormationMailingListUID != nil && *s.FormationMailingListUID == "22222222-2222-4222-8222-222222222222"
+				}), uint64(1)).Return(nil)
+				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1"}, nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("PublishAccessMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			},
+			validate: func(t *testing.T, settings *projsvc.ProjectSettings) {
+				require.NotNil(t, settings.FormationCommitteeUID)
+				assert.Equal(t, "11111111-1111-4111-8111-111111111111", *settings.FormationCommitteeUID)
+				require.NotNil(t, settings.FormationMailingListUID)
+				assert.Equal(t, "22222222-2222-4222-8222-222222222222", *settings.FormationMailingListUID)
+			},
+		},
+		{
+			name: "empty formation committee and mailing list clear stored values",
+			payload: &projsvc.UpdateProjectSettingsPayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"),
+				FormationCommitteeUID:   misc.StringPtr(""),
+				FormationMailingListUID: misc.StringPtr(""),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				existing := &models.ProjectSettings{UID: "project-uid-1", FormationCommitteeUID: misc.StringPtr("11111111-1111-4111-8111-111111111111"), FormationMailingListUID: misc.StringPtr("22222222-2222-4222-8222-222222222222")}
+				mockRepo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
+				mockRepo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(existing, uint64(1), nil)
+				mockRepo.On("UpdateProjectSettings", mock.Anything, mock.MatchedBy(func(s *models.ProjectSettings) bool {
+					return s.FormationCommitteeUID == nil && s.FormationMailingListUID == nil
+				}), uint64(1)).Return(nil)
+				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1"}, nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("PublishAccessMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				mockBuilder.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			},
+			validate: func(t *testing.T, settings *projsvc.ProjectSettings) {
+				assert.Nil(t, settings.FormationCommitteeUID)
+				assert.Nil(t, settings.FormationMailingListUID)
+			},
+		},
+		{
 			// Identities are reused within a role only: an auditor added as a writer is
 			// looked up once (deduplicated) while the auditor entry itself is reused.
 			name: "cross-role addition — looked up, not reused from another role",

@@ -24,7 +24,7 @@ The service is the system of record for projects in the LFX platform and for the
 | Resource | What it is | Stored in |
 | --- | --- | --- |
 | Project base | Identity and descriptive fields: slug, name, stage, category, parent, legal entity, funding, URLs, contact email | `projects` KV |
-| Project settings | The people and sensitive fields: roster of writers, auditors, meeting coordinators, mentorship program admins, plus executive director, program manager, opportunity owner, mission statement, announcement date | `project-settings` KV |
+| Project settings | The people and sensitive fields: roster of writers, auditors, meeting coordinators, mentorship program admins, plus executive director, program manager, opportunity owner, formation committee and mailing list UIDs, mission statement, announcement date | `project-settings` KV |
 | Link | A named URL attached to a project, optionally inside a folder | `project-links` KV |
 | Folder | A named container, unique by name within a project, for links and documents | `project-folders` KV |
 | Document | A file attached to a project, optionally inside a folder. Metadata and file are stored separately | `project-documents-metadata` KV and `project-documents` object store |

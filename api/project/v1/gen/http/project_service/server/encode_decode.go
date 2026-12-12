@@ -3150,6 +3150,8 @@ func marshalProjectserviceProjectFullToProjectFullResponseBody(v *projectservice
 		UpdatedAt:                  v.UpdatedAt,
 		MissionStatement:           v.MissionStatement,
 		AnnouncementDate:           v.AnnouncementDate,
+		FormationCommitteeUID:      v.FormationCommitteeUID,
+		FormationMailingListUID:    v.FormationMailingListUID,
 	}
 	if v.FundingModel != nil {
 		res.FundingModel = make([]string, len(v.FundingModel))

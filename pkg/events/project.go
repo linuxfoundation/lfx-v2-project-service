@@ -55,6 +55,8 @@ type ProjectSettings struct {
 	ProgramManager          *UserInfo      `json:"program_manager,omitempty"`
 	OpportunityOwner        *UserInfo      `json:"opportunity_owner,omitempty"`
 	FormationLead           *FormationLead `json:"formation_lead,omitempty"`
+	FormationCommitteeUID   *string        `json:"formation_committee_uid,omitempty"`
+	FormationMailingListUID *string        `json:"formation_mailing_list_uid,omitempty"`
 	CreatedAt               *time.Time     `json:"created_at"`
 	UpdatedAt               *time.Time     `json:"updated_at"`
 }
