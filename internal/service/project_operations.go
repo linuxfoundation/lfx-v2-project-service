@@ -740,6 +740,17 @@ func (s *ProjectsService) UpdateProjectSettings(ctx context.Context, payload *pr
 		formationLead = formationLeadToAPI(existingProjectSettingsDB.FormationLead)
 	}
 
+	// The formation committee and mailing list markers are likewise optional on
+	// settings PUTs: omitted keeps the stored value, an empty string clears it.
+	formationCommitteeUID := payload.FormationCommitteeUID
+	if formationCommitteeUID == nil {
+		formationCommitteeUID = existingProjectSettingsDB.FormationCommitteeUID
+	}
+	formationMailingListUID := payload.FormationMailingListUID
+	if formationMailingListUID == nil {
+		formationMailingListUID = existingProjectSettingsDB.FormationMailingListUID
+	}
+
 	// Prepare the updated project settings
 	currentTime := time.Now().UTC()
 	projectSettings := &projsvc.ProjectSettings{
@@ -754,6 +765,8 @@ func (s *ProjectsService) UpdateProjectSettings(ctx context.Context, payload *pr
 		ProgramManager:          payload.ProgramManager,
 		OpportunityOwner:        payload.OpportunityOwner,
 		FormationLead:           formationLead,
+		FormationCommitteeUID:   formationCommitteeUID,
+		FormationMailingListUID: formationMailingListUID,
 		UpdatedAt:               misc.StringPtr(currentTime.Format(time.RFC3339)),
 	}
 	if existingProjectSettingsDB.CreatedAt != nil {

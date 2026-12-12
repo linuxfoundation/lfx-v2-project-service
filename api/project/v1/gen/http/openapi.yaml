@@ -1466,7 +1466,7 @@ paths:
             tags:
                 - project-service
             summary: update-project-settings project-service
-            description: 'Update an existing project''s settings. Update semantics: full replace (PUT), not a merge, with two exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). Every other omitted top-level writable field is cleared. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry''s stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
+            description: 'Update an existing project''s settings. Update semantics: full replace (PUT), not a merge, with four exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), omitting formation_lead keeps the stored value (send an empty object to clear it), and omitting formation_committee_uid or formation_mailing_list_uid keeps the stored value (send an empty string to clear it). Every other omitted top-level writable field is cleared. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry''s stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
             operationId: project-service#update-project-settings
             parameters:
                 - name: v
@@ -2216,6 +2216,11 @@ definitions:
                 format: uri
             executive_director:
                 $ref: '#/definitions/UserInfo'
+            formation_committee_uid:
+                type: string
+                description: UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
             formation_date:
                 type: string
                 description: The date the project was formed
@@ -2223,6 +2228,11 @@ definitions:
                 format: date
             formation_lead:
                 $ref: '#/definitions/FormationLead'
+            formation_mailing_list_uid:
+                type: string
+                description: UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
             funding:
                 type: string
                 description: The funding status of the project
@@ -2422,11 +2432,13 @@ definitions:
                 email: jane.smith@example.com
                 name: Jane Smith
                 username: janesmith456
+            formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             formation_date: "2021-01-01"
             formation_lead:
                 avatar: Et soluta itaque architecto et.
                 email: YV@b.gV
                 name: Corporis velit quis quo.
+            formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             funding: Funded
             funding_model:
                 - Crowdfunding
@@ -2994,11 +3006,13 @@ definitions:
                         email: jane.smith@example.com
                         name: Jane Smith
                         username: janesmith456
+                      formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                       formation_date: "2021-01-01"
                       formation_lead:
                         avatar: Et soluta itaque architecto et.
                         email: YV@b.gV
                         name: Corporis velit quis quo.
+                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                       funding: Funded
                       funding_model:
                         - Crowdfunding
@@ -3088,11 +3102,13 @@ definitions:
                         email: jane.smith@example.com
                         name: Jane Smith
                         username: janesmith456
+                      formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                       formation_date: "2021-01-01"
                       formation_lead:
                         avatar: Et soluta itaque architecto et.
                         email: YV@b.gV
                         name: Corporis velit quis quo.
+                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                       funding: Funded
                       funding_model:
                         - Crowdfunding
@@ -3182,11 +3198,13 @@ definitions:
                         email: jane.smith@example.com
                         name: Jane Smith
                         username: janesmith456
+                      formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                       formation_date: "2021-01-01"
                       formation_lead:
                         avatar: Et soluta itaque architecto et.
                         email: YV@b.gV
                         name: Corporis velit quis quo.
+                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                       funding: Funded
                       funding_model:
                         - Crowdfunding
@@ -3278,11 +3296,13 @@ definitions:
                     email: jane.smith@example.com
                     name: Jane Smith
                     username: janesmith456
+                  formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   formation_date: "2021-01-01"
                   formation_lead:
                     avatar: Et soluta itaque architecto et.
                     email: YV@b.gV
                     name: Corporis velit quis quo.
+                  formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   funding: Funded
                   funding_model:
                     - Crowdfunding
@@ -3372,11 +3392,13 @@ definitions:
                     email: jane.smith@example.com
                     name: Jane Smith
                     username: janesmith456
+                  formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   formation_date: "2021-01-01"
                   formation_lead:
                     avatar: Et soluta itaque architecto et.
                     email: YV@b.gV
                     name: Corporis velit quis quo.
+                  formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   funding: Funded
                   funding_model:
                     - Crowdfunding
@@ -3466,11 +3488,13 @@ definitions:
                     email: jane.smith@example.com
                     name: Jane Smith
                     username: janesmith456
+                  formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   formation_date: "2021-01-01"
                   formation_lead:
                     avatar: Et soluta itaque architecto et.
                     email: YV@b.gV
                     name: Corporis velit quis quo.
+                  formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   funding: Funded
                   funding_model:
                     - Crowdfunding
@@ -3560,11 +3584,13 @@ definitions:
                     email: jane.smith@example.com
                     name: Jane Smith
                     username: janesmith456
+                  formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   formation_date: "2021-01-01"
                   formation_lead:
                     avatar: Et soluta itaque architecto et.
                     email: YV@b.gV
                     name: Corporis velit quis quo.
+                  formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                   funding: Funded
                   funding_model:
                     - Crowdfunding
@@ -3956,8 +3982,18 @@ definitions:
                       username: janesmith456
             executive_director:
                 $ref: '#/definitions/UserInfo'
+            formation_committee_uid:
+                type: string
+                description: UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
             formation_lead:
                 $ref: '#/definitions/FormationLead'
+            formation_mailing_list_uid:
+                type: string
+                description: UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
             meeting_coordinators:
                 type: array
                 items:
@@ -4020,10 +4056,12 @@ definitions:
                 email: jane.smith@example.com
                 name: Jane Smith
                 username: janesmith456
+            formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             formation_lead:
                 avatar: Blanditiis quo.
                 email: q@P.dqO
                 name: Voluptatem eum.
+            formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             meeting_coordinators:
                 - avatar: https://example.com/avatar1.jpg
                   email: john.doe@example.com
@@ -4137,8 +4175,18 @@ definitions:
                 format: date-time
             executive_director:
                 $ref: '#/definitions/UserInfo'
+            formation_committee_uid:
+                type: string
+                description: UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
             formation_lead:
                 $ref: '#/definitions/FormationLead'
+            formation_mailing_list_uid:
+                type: string
+                description: UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
             meeting_coordinators:
                 type: array
                 items:
@@ -4213,10 +4261,12 @@ definitions:
                 email: jane.smith@example.com
                 name: Jane Smith
                 username: janesmith456
+            formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             formation_lead:
                 avatar: Et soluta itaque architecto et.
                 email: YV@b.gV
                 name: Corporis velit quis quo.
+            formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             meeting_coordinators:
                 - avatar: https://example.com/avatar1.jpg
                   email: john.doe@example.com
