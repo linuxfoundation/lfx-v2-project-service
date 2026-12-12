@@ -199,7 +199,7 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-base", func() {
-		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record, and keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them)." +
+		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record. API version: at version 1 (the default) it also keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them); at version 2 (v=2) those omitted fields are cleared like every other omitted writable field, so a GET body can be sent back with one caveat: GET omits an empty description and a root project's parent_uid, but both are required on PUT, so send them as empty strings." +
 			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
@@ -208,7 +208,7 @@ var _ = Service("project-service", func() {
 			BearerTokenAttribute()
 			XSyncAttribute()
 			IfMatchAttribute()
-			VersionAttribute()
+			UpdateVersionAttribute()
 			ProjectUIDAttribute()
 			ProjectSlugAttribute()
 			ProjectDescriptionAttribute()
@@ -265,7 +265,7 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-settings", func() {
-		Description("Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with two exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). Every other omitted top-level writable field is cleared. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry's stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record." +
+		Description("Update an existing project's settings. Update semantics: full replace (PUT), not a merge. API version: at version 1 (the default) there are two exceptions: omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). At version 2 (v=2) there are no exceptions and a GET body can be sent back unchanged. Every other omitted top-level writable field is cleared at both versions. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry's stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record." +
 			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
@@ -274,7 +274,7 @@ var _ = Service("project-service", func() {
 			BearerTokenAttribute()
 			XSyncAttribute()
 			IfMatchAttribute()
-			VersionAttribute()
+			UpdateVersionAttribute()
 			ProjectUIDAttribute()
 			ProjectMissionStatementAttribute()
 			ProjectAnnouncementDateAttribute()

@@ -404,6 +404,13 @@ func (s *ProjectsService) GetOneProjectSettings(ctx context.Context, payload *pr
 	}, nil
 }
 
+// isStrictReplace reports whether a base or settings PUT was sent at API version 2,
+// which is a true full replace. An absent or "1" version is the legacy behavior in
+// which a few omitted fields keep their stored values.
+func isStrictReplace(version *string) bool {
+	return version != nil && *version == "2"
+}
+
 // Update a project's base information.
 func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsvc.UpdateProjectBasePayload) (*projsvc.ProjectBase, error) {
 	if !s.ServiceReady() {
@@ -576,16 +583,20 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		project.CreatedAt = misc.StringPtr(existingProjectDB.CreatedAt.Format(time.RFC3339))
 	}
 
-	// These fields are newly introduced: legacy clients omit them on a full PUT.
-	// A non-nil empty slice represents an explicit clear.
-	if project.Industry == nil {
-		project.Industry = existingProjectDB.Industry
-	}
-	if project.Technology == nil {
-		project.Technology = existingProjectDB.Technology
-	}
-	if project.TechnicalActivityType == nil {
-		project.TechnicalActivityType = existingProjectDB.TechnicalActivityType
+	// At API version 1 these fields keep their stored values when omitted: legacy
+	// clients predate them and omit them on a full PUT. A non-nil empty slice is an
+	// explicit clear. At version 2 the PUT is a true full replace, so an omitted
+	// field is cleared like every other writable field.
+	if !isStrictReplace(payload.Version) {
+		if project.Industry == nil {
+			project.Industry = existingProjectDB.Industry
+		}
+		if project.Technology == nil {
+			project.Technology = existingProjectDB.Technology
+		}
+		if project.TechnicalActivityType == nil {
+			project.TechnicalActivityType = existingProjectDB.TechnicalActivityType
+		}
 	}
 
 	projectDB, err := ConvertToDBProjectBase(project)
@@ -728,16 +739,19 @@ func (s *ProjectsService) UpdateProjectSettings(ctx context.Context, payload *pr
 		return nil, domain.ErrInternal
 	}
 
-	// Preserve mentorship admins when omitted from PUT payloads.
+	// At API version 1, mentorship admins and the formation contact keep their stored
+	// values when omitted from a PUT, so unrelated settings writes from legacy clients
+	// do not erase them. At version 2 the PUT is a true full replace and an omitted
+	// field is cleared like every other writable field.
 	mentorshipProgramAdmins := payload.MentorshipProgramAdmins
-	if mentorshipProgramAdmins == nil {
-		mentorshipProgramAdmins = convertUsersToAPI(existingProjectSettingsDB.MentorshipProgramAdmins)
-	}
-	// Unlike the other staff fields, the v1 formation contact is optional on
-	// settings PUTs: unrelated settings writes must not erase it.
 	formationLead := payload.FormationLead
-	if formationLead == nil {
-		formationLead = formationLeadToAPI(existingProjectSettingsDB.FormationLead)
+	if !isStrictReplace(payload.Version) {
+		if mentorshipProgramAdmins == nil {
+			mentorshipProgramAdmins = convertUsersToAPI(existingProjectSettingsDB.MentorshipProgramAdmins)
+		}
+		if formationLead == nil {
+			formationLead = formationLeadToAPI(existingProjectSettingsDB.FormationLead)
+		}
 	}
 
 	// Prepare the updated project settings
