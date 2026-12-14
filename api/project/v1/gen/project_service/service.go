@@ -38,20 +38,22 @@ type Service interface {
 	// with SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
 	// Update an existing project's settings. Update semantics: full replace (PUT),
-	// not a merge, with two exceptions. Omitting mentorship_program_admins keeps
-	// the stored list (send an empty list to clear it), and omitting
-	// formation_lead keeps the stored value (send an empty object to clear it).
-	// Every other omitted top-level writable field is cleared. Inside the role
-	// fields (writers, auditors, meeting_coordinators, mentorship_program_admins,
-	// executive_director, program_manager, opportunity_owner), an entry whose
-	// email matches a stored entry in the same role that has a stored username
-	// takes that entry's stored username, name and avatar, overriding any values
-	// sent, so omitting name or avatar for such an entry does not clear them. The
-	// server keeps created_at from the stored record. Concurrency: send the ETag
-	// from the matching GET in If-Match; it is required (a missing or non-numeric
-	// value returns 400), and a stale value returns 409 (this service predates the
-	// 412/428 convention). If-Match is not enforced only when the service runs
-	// with SKIP_ETAG_VALIDATION=true, which is for local development.
+	// not a merge, with four exceptions. Omitting mentorship_program_admins keeps
+	// the stored list (send an empty list to clear it), omitting formation_lead
+	// keeps the stored value (send an empty object to clear it), and omitting
+	// formation_committee_uid or formation_mailing_list_uid keeps the stored value
+	// (send an empty string to clear it). Every other omitted top-level writable
+	// field is cleared. Inside the role fields (writers, auditors,
+	// meeting_coordinators, mentorship_program_admins, executive_director,
+	// program_manager, opportunity_owner), an entry whose email matches a stored
+	// entry in the same role that has a stored username takes that entry's stored
+	// username, name and avatar, overriding any values sent, so omitting name or
+	// avatar for such an entry does not clear them. The server keeps created_at
+	// from the stored record. Concurrency: send the ETag from the matching GET in
+	// If-Match; it is required (a missing or non-numeric value returns 400), and a
+	// stale value returns 409 (this service predates the 412/428 convention).
+	// If-Match is not enforced only when the service runs with
+	// SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectSettings(context.Context, *UpdateProjectSettingsPayload) (res *ProjectSettings, err error)
 	// Delete an existing project.
 	DeleteProject(context.Context, *DeleteProjectPayload) (err error)
@@ -731,6 +733,12 @@ type ProjectFull struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLead
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string
 }
 
 // ProjectLink is the result type of the project-service service
@@ -786,6 +794,12 @@ type ProjectSettings struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLead
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string
 	// The date and time the project was created
 	CreatedAt *string
 	// The date and time the project was last updated
@@ -991,6 +1005,12 @@ type UpdateProjectSettingsPayload struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLead
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string
 }
 
 // UploadProjectDocumentPayload is the payload type of the project-service

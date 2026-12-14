@@ -200,6 +200,26 @@ func TestConvertToDBProjectSettings(t *testing.T) {
 			}},
 		},
 		{
+			name: "formation committee and mailing list markers",
+			input: &projsvc.ProjectSettings{
+				UID:                     misc.StringPtr("test-uid"),
+				FormationCommitteeUID:   misc.StringPtr("11111111-1111-4111-8111-111111111111"),
+				FormationMailingListUID: misc.StringPtr("22222222-2222-4222-8222-222222222222"),
+			},
+			expected: &models.ProjectSettings{
+				UID:                     "test-uid",
+				FormationCommitteeUID:   misc.StringPtr("11111111-1111-4111-8111-111111111111"),
+				FormationMailingListUID: misc.StringPtr("22222222-2222-4222-8222-222222222222"),
+			},
+		},
+		{
+			name: "empty formation committee and mailing list markers are cleared",
+			input: &projsvc.ProjectSettings{
+				UID: misc.StringPtr("test-uid"), FormationCommitteeUID: misc.StringPtr(""), FormationMailingListUID: misc.StringPtr(""),
+			},
+			expected: &models.ProjectSettings{UID: "test-uid"},
+		},
+		{
 			name:     "empty formation lead clears contact",
 			input:    &projsvc.ProjectSettings{UID: misc.StringPtr("test-uid"), FormationLead: &projsvc.FormationLead{}},
 			expected: &models.ProjectSettings{UID: "test-uid"},
@@ -345,6 +365,8 @@ func TestConvertToDBProjectSettings(t *testing.T) {
 				assert.Equal(t, tt.expected.ProgramManager, result.ProgramManager)
 				assert.Equal(t, tt.expected.OpportunityOwner, result.OpportunityOwner)
 				assert.Equal(t, tt.expected.FormationLead, result.FormationLead)
+				assert.Equal(t, tt.expected.FormationCommitteeUID, result.FormationCommitteeUID)
+				assert.Equal(t, tt.expected.FormationMailingListUID, result.FormationMailingListUID)
 			}
 		})
 	}

@@ -133,6 +133,8 @@ func ProjectSettingsAttributes() {
 	ProjectProgramManagerAttribute()
 	ProjectOpportunityOwnerAttribute()
 	ProjectFormationLeadAttribute()
+	ProjectFormationCommitteeUIDAttribute()
+	ProjectFormationMailingListUIDAttribute()
 	ProjectCreatedAtAttribute()
 	ProjectUpdatedAtAttribute()
 }
@@ -424,6 +426,26 @@ var FormationLead = Type("FormationLead", func() {
 // ProjectFormationLeadAttribute adds the Formation Lead to project settings.
 func ProjectFormationLeadAttribute() {
 	Attribute("formation_lead", FormationLead, "Formation Lead; omit on settings update to preserve, send an empty object to clear")
+}
+
+// formationUIDPattern accepts a canonical UUID or the empty string. The empty
+// string is allowed so a settings GET can be sent back as a PUT unchanged.
+const formationUIDPattern = `^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
+
+// ProjectFormationCommitteeUIDAttribute marks which committee of the project is the formation committee.
+func ProjectFormationCommitteeUIDAttribute() {
+	Attribute("formation_committee_uid", String, "UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear", func() {
+		Pattern(formationUIDPattern)
+		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
+	})
+}
+
+// ProjectFormationMailingListUIDAttribute marks which mailing list of the project is the formation mailing list.
+func ProjectFormationMailingListUIDAttribute() {
+	Attribute("formation_mailing_list_uid", String, "UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear", func() {
+		Pattern(formationUIDPattern)
+		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
+	})
 }
 
 // ProjectExecutiveDirectorAttribute is the DSL attribute for a project executive director.

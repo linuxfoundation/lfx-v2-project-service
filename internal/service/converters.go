@@ -130,6 +130,8 @@ func ConvertToProjectFull(base *models.ProjectBase, settings *models.ProjectSett
 			full.OpportunityOwner = convertUserToAPI(settings.OpportunityOwner)
 		}
 		full.FormationLead = formationLeadToAPI(settings.FormationLead)
+		full.FormationCommitteeUID = settings.FormationCommitteeUID
+		full.FormationMailingListUID = settings.FormationMailingListUID
 
 		// Handle settings fields that are pointers
 		if settings.AnnouncementDate != nil {
@@ -400,6 +402,12 @@ func ConvertToDBProjectSettings(settings *projsvc.ProjectSettings, existing *mod
 			}
 		}
 	}
+	if settings.FormationCommitteeUID != nil && *settings.FormationCommitteeUID != "" {
+		s.FormationCommitteeUID = misc.StringPtr(*settings.FormationCommitteeUID)
+	}
+	if settings.FormationMailingListUID != nil && *settings.FormationMailingListUID != "" {
+		s.FormationMailingListUID = misc.StringPtr(*settings.FormationMailingListUID)
+	}
 	if settings.CreatedAt != nil {
 		createdAt, err := time.Parse(time.RFC3339, *settings.CreatedAt)
 		if err != nil {
@@ -456,6 +464,8 @@ func ConvertToServiceProjectSettings(s *models.ProjectSettings) *projsvc.Project
 		settings.OpportunityOwner = convertUserToAPI(s.OpportunityOwner)
 	}
 	settings.FormationLead = formationLeadToAPI(s.FormationLead)
+	settings.FormationCommitteeUID = s.FormationCommitteeUID
+	settings.FormationMailingListUID = s.FormationMailingListUID
 
 	// Handle settings fields that are pointers
 	if s.AnnouncementDate != nil {
@@ -696,6 +706,8 @@ func DomainSettingsToEvent(s *models.ProjectSettings) events.ProjectSettings {
 		ProgramManager:          domainUserPtrToEvent(s.ProgramManager),
 		OpportunityOwner:        domainUserPtrToEvent(s.OpportunityOwner),
 		FormationLead:           formationLeadToEvent(s.FormationLead),
+		FormationCommitteeUID:   s.FormationCommitteeUID,
+		FormationMailingListUID: s.FormationMailingListUID,
 		CreatedAt:               s.CreatedAt,
 		UpdatedAt:               s.UpdatedAt,
 	}

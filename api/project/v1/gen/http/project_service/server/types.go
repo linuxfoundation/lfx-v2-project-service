@@ -187,6 +187,12 @@ type UpdateProjectSettingsRequestBody struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLeadRequestBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
 // CreateProjectLinkRequestBody is the type of the "project-service" service
@@ -352,6 +358,12 @@ type CreateProjectResponseBody struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
 // GetOneProjectBaseResponseBody is the type of the "project-service" service
@@ -457,6 +469,12 @@ type UpdateProjectSettingsResponseBody struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 	// The date and time the project was last updated
@@ -1615,6 +1633,12 @@ type ProjectFullResponseBody struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
 // UserInfoResponseBody is used to define fields on response body types.
@@ -1745,6 +1769,12 @@ type ProjectSettingsResponseBody struct {
 	// Formation Lead; omit on settings update to preserve, send an empty object to
 	// clear
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
+	// UID of the project's formation committee; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
+	// UID of the project's formation mailing list; omit on settings update to
+	// preserve, send an empty string to clear
+	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 	// The date and time the project was last updated
@@ -1911,6 +1941,8 @@ func NewCreateProjectResponseBody(res *projectservice.ProjectFull) *CreateProjec
 		UpdatedAt:                  res.UpdatedAt,
 		MissionStatement:           res.MissionStatement,
 		AnnouncementDate:           res.AnnouncementDate,
+		FormationCommitteeUID:      res.FormationCommitteeUID,
+		FormationMailingListUID:    res.FormationMailingListUID,
 	}
 	if res.FundingModel != nil {
 		body.FundingModel = make([]string, len(res.FundingModel))
@@ -2037,11 +2069,13 @@ func NewGetOneProjectBaseResponseBody(res *projectservice.GetOneProjectBaseResul
 // service.
 func NewGetOneProjectSettingsResponseBody(res *projectservice.GetOneProjectSettingsResult) *GetOneProjectSettingsResponseBody {
 	body := &GetOneProjectSettingsResponseBody{
-		UID:              res.ProjectSettings.UID,
-		MissionStatement: res.ProjectSettings.MissionStatement,
-		AnnouncementDate: res.ProjectSettings.AnnouncementDate,
-		CreatedAt:        res.ProjectSettings.CreatedAt,
-		UpdatedAt:        res.ProjectSettings.UpdatedAt,
+		UID:                     res.ProjectSettings.UID,
+		MissionStatement:        res.ProjectSettings.MissionStatement,
+		AnnouncementDate:        res.ProjectSettings.AnnouncementDate,
+		FormationCommitteeUID:   res.ProjectSettings.FormationCommitteeUID,
+		FormationMailingListUID: res.ProjectSettings.FormationMailingListUID,
+		CreatedAt:               res.ProjectSettings.CreatedAt,
+		UpdatedAt:               res.ProjectSettings.UpdatedAt,
 	}
 	if res.ProjectSettings.Writers != nil {
 		body.Writers = make([]*UserInfoResponseBody, len(res.ProjectSettings.Writers))
@@ -2144,11 +2178,13 @@ func NewUpdateProjectBaseResponseBody(res *projectservice.ProjectBase) *UpdatePr
 // service.
 func NewUpdateProjectSettingsResponseBody(res *projectservice.ProjectSettings) *UpdateProjectSettingsResponseBody {
 	body := &UpdateProjectSettingsResponseBody{
-		UID:              res.UID,
-		MissionStatement: res.MissionStatement,
-		AnnouncementDate: res.AnnouncementDate,
-		CreatedAt:        res.CreatedAt,
-		UpdatedAt:        res.UpdatedAt,
+		UID:                     res.UID,
+		MissionStatement:        res.MissionStatement,
+		AnnouncementDate:        res.AnnouncementDate,
+		FormationCommitteeUID:   res.FormationCommitteeUID,
+		FormationMailingListUID: res.FormationMailingListUID,
+		CreatedAt:               res.CreatedAt,
+		UpdatedAt:               res.UpdatedAt,
 	}
 	if res.Writers != nil {
 		body.Writers = make([]*UserInfoResponseBody, len(res.Writers))
@@ -3573,8 +3609,10 @@ func NewUpdateProjectBasePayload(body *UpdateProjectBaseRequestBody, uid string,
 // update-project-settings endpoint payload.
 func NewUpdateProjectSettingsPayload(body *UpdateProjectSettingsRequestBody, uid string, version *string, bearerToken *string, xSync *bool, ifMatch *string) *projectservice.UpdateProjectSettingsPayload {
 	v := &projectservice.UpdateProjectSettingsPayload{
-		MissionStatement: body.MissionStatement,
-		AnnouncementDate: body.AnnouncementDate,
+		MissionStatement:        body.MissionStatement,
+		AnnouncementDate:        body.AnnouncementDate,
+		FormationCommitteeUID:   body.FormationCommitteeUID,
+		FormationMailingListUID: body.FormationMailingListUID,
 	}
 	if body.Writers != nil {
 		v.Writers = make([]*projectservice.UserInfo, len(body.Writers))
@@ -4110,6 +4148,12 @@ func ValidateUpdateProjectSettingsRequestBody(body *UpdateProjectSettingsRequest
 		if err2 := ValidateFormationLeadRequestBody(body.FormationLead); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.FormationCommitteeUID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+	}
+	if body.FormationMailingListUID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	return
 }
