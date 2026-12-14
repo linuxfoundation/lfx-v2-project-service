@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -382,5 +383,86 @@ func TestUploadDocumentDecoder(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Len(t, payload.File, models.MaxDocumentFileSize+1)
+	})
+}
+
+// TestProjectRequestDecoderUpdateNullIsOmitted pins the update contract documented in the Goa design:
+// JSON null decodes exactly like an omitted property, so a preserve-when-omitted field keeps the stored
+// value and a clearable field is cleared. A null required field is rejected, an empty string is rejected
+// for the formatted fields that cannot be cleared that way, and an explicit empty list or object stays
+// distinguishable from an omitted one so it can clear.
+func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
+	decode := func(t *testing.T, path, body string, v any) {
+		t.Helper()
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		require.NoError(t, projectRequestDecoder(r).Decode(v))
+	}
+
+	t.Run("base", func(t *testing.T) {
+		const required = `"slug":"my-project","description":"d","name":"Example","parent_uid":""`
+		var nulls, omitted projsvchttpserver.UpdateProjectBaseRequestBody
+		decode(t, "/projects/x", `{`+required+`,"stage":null,"category":null,"public":null,"is_foundation":null,"autojoin_enabled":null,"funding_model":null,"industry":null,"technology":null,"technical_activity_type":null,"legal_entity_name":null,"formation_date":null,"created_at":"x"}`, &nulls)
+		decode(t, "/projects/x", `{`+required+`}`, &omitted)
+		require.NoError(t, projsvchttpserver.ValidateUpdateProjectBaseRequestBody(&nulls), "null optional fields and read-only keys must validate")
+
+		pn := projsvchttpserver.NewUpdateProjectBasePayload(&nulls, "u", nil, nil, nil, nil)
+		po := projsvchttpserver.NewUpdateProjectBasePayload(&omitted, "u", nil, nil, nil, nil)
+		assert.True(t, reflect.DeepEqual(pn, po), "null payload differs from omitted payload:\n null=%+v\n omit=%+v", pn, po)
+		assert.Nil(t, pn.Stage, "null stage must decode as nil (cleared)")
+		assert.Nil(t, pn.Industry, "null industry must decode as nil (preserved)")
+
+		for _, field := range []string{"slug", "description", "name", "parent_uid"} {
+			t.Run("null required "+field, func(t *testing.T) {
+				fields := map[string]any{"slug": "my-project", "description": "d", "name": "Example", "parent_uid": ""}
+				fields[field] = nil
+				body, err := json.Marshal(fields)
+				require.NoError(t, err)
+				var b projsvchttpserver.UpdateProjectBaseRequestBody
+				decode(t, "/projects/x", string(body), &b)
+				assert.Error(t, projsvchttpserver.ValidateUpdateProjectBaseRequestBody(&b), "null %s must be rejected as missing", field)
+			})
+		}
+
+		for _, field := range []string{`"stage":""`, `"category":""`, `"funding":""`, `"legal_entity_type":""`, `"legal_parent_uid":""`, `"formation_date":""`, `"entity_dissolution_date":""`, `"website_url":""`, `"contact_email":""`} {
+			t.Run("empty string rejected "+field, func(t *testing.T) {
+				var b projsvchttpserver.UpdateProjectBaseRequestBody
+				decode(t, "/projects/x", `{`+required+`,`+field+`}`, &b)
+				assert.Error(t, projsvchttpserver.ValidateUpdateProjectBaseRequestBody(&b), "%s must be rejected", field)
+			})
+		}
+
+		var empty projsvchttpserver.UpdateProjectBaseRequestBody
+		decode(t, "/projects/x", `{`+required+`,"industry":[],"technology":[],"technical_activity_type":[]}`, &empty)
+		pe := projsvchttpserver.NewUpdateProjectBasePayload(&empty, "u", nil, nil, nil, nil)
+		assert.NotNil(t, pe.Industry, "an explicit empty list must stay distinguishable from omitted so it can clear")
+		assert.NotNil(t, pe.Technology)
+		assert.NotNil(t, pe.TechnicalActivityType)
+	})
+
+	t.Run("settings", func(t *testing.T) {
+		var nulls, omitted projsvchttpserver.UpdateProjectSettingsRequestBody
+		decode(t, "/projects/x/settings", `{"mission_statement":null,"announcement_date":null,"writers":null,"auditors":null,"meeting_coordinators":null,"mentorship_program_admins":null,"formation_lead":null,"formation_committee_uid":null,"formation_mailing_list_uid":null,"created_at":"x"}`, &nulls)
+		decode(t, "/projects/x/settings", `{}`, &omitted)
+		require.NoError(t, projsvchttpserver.ValidateUpdateProjectSettingsRequestBody(&nulls), "null optional fields and read-only keys must validate")
+
+		pn := projsvchttpserver.NewUpdateProjectSettingsPayload(&nulls, "u", nil, nil, nil, nil)
+		po := projsvchttpserver.NewUpdateProjectSettingsPayload(&omitted, "u", nil, nil, nil, nil)
+		assert.True(t, reflect.DeepEqual(pn, po), "null payload differs from omitted payload:\n null=%+v\n omit=%+v", pn, po)
+		assert.Nil(t, pn.MentorshipProgramAdmins, "null must preserve the stored list")
+		assert.Nil(t, pn.FormationLead, "null must preserve the stored value")
+		assert.Nil(t, pn.FormationCommitteeUID, "null must preserve the stored value")
+
+		var empty projsvchttpserver.UpdateProjectSettingsRequestBody
+		decode(t, "/projects/x/settings", `{"mentorship_program_admins":[],"formation_lead":{},"formation_committee_uid":"","formation_mailing_list_uid":""}`, &empty)
+		pe := projsvchttpserver.NewUpdateProjectSettingsPayload(&empty, "u", nil, nil, nil, nil)
+		assert.NotNil(t, pe.MentorshipProgramAdmins, "an explicit empty list must stay distinguishable from omitted so it can clear")
+		assert.NotNil(t, pe.FormationLead, "an explicit empty object must stay distinguishable from omitted so it can clear")
+		require.NotNil(t, pe.FormationCommitteeUID)
+		assert.Equal(t, "", *pe.FormationCommitteeUID)
+
+		var badDate projsvchttpserver.UpdateProjectSettingsRequestBody
+		decode(t, "/projects/x/settings", `{"announcement_date":""}`, &badDate)
+		assert.Error(t, projsvchttpserver.ValidateUpdateProjectSettingsRequestBody(&badDate), "an empty announcement_date must be rejected")
 	})
 }
