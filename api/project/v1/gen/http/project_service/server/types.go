@@ -21,82 +21,131 @@ import (
 type CreateProjectRequestBody struct {
 	// Project slug, a short slugified name of the project
 	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// The pretty name of the project
+	// The pretty name of the project. Required on create and update; must not be
+	// blank, start with '{' or contain control characters.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry,omitempty" json:"industry,omitempty" xml:"industry,omitempty"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology,omitempty" json:"technology,omitempty" xml:"technology,omitempty"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type,omitempty" json:"technical_activity_type,omitempty" xml:"technical_activity_type,omitempty"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
-	// The URL of the project logo
+	// The URL of the project logo. On update: omit to clear (an empty string is
+	// rejected).
 	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string `form:"announcement_date,omitempty" json:"announcement_date,omitempty" xml:"announcement_date,omitempty"`
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string `form:"mission_statement,omitempty" json:"mission_statement,omitempty" xml:"mission_statement,omitempty"`
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfoRequestBody `form:"writers,omitempty" json:"writers,omitempty" xml:"writers,omitempty"`
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfoRequestBody `form:"meeting_coordinators,omitempty" json:"meeting_coordinators,omitempty" xml:"meeting_coordinators,omitempty"`
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfoRequestBody `form:"auditors,omitempty" json:"auditors,omitempty" xml:"auditors,omitempty"`
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfoRequestBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfoRequestBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfoRequestBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfoRequestBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadRequestBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 }
 
@@ -105,93 +154,142 @@ type CreateProjectRequestBody struct {
 type UpdateProjectBaseRequestBody struct {
 	// Project slug, a short slugified name of the project
 	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// The pretty name of the project
+	// The pretty name of the project. Required on create and update; must not be
+	// blank, start with '{' or contain control characters.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry" json:"industry" xml:"industry"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology" json:"technology" xml:"technology"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type" json:"technical_activity_type" xml:"technical_activity_type"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
-	// The URL of the project logo
+	// The URL of the project logo. On update: omit to clear (an empty string is
+	// rejected).
 	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
 }
 
 // UpdateProjectSettingsRequestBody is the type of the "project-service"
 // service "update-project-settings" endpoint HTTP request body.
 type UpdateProjectSettingsRequestBody struct {
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string `form:"mission_statement,omitempty" json:"mission_statement,omitempty" xml:"mission_statement,omitempty"`
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string `form:"announcement_date,omitempty" json:"announcement_date,omitempty" xml:"announcement_date,omitempty"`
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfoRequestBody `form:"writers,omitempty" json:"writers,omitempty" xml:"writers,omitempty"`
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfoRequestBody `form:"meeting_coordinators,omitempty" json:"meeting_coordinators,omitempty" xml:"meeting_coordinators,omitempty"`
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfoRequestBody `form:"auditors,omitempty" json:"auditors,omitempty" xml:"auditors,omitempty"`
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfoRequestBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfoRequestBody `form:"mentorship_program_admins" json:"mentorship_program_admins" xml:"mentorship_program_admins"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfoRequestBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfoRequestBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadRequestBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
@@ -277,92 +375,139 @@ type CreateProjectResponseBody struct {
 	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
 	// Project slug, a short slugified name of the project
 	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry,omitempty" json:"industry,omitempty" xml:"industry,omitempty"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology,omitempty" json:"technology,omitempty" xml:"technology,omitempty"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type,omitempty" json:"technical_activity_type,omitempty" xml:"technical_activity_type,omitempty"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
 	// The URL of the project logo
 	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 	// The date and time the project was last updated
 	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string `form:"mission_statement,omitempty" json:"mission_statement,omitempty" xml:"mission_statement,omitempty"`
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string `form:"announcement_date,omitempty" json:"announcement_date,omitempty" xml:"announcement_date,omitempty"`
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfoResponseBody `form:"writers,omitempty" json:"writers,omitempty" xml:"writers,omitempty"`
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfoResponseBody `form:"meeting_coordinators,omitempty" json:"meeting_coordinators,omitempty" xml:"meeting_coordinators,omitempty"`
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfoResponseBody `form:"auditors,omitempty" json:"auditors,omitempty" xml:"auditors,omitempty"`
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
@@ -381,59 +526,98 @@ type UpdateProjectBaseResponseBody struct {
 	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
 	// Project slug, a short slugified name of the project
 	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry,omitempty" json:"industry,omitempty" xml:"industry,omitempty"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology,omitempty" json:"technology,omitempty" xml:"technology,omitempty"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type,omitempty" json:"technical_activity_type,omitempty" xml:"technical_activity_type,omitempty"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
 	// The URL of the project logo
 	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
@@ -446,34 +630,42 @@ type UpdateProjectBaseResponseBody struct {
 type UpdateProjectSettingsResponseBody struct {
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string `form:"mission_statement,omitempty" json:"mission_statement,omitempty" xml:"mission_statement,omitempty"`
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string `form:"announcement_date,omitempty" json:"announcement_date,omitempty" xml:"announcement_date,omitempty"`
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfoResponseBody `form:"writers,omitempty" json:"writers,omitempty" xml:"writers,omitempty"`
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfoResponseBody `form:"meeting_coordinators,omitempty" json:"meeting_coordinators,omitempty" xml:"meeting_coordinators,omitempty"`
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfoResponseBody `form:"auditors,omitempty" json:"auditors,omitempty" xml:"auditors,omitempty"`
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
@@ -1552,92 +1744,139 @@ type ProjectFullResponseBody struct {
 	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
 	// Project slug, a short slugified name of the project
 	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry,omitempty" json:"industry,omitempty" xml:"industry,omitempty"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology,omitempty" json:"technology,omitempty" xml:"technology,omitempty"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type,omitempty" json:"technical_activity_type,omitempty" xml:"technical_activity_type,omitempty"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
 	// The URL of the project logo
 	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 	// The date and time the project was last updated
 	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string `form:"mission_statement,omitempty" json:"mission_statement,omitempty" xml:"mission_statement,omitempty"`
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string `form:"announcement_date,omitempty" json:"announcement_date,omitempty" xml:"announcement_date,omitempty"`
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfoResponseBody `form:"writers,omitempty" json:"writers,omitempty" xml:"writers,omitempty"`
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfoResponseBody `form:"meeting_coordinators,omitempty" json:"meeting_coordinators,omitempty" xml:"meeting_coordinators,omitempty"`
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfoResponseBody `form:"auditors,omitempty" json:"auditors,omitempty" xml:"auditors,omitempty"`
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
@@ -1682,59 +1921,98 @@ type ProjectBaseResponseBody struct {
 	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
 	// Project slug, a short slugified name of the project
 	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry,omitempty" json:"industry,omitempty" xml:"industry,omitempty"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology,omitempty" json:"technology,omitempty" xml:"technology,omitempty"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type,omitempty" json:"technical_activity_type,omitempty" xml:"technical_activity_type,omitempty"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
 	// The URL of the project logo
 	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
@@ -1746,34 +2024,42 @@ type ProjectBaseResponseBody struct {
 type ProjectSettingsResponseBody struct {
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string `form:"mission_statement,omitempty" json:"mission_statement,omitempty" xml:"mission_statement,omitempty"`
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string `form:"announcement_date,omitempty" json:"announcement_date,omitempty" xml:"announcement_date,omitempty"`
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfoResponseBody `form:"writers,omitempty" json:"writers,omitempty" xml:"writers,omitempty"`
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfoResponseBody `form:"meeting_coordinators,omitempty" json:"meeting_coordinators,omitempty" xml:"meeting_coordinators,omitempty"`
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfoResponseBody `form:"auditors,omitempty" json:"auditors,omitempty" xml:"auditors,omitempty"`
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfoResponseBody `form:"opportunity_owner,omitempty" json:"opportunity_owner,omitempty" xml:"opportunity_owner,omitempty"`
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Not accepted on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`

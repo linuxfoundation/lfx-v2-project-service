@@ -364,7 +364,7 @@ paths:
             tags:
                 - project-service
             summary: create-project project-service
-            description: Create a new project.
+            description: 'Create a new project. slug, description, name and parent_uid are required; every other field is optional and an omitted field is stored as unset. parent_uid may be an empty string for a project with no parent; otherwise it must be the UID of an existing project. formation_committee_uid and formation_mailing_list_uid are not accepted on create; set them with PUT /projects/{uid}/settings. JSON null is treated the same as omitting the property. Conditional rules on the resulting record (a 400 that names the rule): stage "Archived" requires entity_dissolution_date, and stages "Formation - Engaged", "Active" and "Archived" require legal-entity fields (see the legal_entity_* attribute descriptions). While the temporary ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM waiver is active, create skips those stage-gated requirements to allow legacy imports; updates always enforce them.'
             operationId: project-service#create-project
             parameters:
                 - name: v
@@ -831,7 +831,21 @@ paths:
             tags:
                 - project-service
             summary: update-project-base project-service
-            description: 'Update an existing project''s base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record, and keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them). Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
+            description: |-
+                Update an existing project's base information. Update semantics: full replace (PUT), not a merge, with one exception family: industry, technology and technical_activity_type keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. JSON null is decoded exactly like an omitted property for every field: a null required field returns 400, a null clearable field clears, and a null preserved field preserves. Field semantics on update:
+
+                | Class | Fields | What to send |
+                |---|---|---|
+                | Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid "" means no parent). name must not be blank, start with '{' or contain control characters. |
+                | Cleared when omitted; "" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
+                | Cleared when omitted; "" accepted | legal_entity_name | Omit or send "" to clear. |
+                | Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |
+                | Cleared when omitted (list) | funding_model | Omit or send [] to clear. |
+                | Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |
+                | Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
+                | Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |
+
+                Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as "Prospect" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
             operationId: project-service#update-project-base
             parameters:
                 - name: v
@@ -2606,7 +2620,21 @@ paths:
             tags:
                 - project-service
             summary: update-project-settings project-service
-            description: 'Update an existing project''s settings. Update semantics: full replace (PUT), not a merge, with four exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), omitting formation_lead keeps the stored value (send an empty object to clear it), and omitting formation_committee_uid or formation_mailing_list_uid keeps the stored value (send an empty string to clear it). Every other omitted top-level writable field is cleared. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry''s stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
+            description: |-
+                Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with one exception family: mentorship_program_admins, formation_lead, formation_committee_uid and formation_mailing_list_uid keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. JSON null is decoded exactly like an omitted property for every field: a null clearable field clears and a null preserved field preserves. Field semantics on update (no field is required):
+
+                | Class | Fields | What to send |
+                |---|---|---|
+                | Cleared when omitted | mission_statement | Omit or send "" to clear. |
+                | Cleared when omitted; "" is rejected | announcement_date | Omit (or null) to clear. An empty string is rejected with 400 (date format). |
+                | Cleared when omitted (lists) | writers, auditors, meeting_coordinators | Omit or send [] to clear. Removing an entry revokes that user's access on the next publish. |
+                | Cleared when omitted (single user) | executive_director, program_manager, opportunity_owner | Omit to clear. |
+                | Preserved when omitted | mentorship_program_admins | Omit (or null) to keep the stored list; send [] to clear. |
+                | Preserved when omitted | formation_lead | Omit (or null) to keep the stored value; send {} (or an object whose name, email and avatar are all empty) to clear. |
+                | Preserved when omitted | formation_committee_uid, formation_mailing_list_uid | Omit (or null) to keep the stored value; send "" to clear; otherwise a UUID. |
+                | Read-only / server-managed | uid (path parameter), created_at, updated_at, and the invite object on a user entry | Not accepted as input; invite is ignored on write. |
+
+                Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry's stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
             operationId: project-service#update-project-settings
             parameters:
                 - name: v
@@ -3007,14 +3035,14 @@ components:
             properties:
                 announcement_date:
                     type: string
-                    description: The date the project was announced
+                    description: 'The date the project was announced. On settings update: omit to clear (an empty string is rejected).'
                     example: "2021-01-01"
                     format: date
                 auditors:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project auditors with their profile information
+                    description: 'A list of project auditors with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -3026,11 +3054,11 @@ components:
                           username: janesmith456
                 autojoin_enabled:
                     type: boolean
-                    description: Whether autojoin is enabled for the project
+                    description: 'Whether autojoin is enabled for the project. On update: omitting it stores false; send the value you want.'
                     example: false
                 category:
                     type: string
-                    description: The category of the project
+                    description: 'The category of the project. On update: omit to clear (an empty string is rejected).'
                     example: Active
                     enum:
                         - Active
@@ -3056,40 +3084,40 @@ components:
                         - NONE
                 charter_url:
                     type: string
-                    description: The URL of the project charter document
+                    description: 'The URL of the project charter document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/charter.pdf
                     format: uri
                 contact_email:
                     type: string
-                    description: The definitive contact email address for the project
+                    description: 'The definitive contact email address for the project. On update: omit to clear (an empty string is rejected).'
                     example: project-lead@example.com
                     format: email
                 description:
                     type: string
-                    description: A description of the project
+                    description: A description of the project. Required on create and update (an empty string is accepted).
                     example: project foo is a project about bar
                 entity_dissolution_date:
                     type: string
-                    description: The date the project entity was dissolved. Required when the project stage is set to "Archived"; creates and updates that result in stage "Archived" are rejected if this field is empty. Not required for any other stage.
+                    description: 'The date the project entity was dissolved. Conditionally required: required when the resulting stage is "Archived" (updates always enforce it; create may skip it only while the temporary import waiver is active). Not required for any other stage. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Omitting it on a project that is being sent as Archived returns 400.'
                     example: "2021-12-31"
                     format: date
                 entity_formation_document_url:
                     type: string
-                    description: The URL of the project entity formation document
+                    description: 'The URL of the project entity formation document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/formation.pdf
                     format: uri
                 executive_director:
                     $ref: '#/components/schemas/UserInfo'
                 formation_date:
                     type: string
-                    description: The date the project was formed
+                    description: 'The date the project was formed. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Required when the stage is Active or Archived for every legal_entity_type except Unofficial Subproject, Internal Allocation and Series LLC.'
                     example: "2021-01-01"
                     format: date
                 formation_lead:
                     $ref: '#/components/schemas/FormationLead'
                 funding:
                     type: string
-                    description: The funding status of the project
+                    description: 'The funding status of the project. On update: omit to clear (an empty string is rejected). "Supported by Parent Project" requires a non-empty parent_uid.'
                     example: Funded
                     enum:
                         - Funded
@@ -3104,7 +3132,7 @@ components:
                             - Crowdfunding
                             - Membership
                             - Alternate Funding
-                    description: A list of funding models for the project
+                    description: 'A list of funding models for the project. On update: omit or send [] to clear.'
                     example:
                         - Crowdfunding
                 industry:
@@ -3112,7 +3140,7 @@ components:
                     items:
                         type: string
                         example: Sunt non amet.
-                    description: Industry sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Veritatis magnam laudantium et ut magni.
                         - Consequatur quisquam eius ipsa sapiente praesentium magnam.
@@ -3120,15 +3148,15 @@ components:
                         - Ea sed et autem.
                 is_foundation:
                     type: boolean
-                    description: Whether the project is a foundation
+                    description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
                     example: false
                 legal_entity_name:
                     type: string
-                    description: The legal entity name of the project
+                    description: 'The legal entity name of the project. On update: omit or send "" to clear. Required when the stage is Active or Archived for every type except Unofficial Subproject, Internal Allocation and Series LLC. When the legal parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC"; for JDF Projects LLC it must start with "Joint Development Foundation Projects, LLC,".'
                     example: Example Foundation LLC
                 legal_entity_type:
                     type: string
-                    description: The legal entity type of the project
+                    description: 'The legal entity type of the project. On update: omit to clear (an empty string is rejected). "None" counts as undefined. Required when the stage is Formation - Engaged, Active or Archived (a 400 names the rule). The types Subproject and Series LLC then also require legal_parent_uid and parent_uid; Series LLC requires one of the designated legal parents (LF Projects, LLC or JDF Projects LLC).'
                     example: Subproject
                     enum:
                         - Subproject
@@ -3139,12 +3167,12 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
+                    description: 'The UID of the legal parent entity. On update: omit to clear (an empty string is rejected). Setting or changing this field requires a reference to an existing project. Required for types Subproject and Series LLC when the stage is Formation - Engaged, Active or Archived.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
                     type: string
-                    description: The URL of the project logo
+                    description: 'The URL of the project logo. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com/logo.svg
                     format: uri
                     pattern: ^https://
@@ -3152,7 +3180,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project meeting coordinators with their profile information
+                    description: 'A list of project meeting coordinators with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -3166,7 +3194,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.
+                    description: 'A list of project mentorship program administrators with their profile information. On settings update: omit (or null) to preserve the stored list, send [] to clear. On create, omitted means none.'
                     example:
                         - avatar: https://example.com/avatar.jpg
                           email: jane.smith@example.com
@@ -3174,28 +3202,28 @@ components:
                           username: janesmith456
                 mission_statement:
                     type: string
-                    description: The mission statement of the project
+                    description: 'The mission statement of the project. On settings update: omit or send "" to clear.'
                     example: The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.
                 name:
                     type: string
-                    description: The pretty name of the project
+                    description: The pretty name of the project. Required on create and update; must not be blank, start with '{' or contain control characters.
                     example: Foo Foundation
                     minLength: 1
                 opportunity_owner:
                     $ref: '#/components/schemas/UserInfo'
                 parent_uid:
                     type: string
-                    description: The UID of the parent project, required and must be a valid UUID
+                    description: The UID of the parent project. Required on create and update (the property must be present). An empty string means no parent; otherwise it must be the UUID of an existing project other than this one. Changing it on update requires writer_guard on the old and the new parent when FGA is enabled.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 program_manager:
                     $ref: '#/components/schemas/UserInfo'
                 public:
                     type: boolean
-                    description: Whether the project is public
+                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
-                    description: The URL of the project repository
+                    description: 'The URL of the project repository. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com/project
                     format: uri
                 slug:
@@ -3206,7 +3234,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: The stage of the project
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -3221,7 +3249,7 @@ components:
                     items:
                         type: string
                         example: Nihil qui unde culpa distinctio sit et.
-                    description: Technical activity types of the project; omit on update to preserve, send an empty array to clear
+                    description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Nobis facere odit dolor unde.
                         - Animi ipsam voluptatem dolores aliquid mollitia.
@@ -3231,7 +3259,7 @@ components:
                     items:
                         type: string
                         example: Est inventore.
-                    description: Technology sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Reiciendis ut.
                         - Iste magni in suscipit totam blanditiis.
@@ -3239,14 +3267,14 @@ components:
                         - Est et reprehenderit aut tenetur in ad.
                 website_url:
                     type: string
-                    description: The URL of the project website
+                    description: 'The URL of the project website. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com
                     format: uri
                 writers:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project writers with their profile information
+                    description: 'A list of project writers with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar3.jpg
                           email: alice.johnson@example.com
@@ -3844,11 +3872,11 @@ components:
             properties:
                 autojoin_enabled:
                     type: boolean
-                    description: Whether autojoin is enabled for the project
+                    description: 'Whether autojoin is enabled for the project. On update: omitting it stores false; send the value you want.'
                     example: false
                 category:
                     type: string
-                    description: The category of the project
+                    description: 'The category of the project. On update: omit to clear (an empty string is rejected).'
                     example: Active
                     enum:
                         - Active
@@ -3874,12 +3902,12 @@ components:
                         - NONE
                 charter_url:
                     type: string
-                    description: The URL of the project charter document
+                    description: 'The URL of the project charter document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/charter.pdf
                     format: uri
                 contact_email:
                     type: string
-                    description: The definitive contact email address for the project
+                    description: 'The definitive contact email address for the project. On update: omit to clear (an empty string is rejected).'
                     example: project-lead@example.com
                     format: email
                 created_at:
@@ -3889,26 +3917,26 @@ components:
                     format: date-time
                 description:
                     type: string
-                    description: A description of the project
+                    description: A description of the project. Required on create and update (an empty string is accepted).
                     example: project foo is a project about bar
                 entity_dissolution_date:
                     type: string
-                    description: The date the project entity was dissolved. Required when the project stage is set to "Archived"; creates and updates that result in stage "Archived" are rejected if this field is empty. Not required for any other stage.
+                    description: 'The date the project entity was dissolved. Conditionally required: required when the resulting stage is "Archived" (updates always enforce it; create may skip it only while the temporary import waiver is active). Not required for any other stage. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Omitting it on a project that is being sent as Archived returns 400.'
                     example: "2021-12-31"
                     format: date
                 entity_formation_document_url:
                     type: string
-                    description: The URL of the project entity formation document
+                    description: 'The URL of the project entity formation document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/formation.pdf
                     format: uri
                 formation_date:
                     type: string
-                    description: The date the project was formed
+                    description: 'The date the project was formed. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Required when the stage is Active or Archived for every legal_entity_type except Unofficial Subproject, Internal Allocation and Series LLC.'
                     example: "2021-01-01"
                     format: date
                 funding:
                     type: string
-                    description: The funding status of the project
+                    description: 'The funding status of the project. On update: omit to clear (an empty string is rejected). "Supported by Parent Project" requires a non-empty parent_uid.'
                     example: Funded
                     enum:
                         - Funded
@@ -3923,7 +3951,7 @@ components:
                             - Crowdfunding
                             - Membership
                             - Alternate Funding
-                    description: A list of funding models for the project
+                    description: 'A list of funding models for the project. On update: omit or send [] to clear.'
                     example:
                         - Crowdfunding
                 industry:
@@ -3931,7 +3959,7 @@ components:
                     items:
                         type: string
                         example: Aliquam non unde eum consectetur molestiae.
-                    description: Industry sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Ullam officia neque error.
                         - Soluta et officia.
@@ -3939,15 +3967,15 @@ components:
                         - Dolorem nihil.
                 is_foundation:
                     type: boolean
-                    description: Whether the project is a foundation
+                    description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
                     example: false
                 legal_entity_name:
                     type: string
-                    description: The legal entity name of the project
+                    description: 'The legal entity name of the project. On update: omit or send "" to clear. Required when the stage is Active or Archived for every type except Unofficial Subproject, Internal Allocation and Series LLC. When the legal parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC"; for JDF Projects LLC it must start with "Joint Development Foundation Projects, LLC,".'
                     example: Example Foundation LLC
                 legal_entity_type:
                     type: string
-                    description: The legal entity type of the project
+                    description: 'The legal entity type of the project. On update: omit to clear (an empty string is rejected). "None" counts as undefined. Required when the stage is Formation - Engaged, Active or Archived (a 400 names the rule). The types Subproject and Series LLC then also require legal_parent_uid and parent_uid; Series LLC requires one of the designated legal parents (LF Projects, LLC or JDF Projects LLC).'
                     example: Subproject
                     enum:
                         - Subproject
@@ -3958,7 +3986,7 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
+                    description: 'The UID of the legal parent entity. On update: omit to clear (an empty string is rejected). Setting or changing this field requires a reference to an existing project. Required for types Subproject and Series LLC when the stage is Formation - Engaged, Active or Archived.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
@@ -3972,15 +4000,15 @@ components:
                     example: Foo Foundation
                 parent_uid:
                     type: string
-                    description: The UID of the parent project, required and must be a valid UUID
+                    description: The UID of the parent project. Required on create and update (the property must be present). An empty string means no parent; otherwise it must be the UUID of an existing project other than this one. Changing it on update requires writer_guard on the old and the new parent when FGA is enabled.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 public:
                     type: boolean
-                    description: Whether the project is public
+                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
-                    description: The URL of the project repository
+                    description: 'The URL of the project repository. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com/project
                     format: uri
                 slug:
@@ -3991,7 +4019,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: The stage of the project
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4006,7 +4034,7 @@ components:
                     items:
                         type: string
                         example: Rerum quos.
-                    description: Technical activity types of the project; omit on update to preserve, send an empty array to clear
+                    description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Adipisci dolorem.
                         - Vel est molestiae ut ab cupiditate molestiae.
@@ -4017,7 +4045,7 @@ components:
                     items:
                         type: string
                         example: Maxime harum omnis et.
-                    description: Technology sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Eligendi sapiente non molestiae rerum qui.
                         - Quia ipsum dolorem quam quo sit.
@@ -4033,7 +4061,7 @@ components:
                     format: date-time
                 website_url:
                     type: string
-                    description: The URL of the project website
+                    description: 'The URL of the project website. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com
                     format: uri
             description: A base representation of LF Projects without sub-objects.
@@ -4201,14 +4229,14 @@ components:
             properties:
                 announcement_date:
                     type: string
-                    description: The date the project was announced
+                    description: 'The date the project was announced. On settings update: omit to clear (an empty string is rejected).'
                     example: "2021-01-01"
                     format: date
                 auditors:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project auditors with their profile information
+                    description: 'A list of project auditors with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -4220,11 +4248,11 @@ components:
                           username: janesmith456
                 autojoin_enabled:
                     type: boolean
-                    description: Whether autojoin is enabled for the project
+                    description: 'Whether autojoin is enabled for the project. On update: omitting it stores false; send the value you want.'
                     example: false
                 category:
                     type: string
-                    description: The category of the project
+                    description: 'The category of the project. On update: omit to clear (an empty string is rejected).'
                     example: Active
                     enum:
                         - Active
@@ -4250,12 +4278,12 @@ components:
                         - NONE
                 charter_url:
                     type: string
-                    description: The URL of the project charter document
+                    description: 'The URL of the project charter document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/charter.pdf
                     format: uri
                 contact_email:
                     type: string
-                    description: The definitive contact email address for the project
+                    description: 'The definitive contact email address for the project. On update: omit to clear (an empty string is rejected).'
                     example: project-lead@example.com
                     format: email
                 created_at:
@@ -4265,40 +4293,40 @@ components:
                     format: date-time
                 description:
                     type: string
-                    description: A description of the project
+                    description: A description of the project. Required on create and update (an empty string is accepted).
                     example: project foo is a project about bar
                 entity_dissolution_date:
                     type: string
-                    description: The date the project entity was dissolved. Required when the project stage is set to "Archived"; creates and updates that result in stage "Archived" are rejected if this field is empty. Not required for any other stage.
+                    description: 'The date the project entity was dissolved. Conditionally required: required when the resulting stage is "Archived" (updates always enforce it; create may skip it only while the temporary import waiver is active). Not required for any other stage. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Omitting it on a project that is being sent as Archived returns 400.'
                     example: "2021-12-31"
                     format: date
                 entity_formation_document_url:
                     type: string
-                    description: The URL of the project entity formation document
+                    description: 'The URL of the project entity formation document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/formation.pdf
                     format: uri
                 executive_director:
                     $ref: '#/components/schemas/UserInfo'
                 formation_committee_uid:
                     type: string
-                    description: UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear
+                    description: 'UID of the project''s formation committee; On settings update: omit (or null) to preserve the stored value, send "" to clear. Not accepted on create.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
                 formation_date:
                     type: string
-                    description: The date the project was formed
+                    description: 'The date the project was formed. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Required when the stage is Active or Archived for every legal_entity_type except Unofficial Subproject, Internal Allocation and Series LLC.'
                     example: "2021-01-01"
                     format: date
                 formation_lead:
                     $ref: '#/components/schemas/FormationLead'
                 formation_mailing_list_uid:
                     type: string
-                    description: UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear
+                    description: 'UID of the project''s formation mailing list; On settings update: omit (or null) to preserve the stored value, send "" to clear. Not accepted on create.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
                 funding:
                     type: string
-                    description: The funding status of the project
+                    description: 'The funding status of the project. On update: omit to clear (an empty string is rejected). "Supported by Parent Project" requires a non-empty parent_uid.'
                     example: Funded
                     enum:
                         - Funded
@@ -4313,7 +4341,7 @@ components:
                             - Crowdfunding
                             - Membership
                             - Alternate Funding
-                    description: A list of funding models for the project
+                    description: 'A list of funding models for the project. On update: omit or send [] to clear.'
                     example:
                         - Crowdfunding
                 industry:
@@ -4321,22 +4349,22 @@ components:
                     items:
                         type: string
                         example: Cupiditate velit voluptas omnis ullam quo modi.
-                    description: Industry sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Animi et sint.
                         - Fuga neque nemo sint.
                         - Ut dolor animi placeat.
                 is_foundation:
                     type: boolean
-                    description: Whether the project is a foundation
+                    description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
                     example: false
                 legal_entity_name:
                     type: string
-                    description: The legal entity name of the project
+                    description: 'The legal entity name of the project. On update: omit or send "" to clear. Required when the stage is Active or Archived for every type except Unofficial Subproject, Internal Allocation and Series LLC. When the legal parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC"; for JDF Projects LLC it must start with "Joint Development Foundation Projects, LLC,".'
                     example: Example Foundation LLC
                 legal_entity_type:
                     type: string
-                    description: The legal entity type of the project
+                    description: 'The legal entity type of the project. On update: omit to clear (an empty string is rejected). "None" counts as undefined. Required when the stage is Formation - Engaged, Active or Archived (a 400 names the rule). The types Subproject and Series LLC then also require legal_parent_uid and parent_uid; Series LLC requires one of the designated legal parents (LF Projects, LLC or JDF Projects LLC).'
                     example: Subproject
                     enum:
                         - Subproject
@@ -4347,7 +4375,7 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
+                    description: 'The UID of the legal parent entity. On update: omit to clear (an empty string is rejected). Setting or changing this field requires a reference to an existing project. Required for types Subproject and Series LLC when the stage is Formation - Engaged, Active or Archived.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
@@ -4359,7 +4387,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project meeting coordinators with their profile information
+                    description: 'A list of project meeting coordinators with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -4373,7 +4401,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.
+                    description: 'A list of project mentorship program administrators with their profile information. On settings update: omit (or null) to preserve the stored list, send [] to clear. On create, omitted means none.'
                     example:
                         - avatar: https://example.com/avatar.jpg
                           email: jane.smith@example.com
@@ -4381,7 +4409,7 @@ components:
                           username: janesmith456
                 mission_statement:
                     type: string
-                    description: The mission statement of the project
+                    description: 'The mission statement of the project. On settings update: omit or send "" to clear.'
                     example: The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.
                 name:
                     type: string
@@ -4391,17 +4419,17 @@ components:
                     $ref: '#/components/schemas/UserInfo'
                 parent_uid:
                     type: string
-                    description: The UID of the parent project, required and must be a valid UUID
+                    description: The UID of the parent project. Required on create and update (the property must be present). An empty string means no parent; otherwise it must be the UUID of an existing project other than this one. Changing it on update requires writer_guard on the old and the new parent when FGA is enabled.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 program_manager:
                     $ref: '#/components/schemas/UserInfo'
                 public:
                     type: boolean
-                    description: Whether the project is public
+                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
-                    description: The URL of the project repository
+                    description: 'The URL of the project repository. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com/project
                     format: uri
                 slug:
@@ -4412,7 +4440,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: The stage of the project
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4427,7 +4455,7 @@ components:
                     items:
                         type: string
                         example: Dolorem doloremque id voluptatem eligendi facere.
-                    description: Technical activity types of the project; omit on update to preserve, send an empty array to clear
+                    description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Deserunt et dolores iusto maxime.
                         - Totam nisi.
@@ -4438,7 +4466,7 @@ components:
                     items:
                         type: string
                         example: Non rem labore voluptas tenetur.
-                    description: Technology sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Eius esse sequi aperiam ea eaque ut.
                         - Dolor omnis.
@@ -4455,14 +4483,14 @@ components:
                     format: date-time
                 website_url:
                     type: string
-                    description: The URL of the project website
+                    description: 'The URL of the project website. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com
                     format: uri
                 writers:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project writers with their profile information
+                    description: 'A list of project writers with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar3.jpg
                           email: alice.johnson@example.com
@@ -4634,14 +4662,14 @@ components:
             properties:
                 announcement_date:
                     type: string
-                    description: The date the project was announced
+                    description: 'The date the project was announced. On settings update: omit to clear (an empty string is rejected).'
                     example: "2021-01-01"
                     format: date
                 auditors:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project auditors with their profile information
+                    description: 'A list of project auditors with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -4660,21 +4688,21 @@ components:
                     $ref: '#/components/schemas/UserInfo'
                 formation_committee_uid:
                     type: string
-                    description: UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear
+                    description: 'UID of the project''s formation committee; On settings update: omit (or null) to preserve the stored value, send "" to clear. Not accepted on create.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
                 formation_lead:
                     $ref: '#/components/schemas/FormationLead'
                 formation_mailing_list_uid:
                     type: string
-                    description: UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear
+                    description: 'UID of the project''s formation mailing list; On settings update: omit (or null) to preserve the stored value, send "" to clear. Not accepted on create.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
                 meeting_coordinators:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project meeting coordinators with their profile information
+                    description: 'A list of project meeting coordinators with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -4688,7 +4716,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.
+                    description: 'A list of project mentorship program administrators with their profile information. On settings update: omit (or null) to preserve the stored list, send [] to clear. On create, omitted means none.'
                     example:
                         - avatar: https://example.com/avatar.jpg
                           email: jane.smith@example.com
@@ -4696,7 +4724,7 @@ components:
                           username: janesmith456
                 mission_statement:
                     type: string
-                    description: The mission statement of the project
+                    description: 'The mission statement of the project. On settings update: omit or send "" to clear.'
                     example: The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.
                 opportunity_owner:
                     $ref: '#/components/schemas/UserInfo'
@@ -4716,7 +4744,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project writers with their profile information
+                    description: 'A list of project writers with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar3.jpg
                           email: alice.johnson@example.com
@@ -4821,11 +4849,11 @@ components:
             properties:
                 autojoin_enabled:
                     type: boolean
-                    description: Whether autojoin is enabled for the project
+                    description: 'Whether autojoin is enabled for the project. On update: omitting it stores false; send the value you want.'
                     example: false
                 category:
                     type: string
-                    description: The category of the project
+                    description: 'The category of the project. On update: omit to clear (an empty string is rejected).'
                     example: Active
                     enum:
                         - Active
@@ -4851,36 +4879,36 @@ components:
                         - NONE
                 charter_url:
                     type: string
-                    description: The URL of the project charter document
+                    description: 'The URL of the project charter document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/charter.pdf
                     format: uri
                 contact_email:
                     type: string
-                    description: The definitive contact email address for the project
+                    description: 'The definitive contact email address for the project. On update: omit to clear (an empty string is rejected).'
                     example: project-lead@example.com
                     format: email
                 description:
                     type: string
-                    description: A description of the project
+                    description: A description of the project. Required on create and update (an empty string is accepted).
                     example: project foo is a project about bar
                 entity_dissolution_date:
                     type: string
-                    description: The date the project entity was dissolved. Required when the project stage is set to "Archived"; creates and updates that result in stage "Archived" are rejected if this field is empty. Not required for any other stage.
+                    description: 'The date the project entity was dissolved. Conditionally required: required when the resulting stage is "Archived" (updates always enforce it; create may skip it only while the temporary import waiver is active). Not required for any other stage. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Omitting it on a project that is being sent as Archived returns 400.'
                     example: "2021-12-31"
                     format: date
                 entity_formation_document_url:
                     type: string
-                    description: The URL of the project entity formation document
+                    description: 'The URL of the project entity formation document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
                     example: https://example.com/formation.pdf
                     format: uri
                 formation_date:
                     type: string
-                    description: The date the project was formed
+                    description: 'The date the project was formed. On update: omit to clear, or send "0001-01-01" (an empty string is rejected). Required when the stage is Active or Archived for every legal_entity_type except Unofficial Subproject, Internal Allocation and Series LLC.'
                     example: "2021-01-01"
                     format: date
                 funding:
                     type: string
-                    description: The funding status of the project
+                    description: 'The funding status of the project. On update: omit to clear (an empty string is rejected). "Supported by Parent Project" requires a non-empty parent_uid.'
                     example: Funded
                     enum:
                         - Funded
@@ -4895,7 +4923,7 @@ components:
                             - Crowdfunding
                             - Membership
                             - Alternate Funding
-                    description: A list of funding models for the project
+                    description: 'A list of funding models for the project. On update: omit or send [] to clear.'
                     example:
                         - Crowdfunding
                 industry:
@@ -4903,7 +4931,7 @@ components:
                     items:
                         type: string
                         example: Non quam commodi cum autem culpa.
-                    description: Industry sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Sequi est impedit.
                         - Facere omnis molestiae magni possimus eius.
@@ -4911,15 +4939,15 @@ components:
                         - Quia itaque ea unde dolorum nisi atque.
                 is_foundation:
                     type: boolean
-                    description: Whether the project is a foundation
+                    description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
                     example: false
                 legal_entity_name:
                     type: string
-                    description: The legal entity name of the project
+                    description: 'The legal entity name of the project. On update: omit or send "" to clear. Required when the stage is Active or Archived for every type except Unofficial Subproject, Internal Allocation and Series LLC. When the legal parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC"; for JDF Projects LLC it must start with "Joint Development Foundation Projects, LLC,".'
                     example: Example Foundation LLC
                 legal_entity_type:
                     type: string
-                    description: The legal entity type of the project
+                    description: 'The legal entity type of the project. On update: omit to clear (an empty string is rejected). "None" counts as undefined. Required when the stage is Formation - Engaged, Active or Archived (a 400 names the rule). The types Subproject and Series LLC then also require legal_parent_uid and parent_uid; Series LLC requires one of the designated legal parents (LF Projects, LLC or JDF Projects LLC).'
                     example: Subproject
                     enum:
                         - Subproject
@@ -4930,31 +4958,31 @@ components:
                         - None
                 legal_parent_uid:
                     type: string
-                    description: The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.
+                    description: 'The UID of the legal parent entity. On update: omit to clear (an empty string is rejected). Setting or changing this field requires a reference to an existing project. Required for types Subproject and Series LLC when the stage is Formation - Engaged, Active or Archived.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     format: uuid
                 logo_url:
                     type: string
-                    description: The URL of the project logo
+                    description: 'The URL of the project logo. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com/logo.svg
                     format: uri
                     pattern: ^https://
                 name:
                     type: string
-                    description: The pretty name of the project
+                    description: The pretty name of the project. Required on create and update; must not be blank, start with '{' or contain control characters.
                     example: Foo Foundation
                     minLength: 1
                 parent_uid:
                     type: string
-                    description: The UID of the parent project, required and must be a valid UUID
+                    description: The UID of the parent project. Required on create and update (the property must be present). An empty string means no parent; otherwise it must be the UUID of an existing project other than this one. Changing it on update requires writer_guard on the old and the new parent when FGA is enabled.
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 public:
                     type: boolean
-                    description: Whether the project is public
+                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
-                    description: The URL of the project repository
+                    description: 'The URL of the project repository. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com/project
                     format: uri
                 slug:
@@ -4965,7 +4993,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: The stage of the project
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4980,7 +5008,7 @@ components:
                     items:
                         type: string
                         example: Sit eum quibusdam voluptas velit.
-                    description: Technical activity types of the project; omit on update to preserve, send an empty array to clear
+                    description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Ullam consequuntur earum molestiae.
                         - Dolores ut et eius quibusdam tempore explicabo.
@@ -4990,14 +5018,14 @@ components:
                     items:
                         type: string
                         example: Eligendi a harum illo molestiae.
-                    description: Technology sectors to which the project applies; omit on update to preserve, send an empty array to clear
+                    description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Modi molestiae fugit ea eum.
                         - Blanditiis non.
                         - Repudiandae qui.
                 website_url:
                     type: string
-                    description: The URL of the project website
+                    description: 'The URL of the project website. On update: omit to clear (an empty string is rejected).'
                     example: https://example.com
                     format: uri
             example:
@@ -5084,14 +5112,14 @@ components:
             properties:
                 announcement_date:
                     type: string
-                    description: The date the project was announced
+                    description: 'The date the project was announced. On settings update: omit to clear (an empty string is rejected).'
                     example: "2021-01-01"
                     format: date
                 auditors:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project auditors with their profile information
+                    description: 'A list of project auditors with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -5105,21 +5133,21 @@ components:
                     $ref: '#/components/schemas/UserInfo'
                 formation_committee_uid:
                     type: string
-                    description: UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear
+                    description: 'UID of the project''s formation committee; On settings update: omit (or null) to preserve the stored value, send "" to clear. Not accepted on create.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
                 formation_lead:
                     $ref: '#/components/schemas/FormationLead'
                 formation_mailing_list_uid:
                     type: string
-                    description: UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear
+                    description: 'UID of the project''s formation mailing list; On settings update: omit (or null) to preserve the stored value, send "" to clear. Not accepted on create.'
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                     pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
                 meeting_coordinators:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project meeting coordinators with their profile information
+                    description: 'A list of project meeting coordinators with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar1.jpg
                           email: john.doe@example.com
@@ -5133,7 +5161,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.
+                    description: 'A list of project mentorship program administrators with their profile information. On settings update: omit (or null) to preserve the stored list, send [] to clear. On create, omitted means none.'
                     example:
                         - avatar: https://example.com/avatar.jpg
                           email: jane.smith@example.com
@@ -5141,7 +5169,7 @@ components:
                           username: janesmith456
                 mission_statement:
                     type: string
-                    description: The mission statement of the project
+                    description: 'The mission statement of the project. On settings update: omit or send "" to clear.'
                     example: The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.
                 opportunity_owner:
                     $ref: '#/components/schemas/UserInfo'
@@ -5151,7 +5179,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/UserInfo'
-                    description: A list of project writers with their profile information
+                    description: 'A list of project writers with their profile information. On settings update: omit or send [] to clear.'
                     example:
                         - avatar: https://example.com/avatar3.jpg
                           email: alice.johnson@example.com

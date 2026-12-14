@@ -59,7 +59,12 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("create-project", func() {
-		Description("Create a new project.")
+		Description("Create a new project. slug, description, name and parent_uid are required; every other field is optional and an omitted field is stored as unset. " +
+			"parent_uid may be an empty string for a project with no parent; otherwise it must be the UID of an existing project. " +
+			"formation_committee_uid and formation_mailing_list_uid are not accepted on create; set them with PUT /projects/{uid}/settings. " +
+			"JSON null is treated the same as omitting the property. " +
+			"Conditional rules on the resulting record (a 400 that names the rule): stage \"Archived\" requires entity_dissolution_date, and stages \"Formation - Engaged\", \"Active\" and \"Archived\" require legal-entity fields (see the legal_entity_* attribute descriptions). " +
+			"While the temporary ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM waiver is active, create skips those stage-gated requirements to allow legacy imports; updates always enforce them.")
 
 		Security(JWTAuth)
 
@@ -199,8 +204,23 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-base", func() {
-		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge. slug, description, name and parent_uid are required, and any other writable field that is omitted is cleared. The server keeps created_at from the stored record, and keeps industry, technology and technical_activity_type from the stored record when they are omitted (send an empty list to clear them)." +
-			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
+		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge, with one exception family: industry, technology and technical_activity_type keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. " +
+			"JSON null is decoded exactly like an omitted property for every field: a null required field returns 400, a null clearable field clears, and a null preserved field preserves. " +
+			"Field semantics on update:\n\n" +
+			"| Class | Fields | What to send |\n" +
+			"|---|---|---|\n" +
+			"| Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid \"\" means no parent). name must not be blank, start with '{' or contain control characters. |\n" +
+			"| Cleared when omitted; \"\" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat \"0001-01-01\" as a cleared date. |\n" +
+			"| Cleared when omitted; \"\" accepted | legal_entity_name | Omit or send \"\" to clear. |\n" +
+			"| Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |\n" +
+			"| Cleared when omitted (list) | funding_model | Omit or send [] to clear. |\n" +
+			"| Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |\n" +
+			"| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding \"Supported by Parent Project\" requires a non-empty parent_uid. Violations return 400. |\n" +
+			"| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |\n\n" +
+			"Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as \"Prospect\" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. " +
+			"slug may change on update; a slug already used by another project returns 409. " +
+			"Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. " +
+			"Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
 
@@ -265,8 +285,21 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-settings", func() {
-		Description("Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with four exceptions. Omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), omitting formation_lead keeps the stored value (send an empty object to clear it), and omitting formation_committee_uid or formation_mailing_list_uid keeps the stored value (send an empty string to clear it). Every other omitted top-level writable field is cleared. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry's stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record." +
-			" Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
+		Description("Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with one exception family: mentorship_program_admins, formation_lead, formation_committee_uid and formation_mailing_list_uid keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. " +
+			"JSON null is decoded exactly like an omitted property for every field: a null clearable field clears and a null preserved field preserves. " +
+			"Field semantics on update (no field is required):\n\n" +
+			"| Class | Fields | What to send |\n" +
+			"|---|---|---|\n" +
+			"| Cleared when omitted | mission_statement | Omit or send \"\" to clear. |\n" +
+			"| Cleared when omitted; \"\" is rejected | announcement_date | Omit (or null) to clear. An empty string is rejected with 400 (date format). |\n" +
+			"| Cleared when omitted (lists) | writers, auditors, meeting_coordinators | Omit or send [] to clear. Removing an entry revokes that user's access on the next publish. |\n" +
+			"| Cleared when omitted (single user) | executive_director, program_manager, opportunity_owner | Omit to clear. |\n" +
+			"| Preserved when omitted | mentorship_program_admins | Omit (or null) to keep the stored list; send [] to clear. |\n" +
+			"| Preserved when omitted | formation_lead | Omit (or null) to keep the stored value; send {} (or an object whose name, email and avatar are all empty) to clear. |\n" +
+			"| Preserved when omitted | formation_committee_uid, formation_mailing_list_uid | Omit (or null) to keep the stored value; send \"\" to clear; otherwise a UUID. |\n" +
+			"| Read-only / server-managed | uid (path parameter), created_at, updated_at, and the invite object on a user entry | Not accepted as input; invite is ignored on write. |\n\n" +
+			"Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry's stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. " +
+			"Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
 
