@@ -88,9 +88,8 @@ type CreateProjectRequestBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoRequestBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoRequestBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoRequestBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
@@ -180,9 +179,8 @@ type UpdateProjectSettingsRequestBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoRequestBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoRequestBody `form:"mentorship_program_admins" json:"mentorship_program_admins" xml:"mentorship_program_admins"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoRequestBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
@@ -346,9 +344,8 @@ type CreateProjectResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
@@ -452,9 +449,8 @@ type UpdateProjectSettingsResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
@@ -1611,9 +1607,8 @@ type ProjectFullResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`
@@ -1777,9 +1772,8 @@ type ProjectSettingsResponseBody struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfoResponseBody `form:"executive_director,omitempty" json:"executive_director,omitempty" xml:"executive_director,omitempty"`
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfoResponseBody `form:"mentorship_program_admins,omitempty" json:"mentorship_program_admins,omitempty" xml:"mentorship_program_admins,omitempty"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfoResponseBody `form:"program_manager,omitempty" json:"program_manager,omitempty" xml:"program_manager,omitempty"`

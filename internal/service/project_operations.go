@@ -739,19 +739,17 @@ func (s *ProjectsService) UpdateProjectSettings(ctx context.Context, payload *pr
 		return nil, domain.ErrInternal
 	}
 
-	// At API version 1, mentorship admins and the formation contact keep their stored
-	// values when omitted from a PUT, so unrelated settings writes from legacy clients
-	// do not erase them. At version 2 the PUT is a true full replace and an omitted
-	// field is cleared like every other writable field.
+	// Mentorship admins keep their stored roster when omitted, at every API version, so
+	// unrelated settings writes do not erase it; an explicit empty list clears it. The
+	// formation contact behaves the same at version 1 only: at version 2 the PUT is a
+	// true full replace and an omitted formation_lead is cleared.
 	mentorshipProgramAdmins := payload.MentorshipProgramAdmins
+	if mentorshipProgramAdmins == nil {
+		mentorshipProgramAdmins = convertUsersToAPI(existingProjectSettingsDB.MentorshipProgramAdmins)
+	}
 	formationLead := payload.FormationLead
-	if !isStrictReplace(payload.Version) {
-		if mentorshipProgramAdmins == nil {
-			mentorshipProgramAdmins = convertUsersToAPI(existingProjectSettingsDB.MentorshipProgramAdmins)
-		}
-		if formationLead == nil {
-			formationLead = formationLeadToAPI(existingProjectSettingsDB.FormationLead)
-		}
+	if formationLead == nil && !isStrictReplace(payload.Version) {
+		formationLead = formationLeadToAPI(existingProjectSettingsDB.FormationLead)
 	}
 
 	// Prepare the updated project settings

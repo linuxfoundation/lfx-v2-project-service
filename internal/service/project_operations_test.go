@@ -2895,7 +2895,7 @@ func TestProjectsService_UpdateProjectSettings(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "version 2 omitted mentorship admins and formation lead are cleared",
+			name: "version 2 omitted formation lead is cleared and mentorship admins are kept",
 			payload: &projsvc.UpdateProjectSettingsPayload{
 				UID:     misc.StringPtr("project-uid-1"),
 				IfMatch: misc.StringPtr("1"),
@@ -2911,7 +2911,8 @@ func TestProjectsService_UpdateProjectSettings(t *testing.T) {
 				mockRepo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
 				mockRepo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(existingSettings, uint64(1), nil)
 				mockRepo.On("UpdateProjectSettings", mock.Anything, mock.MatchedBy(func(s *models.ProjectSettings) bool {
-					return len(s.MentorshipProgramAdmins) == 0 && s.FormationLead == nil
+					return len(s.MentorshipProgramAdmins) == 1 && s.MentorshipProgramAdmins[0].Username == "mentor-admin" &&
+						s.FormationLead == nil
 				}), uint64(1)).Return(nil)
 				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
@@ -2920,7 +2921,8 @@ func TestProjectsService_UpdateProjectSettings(t *testing.T) {
 			},
 			wantErr: false,
 			validate: func(t *testing.T, result *projsvc.ProjectSettings) {
-				assert.Empty(t, result.MentorshipProgramAdmins)
+				require.Len(t, result.MentorshipProgramAdmins, 1)
+				assert.Equal(t, "mentor-admin", *result.MentorshipProgramAdmins[0].Username)
 				assert.Nil(t, result.FormationLead)
 			},
 		},

@@ -209,7 +209,7 @@ paths:
             parameters:
                 - name: v
                   in: query
-                  description: 'Version of the API. Version 1 (the default) keeps the legacy behavior in which omitted classification fields (base) and omitted mentorship_program_admins and formation_lead (settings) keep their stored values. Version 2 is a true full replace: every omitted writable field is cleared, so send the whole document, including each classification list or role you want to keep.'
+                  description: 'Version of the API. Version 1 (the default) keeps the legacy behavior in which omitted classification fields (base) and omitted mentorship_program_admins and formation_lead (settings) keep their stored values. Version 2 is a true full replace: every omitted writable field is cleared, so send the whole document, including each classification list or role you want to keep. The one exception is mentorship_program_admins, which keeps the stored list when omitted at every version.'
                   required: false
                   type: string
                   enum:
@@ -1467,12 +1467,12 @@ paths:
             tags:
                 - project-service
             summary: update-project-settings project-service
-            description: 'Update an existing project''s settings. Update semantics: full replace (PUT), not a merge. API version: at version 1 (the default) there are two exceptions: omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). At version 2 (v=2) there are no exceptions and a GET body can be sent back unchanged. Every other omitted top-level writable field is cleared at both versions. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry''s stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
+            description: 'Update an existing project''s settings. Update semantics: full replace (PUT), not a merge. API version: at version 1 (the default) there are two exceptions: omitting mentorship_program_admins keeps the stored list (send an empty list to clear it), and omitting formation_lead keeps the stored value (send an empty object to clear it). At version 2 (v=2) formation_lead has no exception, but omitting mentorship_program_admins still keeps the stored list, and a GET body can be sent back unchanged. Every other omitted top-level writable field is cleared at both versions. Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry''s stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. The server keeps created_at from the stored record. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
             operationId: project-service#update-project-settings
             parameters:
                 - name: v
                   in: query
-                  description: 'Version of the API. Version 1 (the default) keeps the legacy behavior in which omitted classification fields (base) and omitted mentorship_program_admins and formation_lead (settings) keep their stored values. Version 2 is a true full replace: every omitted writable field is cleared, so send the whole document, including each classification list or role you want to keep.'
+                  description: 'Version of the API. Version 1 (the default) keeps the legacy behavior in which omitted classification fields (base) and omitted mentorship_program_admins and formation_lead (settings) keep their stored values. Version 2 is a true full replace: every omitted writable field is cleared, so send the whole document, including each classification list or role you want to keep. The one exception is mentorship_program_admins, which keeps the stored list when omitted at every version.'
                   required: false
                   type: string
                   enum:
@@ -2302,7 +2302,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/UserInfo'
-                description: A list of project mentorship program administrators with their profile information. On PUT /settings at API version 1, omitting this field preserves the stored list; at version 2 omitting it clears the list. Send an empty list to clear it.
+                description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list at every API version. Send an empty list to clear it.
                 example:
                     - avatar: https://example.com/avatar.jpg
                       email: jane.smith@example.com
@@ -2767,7 +2767,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/UserInfo'
-                description: A list of project mentorship program administrators with their profile information. On PUT /settings at API version 1, omitting this field preserves the stored list; at version 2 omitting it clears the list. Send an empty list to clear it.
+                description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list at every API version. Send an empty list to clear it.
                 example:
                     - avatar: https://example.com/avatar.jpg
                       email: jane.smith@example.com
@@ -3978,7 +3978,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/UserInfo'
-                description: A list of project mentorship program administrators with their profile information. On PUT /settings at API version 1, omitting this field preserves the stored list; at version 2 omitting it clears the list. Send an empty list to clear it.
+                description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list at every API version. Send an empty list to clear it.
                 example:
                     - avatar: https://example.com/avatar.jpg
                       email: jane.smith@example.com
@@ -4159,7 +4159,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/UserInfo'
-                description: A list of project mentorship program administrators with their profile information. On PUT /settings at API version 1, omitting this field preserves the stored list; at version 2 omitting it clears the list. Send an empty list to clear it.
+                description: A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list at every API version. Send an empty list to clear it.
                 example:
                     - avatar: https://example.com/avatar.jpg
                       email: jane.smith@example.com

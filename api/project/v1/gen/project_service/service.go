@@ -45,8 +45,9 @@ type Service interface {
 	// not a merge. API version: at version 1 (the default) there are two
 	// exceptions: omitting mentorship_program_admins keeps the stored list (send
 	// an empty list to clear it), and omitting formation_lead keeps the stored
-	// value (send an empty object to clear it). At version 2 (v=2) there are no
-	// exceptions and a GET body can be sent back unchanged. Every other omitted
+	// value (send an empty object to clear it). At version 2 (v=2) formation_lead
+	// has no exception, but omitting mentorship_program_admins still keeps the
+	// stored list, and a GET body can be sent back unchanged. Every other omitted
 	// top-level writable field is cleared at both versions. Inside the role fields
 	// (writers, auditors, meeting_coordinators, mentorship_program_admins,
 	// executive_director, program_manager, opportunity_owner), an entry whose
@@ -283,9 +284,8 @@ type CreateProjectPayload struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
@@ -728,9 +728,8 @@ type ProjectFull struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
@@ -784,9 +783,8 @@ type ProjectSettings struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
@@ -840,7 +838,8 @@ type UpdateProjectBasePayload struct {
 	// mentorship_program_admins and formation_lead (settings) keep their stored
 	// values. Version 2 is a true full replace: every omitted writable field is
 	// cleared, so send the whole document, including each classification list or
-	// role you want to keep.
+	// role you want to keep. The one exception is mentorship_program_admins, which
+	// keeps the stored list when omitted at every version.
 	Version *string
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string
@@ -985,7 +984,8 @@ type UpdateProjectSettingsPayload struct {
 	// mentorship_program_admins and formation_lead (settings) keep their stored
 	// values. Version 2 is a true full replace: every omitted writable field is
 	// cleared, so send the whole document, including each classification list or
-	// role you want to keep.
+	// role you want to keep. The one exception is mentorship_program_admins, which
+	// keeps the stored list when omitted at every version.
 	Version *string
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string
@@ -1002,9 +1002,8 @@ type UpdateProjectSettingsPayload struct {
 	// The executive director of the project with their profile information
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings at API version 1, omitting this field
-	// preserves the stored list; at version 2 omitting it clears the list. Send an
-	// empty list to clear it.
+	// information. On PUT /settings, omitting this field preserves the stored list
+	// at every API version. Send an empty list to clear it.
 	MentorshipProgramAdmins []*UserInfo `form:"mentorship_program_admins" json:"mentorship_program_admins" xml:"mentorship_program_admins"`
 	// The program manager of the project with their profile information
 	ProgramManager *UserInfo
