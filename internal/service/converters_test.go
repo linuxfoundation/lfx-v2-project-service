@@ -365,6 +365,8 @@ func TestConvertToDBProjectSettings(t *testing.T) {
 				assert.Equal(t, tt.expected.ProgramManager, result.ProgramManager)
 				assert.Equal(t, tt.expected.OpportunityOwner, result.OpportunityOwner)
 				assert.Equal(t, tt.expected.FormationLead, result.FormationLead)
+				assert.Equal(t, tt.expected.FormationCommitteeUID, result.FormationCommitteeUID)
+				assert.Equal(t, tt.expected.FormationMailingListUID, result.FormationMailingListUID)
 			}
 		})
 	}
