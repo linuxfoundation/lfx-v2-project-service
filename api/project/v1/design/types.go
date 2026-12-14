@@ -433,7 +433,7 @@ const formationUIDPattern = `^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 
 // ProjectFormationCommitteeUIDAttribute marks which committee of the project is the formation committee.
 func ProjectFormationCommitteeUIDAttribute() {
-	Attribute("formation_committee_uid", String, "UID of the project's formation committee; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Not accepted on create.", func() {
+	Attribute("formation_committee_uid", String, "UID of the project's formation committee; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Ignored on create.", func() {
 		Pattern(formationUIDPattern)
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 	})
@@ -441,7 +441,7 @@ func ProjectFormationCommitteeUIDAttribute() {
 
 // ProjectFormationMailingListUIDAttribute marks which mailing list of the project is the formation mailing list.
 func ProjectFormationMailingListUIDAttribute() {
-	Attribute("formation_mailing_list_uid", String, "UID of the project's formation mailing list; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Not accepted on create.", func() {
+	Attribute("formation_mailing_list_uid", String, "UID of the project's formation mailing list; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Ignored on create.", func() {
 		Pattern(formationUIDPattern)
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 	})

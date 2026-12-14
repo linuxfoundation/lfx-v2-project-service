@@ -24,7 +24,7 @@ type Service interface {
 	// every other field is optional and an omitted field is stored as unset.
 	// parent_uid may be an empty string for a project with no parent; otherwise it
 	// must be the UID of an existing project. formation_committee_uid and
-	// formation_mailing_list_uid are not accepted on create; set them with PUT
+	// formation_mailing_list_uid are ignored on create; set them with PUT
 	// /projects/{uid}/settings. JSON null is treated the same as omitting the
 	// property. Conditional rules on the resulting record (a 400 that names the
 	// rule): stage "Archived" requires entity_dissolution_date, and stages
@@ -111,8 +111,9 @@ type Service interface {
 	// | Cleared when omitted; "" is rejected | announcement_date | Omit (or null)
 	// to clear. An empty string is rejected with 400 (date format). |
 	// | Cleared when omitted (lists) | writers, auditors, meeting_coordinators |
-	// Omit or send [] to clear. Removing an entry revokes that user's access on
-	// the next publish. |
+	// Omit or send [] to clear. Removing an entry removes that role's direct grant
+	// when the access update is published; the user may keep access through
+	// another role, an inherited grant or global team membership. |
 	// | Cleared when omitted (single user) | executive_director, program_manager,
 	// opportunity_owner | Omit to clear. |
 	// | Preserved when omitted | mentorship_program_admins | Omit (or null) to
@@ -952,10 +953,10 @@ type ProjectFull struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
 }
 
@@ -1021,10 +1022,10 @@ type ProjectSettings struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
 	// The date and time the project was created
 	CreatedAt *string
@@ -1281,10 +1282,10 @@ type UpdateProjectSettingsPayload struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
 }
 

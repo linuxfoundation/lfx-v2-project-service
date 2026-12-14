@@ -61,7 +61,7 @@ var _ = Service("project-service", func() {
 	Method("create-project", func() {
 		Description("Create a new project. slug, description, name and parent_uid are required; every other field is optional and an omitted field is stored as unset. " +
 			"parent_uid may be an empty string for a project with no parent; otherwise it must be the UID of an existing project. " +
-			"formation_committee_uid and formation_mailing_list_uid are not accepted on create; set them with PUT /projects/{uid}/settings. " +
+			"formation_committee_uid and formation_mailing_list_uid are ignored on create; set them with PUT /projects/{uid}/settings. " +
 			"JSON null is treated the same as omitting the property. " +
 			"Conditional rules on the resulting record (a 400 that names the rule): stage \"Archived\" requires entity_dissolution_date, and stages \"Formation - Engaged\", \"Active\" and \"Archived\" require legal-entity fields (see the legal_entity_* attribute descriptions). " +
 			"While the temporary ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM waiver is active, create skips those stage-gated requirements to allow legacy imports; updates always enforce them.")
@@ -292,7 +292,7 @@ var _ = Service("project-service", func() {
 			"|---|---|---|\n" +
 			"| Cleared when omitted | mission_statement | Omit or send \"\" to clear. |\n" +
 			"| Cleared when omitted; \"\" is rejected | announcement_date | Omit (or null) to clear. An empty string is rejected with 400 (date format). |\n" +
-			"| Cleared when omitted (lists) | writers, auditors, meeting_coordinators | Omit or send [] to clear. Removing an entry revokes that user's access on the next publish. |\n" +
+			"| Cleared when omitted (lists) | writers, auditors, meeting_coordinators | Omit or send [] to clear. Removing an entry removes that role's direct grant when the access update is published; the user may keep access through another role, an inherited grant or global team membership. |\n" +
 			"| Cleared when omitted (single user) | executive_director, program_manager, opportunity_owner | Omit to clear. |\n" +
 			"| Preserved when omitted | mentorship_program_admins | Omit (or null) to keep the stored list; send [] to clear. |\n" +
 			"| Preserved when omitted | formation_lead | Omit (or null) to keep the stored value; send {} (or an object whose name, email and avatar are all empty) to clear. |\n" +

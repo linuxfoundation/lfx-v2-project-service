@@ -286,10 +286,10 @@ type UpdateProjectSettingsRequestBody struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadRequestBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
@@ -504,10 +504,10 @@ type CreateProjectResponseBody struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
@@ -662,10 +662,10 @@ type UpdateProjectSettingsResponseBody struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
@@ -1873,10 +1873,10 @@ type ProjectFullResponseBody struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 }
 
@@ -2056,10 +2056,10 @@ type ProjectSettingsResponseBody struct {
 	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLeadResponseBody `form:"formation_lead,omitempty" json:"formation_lead,omitempty" xml:"formation_lead,omitempty"`
 	// UID of the project's formation committee; On settings update: omit (or null)
-	// to preserve the stored value, send "" to clear. Not accepted on create.
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string `form:"formation_committee_uid,omitempty" json:"formation_committee_uid,omitempty" xml:"formation_committee_uid,omitempty"`
 	// UID of the project's formation mailing list; On settings update: omit (or
-	// null) to preserve the stored value, send "" to clear. Not accepted on create.
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string `form:"formation_mailing_list_uid,omitempty" json:"formation_mailing_list_uid,omitempty" xml:"formation_mailing_list_uid,omitempty"`
 	// The date and time the project was created
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
