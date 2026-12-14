@@ -93,9 +93,9 @@ func ProjectBaseAttributes() {
 
 // ProjectClassificationAttributes describes the v1 multi-value project classifications.
 func ProjectClassificationAttributes() {
-	Attribute("industry", ArrayOf(String), "Industry sectors to which the project applies; omit on update to preserve, send an empty array to clear")
-	Attribute("technology", ArrayOf(String), "Technology sectors to which the project applies; omit on update to preserve, send an empty array to clear")
-	Attribute("technical_activity_type", ArrayOf(String), "Technical activity types of the project; omit on update to preserve, send an empty array to clear")
+	Attribute("industry", ArrayOf(String), "Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.")
+	Attribute("technology", ArrayOf(String), "Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.")
+	Attribute("technical_activity_type", ArrayOf(String), "Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.")
 }
 
 // ProjectClassificationUpdateAttributes preserves explicit empty arrays in generated clients.
@@ -105,7 +105,7 @@ func ProjectClassificationUpdateAttributes() {
 		{"technology", "Technology sectors to which the project applies"},
 		{"technical_activity_type", "Technical activity types of the project"},
 	} {
-		Attribute(field.name, ArrayOf(String), field.description+"; omit on update to preserve, send an empty array to clear", func() {
+		Attribute(field.name, ArrayOf(String), field.description+". On update: omit (or null) to preserve the stored list, send [] to clear.", func() {
 			Meta("struct:tag:form", field.name)
 			Meta("struct:tag:json", field.name)
 			Meta("struct:tag:xml", field.name)
@@ -164,7 +164,6 @@ func ProjectUIDAttribute() {
 // ProjectSlugAttribute is the DSL attribute for a project slug.
 func ProjectSlugAttribute() {
 	Attribute("slug", String, "Project slug, a short slugified name of the project", func() {
-		// Write-once attribute
 		Example("project-slug")
 		Format(FormatRegexp)
 		Pattern(`^[a-z0-9][a-z0-9_\-]*[a-z0-9]$`)
@@ -193,7 +192,7 @@ func ProjectNameAttribute() {
 // (returning an error instead of sending an ambiguous success payload), which
 // is the real defence-in-depth.
 func ProjectNameWriteAttribute() {
-	Attribute("name", String, "The pretty name of the project", func() {
+	Attribute("name", String, "The pretty name of the project. Required on create and update; must not be blank, start with '{' or contain control characters.", func() {
 		MinLength(1)
 		Example("Foo Foundation")
 	})
@@ -201,14 +200,14 @@ func ProjectNameWriteAttribute() {
 
 // ProjectDescriptionAttribute is the DSL attribute for a project description.
 func ProjectDescriptionAttribute() {
-	Attribute("description", String, "A description of the project", func() {
+	Attribute("description", String, "A description of the project. Required on create and update (an empty string is accepted).", func() {
 		Example("project foo is a project about bar")
 	})
 }
 
 // ProjectStageAttribute is the DSL attribute for a project stage.
 func ProjectStageAttribute() {
-	Attribute("stage", String, "The stage of the project", func() {
+	Attribute("stage", String, "The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.", func() {
 		Example("Formation - Exploratory")
 		Enum(
 			"Formation - Exploratory",
@@ -224,7 +223,7 @@ func ProjectStageAttribute() {
 
 // ProjectCategoryAttribute is the DSL attribute for a project category.
 func ProjectCategoryAttribute() {
-	Attribute("category", String, "The category of the project", func() {
+	Attribute("category", String, "The category of the project. On update: omit to clear (an empty string is rejected).", func() {
 		Example("Active")
 		Enum(
 			"Active",
@@ -254,23 +253,23 @@ func ProjectCategoryAttribute() {
 
 // ProjectPublicAttribute is the DSL attribute for a project public flag.
 func ProjectPublicAttribute() {
-	Attribute("public", Boolean, "Whether the project is public", func() {
+	Attribute("public", Boolean, "Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.", func() {
 		Example(true)
 	})
 }
 
 // ProjectIsFoundationAttribute is the DSL attribute for a project is_foundation flag.
 func ProjectIsFoundationAttribute() {
-	Attribute("is_foundation", Boolean, "Whether the project is a foundation", func() {
+	Attribute("is_foundation", Boolean, "Whether the project is a foundation. On update: omitting it stores false; send the value you want.", func() {
 		Example(false)
 	})
 }
 
 // ProjectParentUIDAttribute is the DSL attribute for a project parent UID.
 func ProjectParentUIDAttribute() {
-	Attribute("parent_uid", String, "The UID of the parent project, required and must be a valid UUID", func() {
-		// Format(FormatUUID) is not included here to allow server-side validation
-		// Server code validates this is a non-empty valid UUID of an existing project
+	Attribute("parent_uid", String, "The UID of the parent project. Required on create and update (the property must be present). An empty string means no parent; otherwise it must be the UUID of an existing project other than this one. Changing it on update requires writer_guard on the old and the new parent when FGA is enabled.", func() {
+		// Format(FormatUUID) is not included here so that the empty string (no parent) is accepted.
+		// Server code validates a non-empty value is a valid UUID of an existing project.
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 	})
 }
@@ -289,7 +288,7 @@ func ProjectLogoURLAttribute() {
 // full SSRF protection (IP blocklist, redirect policy) is applied by the logo
 // conversion script at fetch time, not here.
 func ProjectLogoURLWriteAttribute() {
-	Attribute("logo_url", String, "The URL of the project logo", func() {
+	Attribute("logo_url", String, "The URL of the project logo. On update: omit to clear (an empty string is rejected).", func() {
 		Example("https://example.com/logo.svg")
 		Format(FormatURI)
 		Pattern(`^https://`)
@@ -298,7 +297,7 @@ func ProjectLogoURLWriteAttribute() {
 
 // ProjectWebsiteURLAttribute is the DSL attribute for a project website URL.
 func ProjectWebsiteURLAttribute() {
-	Attribute("website_url", String, "The URL of the project website", func() {
+	Attribute("website_url", String, "The URL of the project website. On update: omit to clear (an empty string is rejected).", func() {
 		Example("https://example.com")
 		Format(FormatURI)
 	})
@@ -306,7 +305,7 @@ func ProjectWebsiteURLAttribute() {
 
 // ProjectRepositoryURLAttribute is the DSL attribute for a project repository URL.
 func ProjectRepositoryURLAttribute() {
-	Attribute("repository_url", String, "The URL of the project repository", func() {
+	Attribute("repository_url", String, "The URL of the project repository. On update: omit to clear (an empty string is rejected).", func() {
 		Example("https://example.com/project")
 		Format(FormatURI)
 	})
@@ -314,7 +313,7 @@ func ProjectRepositoryURLAttribute() {
 
 // ProjectContactEmailAttribute is the DSL attribute for a project's definitive contact email.
 func ProjectContactEmailAttribute() {
-	Attribute("contact_email", String, "The definitive contact email address for the project", func() {
+	Attribute("contact_email", String, "The definitive contact email address for the project. On update: omit to clear (an empty string is rejected).", func() {
 		Example("project-lead@example.com")
 		Format(FormatEmail)
 	})
@@ -375,7 +374,7 @@ var UserInfo = Type("UserInfo", func() {
 
 // ProjectAuditorsAttribute is the DSL attribute for a project auditors.
 func ProjectAuditorsAttribute() {
-	Attribute("auditors", ArrayOf(UserInfo), "A list of project auditors with their profile information", func() {
+	Attribute("auditors", ArrayOf(UserInfo), "A list of project auditors with their profile information. On settings update: omit or send [] to clear.", func() {
 		Example([]map[string]interface{}{
 			{
 				"name":     "John Doe",
@@ -395,7 +394,7 @@ func ProjectAuditorsAttribute() {
 
 // ProjectWritersAttribute is the DSL attribute for a project writers.
 func ProjectWritersAttribute() {
-	Attribute("writers", ArrayOf(UserInfo), "A list of project writers with their profile information", func() {
+	Attribute("writers", ArrayOf(UserInfo), "A list of project writers with their profile information. On settings update: omit or send [] to clear.", func() {
 		Example([]map[string]interface{}{
 			{
 				"name":     "Alice Johnson",
@@ -425,7 +424,7 @@ var FormationLead = Type("FormationLead", func() {
 
 // ProjectFormationLeadAttribute adds the Formation Lead to project settings.
 func ProjectFormationLeadAttribute() {
-	Attribute("formation_lead", FormationLead, "Formation Lead; omit on settings update to preserve, send an empty object to clear")
+	Attribute("formation_lead", FormationLead, "Formation Lead. On settings update: omit (or null) to preserve the stored value, send {} (or an object with empty name, email and avatar) to clear.")
 }
 
 // formationUIDPattern accepts a canonical UUID or the empty string. The empty
@@ -434,7 +433,7 @@ const formationUIDPattern = `^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 
 // ProjectFormationCommitteeUIDAttribute marks which committee of the project is the formation committee.
 func ProjectFormationCommitteeUIDAttribute() {
-	Attribute("formation_committee_uid", String, "UID of the project's formation committee; omit on settings update to preserve, send an empty string to clear", func() {
+	Attribute("formation_committee_uid", String, "UID of the project's formation committee; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Ignored on create.", func() {
 		Pattern(formationUIDPattern)
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 	})
@@ -442,7 +441,7 @@ func ProjectFormationCommitteeUIDAttribute() {
 
 // ProjectFormationMailingListUIDAttribute marks which mailing list of the project is the formation mailing list.
 func ProjectFormationMailingListUIDAttribute() {
-	Attribute("formation_mailing_list_uid", String, "UID of the project's formation mailing list; omit on settings update to preserve, send an empty string to clear", func() {
+	Attribute("formation_mailing_list_uid", String, "UID of the project's formation mailing list; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Ignored on create.", func() {
 		Pattern(formationUIDPattern)
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 	})
@@ -450,7 +449,7 @@ func ProjectFormationMailingListUIDAttribute() {
 
 // ProjectExecutiveDirectorAttribute is the DSL attribute for a project executive director.
 func ProjectExecutiveDirectorAttribute() {
-	Attribute("executive_director", UserInfo, "The executive director of the project with their profile information", func() {
+	Attribute("executive_director", UserInfo, "The executive director of the project with their profile information. On settings update: omit to clear.", func() {
 		Example(map[string]interface{}{
 			"name":     "Jane Smith",
 			"email":    "jane.smith@example.com",
@@ -462,7 +461,7 @@ func ProjectExecutiveDirectorAttribute() {
 
 // ProjectMentorshipProgramAdminsAttribute is the DSL attribute for project mentorship program administrators.
 func ProjectMentorshipProgramAdminsAttribute() {
-	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.", func() {
+	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On settings update: omit (or null) to preserve the stored list, send [] to clear. On create, omitted means none.", func() {
 		Example([]map[string]interface{}{
 			{
 				"name":     "Jane Smith",
@@ -477,7 +476,7 @@ func ProjectMentorshipProgramAdminsAttribute() {
 // ProjectMentorshipProgramAdminsUpdateAttribute is the update-request DSL
 // attribute for project mentorship program administrators.
 func ProjectMentorshipProgramAdminsUpdateAttribute() {
-	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On PUT /settings, omitting this field preserves the stored list; send an empty list to clear it.", func() {
+	Attribute("mentorship_program_admins", ArrayOf(UserInfo), "A list of project mentorship program administrators with their profile information. On settings update: omit (or null) to preserve the stored list, send [] to clear. On create, omitted means none.", func() {
 		Meta("struct:tag:form", "mentorship_program_admins")
 		Meta("struct:tag:json", "mentorship_program_admins")
 		Meta("struct:tag:xml", "mentorship_program_admins")
@@ -494,7 +493,7 @@ func ProjectMentorshipProgramAdminsUpdateAttribute() {
 
 // ProjectProgramManagerAttribute is the DSL attribute for a project program manager.
 func ProjectProgramManagerAttribute() {
-	Attribute("program_manager", UserInfo, "The program manager of the project with their profile information", func() {
+	Attribute("program_manager", UserInfo, "The program manager of the project with their profile information. On settings update: omit to clear.", func() {
 		Example(map[string]interface{}{
 			"name":     "Jane Smith",
 			"email":    "jane.smith@example.com",
@@ -506,7 +505,7 @@ func ProjectProgramManagerAttribute() {
 
 // ProjectOpportunityOwnerAttribute is the DSL attribute for a project opportunity owner.
 func ProjectOpportunityOwnerAttribute() {
-	Attribute("opportunity_owner", UserInfo, "The opportunity owner of the project with their profile information", func() {
+	Attribute("opportunity_owner", UserInfo, "The opportunity owner of the project with their profile information. On settings update: omit to clear.", func() {
 		Example(map[string]interface{}{
 			"name":     "Jane Smith",
 			"email":    "jane.smith@example.com",
@@ -518,7 +517,7 @@ func ProjectOpportunityOwnerAttribute() {
 
 // ProjectMeetingCoordinatorsAttribute is the DSL attribute for a project meeting coordinators.
 func ProjectMeetingCoordinatorsAttribute() {
-	Attribute("meeting_coordinators", ArrayOf(UserInfo), "A list of project meeting coordinators with their profile information", func() {
+	Attribute("meeting_coordinators", ArrayOf(UserInfo), "A list of project meeting coordinators with their profile information. On settings update: omit or send [] to clear.", func() {
 		Example([]map[string]interface{}{
 			{
 				"name":     "John Doe",
@@ -538,7 +537,7 @@ func ProjectMeetingCoordinatorsAttribute() {
 
 // ProjectLegalEntityTypeAttribute is the DSL attribute for a project legal entity type.
 func ProjectLegalEntityTypeAttribute() {
-	Attribute("legal_entity_type", String, "The legal entity type of the project", func() {
+	Attribute("legal_entity_type", String, "The legal entity type of the project. On update: omit to clear (an empty string is rejected). \"None\" counts as undefined. Required when the stage is Formation - Engaged, Active or Archived (a 400 names the rule). The types Subproject and Series LLC then also require legal_parent_uid and parent_uid; Series LLC requires one of the designated legal parents (LF Projects, LLC or JDF Projects LLC).", func() {
 		Example("Subproject")
 		Enum(
 			"Subproject",
@@ -553,14 +552,14 @@ func ProjectLegalEntityTypeAttribute() {
 
 // ProjectLegalEntityNameAttribute is the DSL attribute for a project legal entity name.
 func ProjectLegalEntityNameAttribute() {
-	Attribute("legal_entity_name", String, "The legal entity name of the project", func() {
+	Attribute("legal_entity_name", String, "The legal entity name of the project. On update: omit or send \"\" to clear. Required when the stage is Active or Archived for every type except Unofficial Subproject, Internal Allocation and Series LLC. When the legal parent is LF Projects, LLC it must end with \"a Series of LF Projects, LLC\"; for JDF Projects LLC it must start with \"Joint Development Foundation Projects, LLC,\".", func() {
 		Example("Example Foundation LLC")
 	})
 }
 
 // ProjectLegalParentUIDAttribute is the DSL attribute for a project legal parent UID.
 func ProjectLegalParentUIDAttribute() {
-	Attribute("legal_parent_uid", String, "The UID of the legal parent entity. Omit if there is none. Setting or changing this field requires a reference to an existing project.", func() {
+	Attribute("legal_parent_uid", String, "The UID of the legal parent entity. On update: omit to clear (an empty string is rejected). Setting or changing this field requires a reference to an existing project. Required for types Subproject and Series LLC when the stage is Formation - Engaged, Active or Archived.", func() {
 		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
 		Format(FormatUUID)
 	})
@@ -568,7 +567,7 @@ func ProjectLegalParentUIDAttribute() {
 
 // ProjectFundingAttribute is the DSL attribute for a project funding status.
 func ProjectFundingAttribute() {
-	Attribute("funding", String, "The funding status of the project", func() {
+	Attribute("funding", String, "The funding status of the project. On update: omit to clear (an empty string is rejected). \"Supported by Parent Project\" requires a non-empty parent_uid.", func() {
 		Example("Funded")
 		Enum(
 			"Funded",
@@ -580,7 +579,7 @@ func ProjectFundingAttribute() {
 
 // ProjectFundingModelAttribute is the DSL attribute for a project funding model.
 func ProjectFundingModelAttribute() {
-	Attribute("funding_model", ArrayOf(String), "A list of funding models for the project", func() {
+	Attribute("funding_model", ArrayOf(String), "A list of funding models for the project. On update: omit or send [] to clear.", func() {
 		Example([]string{"Crowdfunding"})
 		// Each string element must be one of the enum values
 		Elem(func() {
@@ -595,7 +594,7 @@ func ProjectFundingModelAttribute() {
 
 // ProjectCharterURLAttribute is the DSL attribute for a project charter URL.
 func ProjectCharterURLAttribute() {
-	Attribute("charter_url", String, "The URL of the project charter document", func() {
+	Attribute("charter_url", String, "The URL of the project charter document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.", func() {
 		Example("https://example.com/charter.pdf")
 		Format(FormatURI)
 	})
@@ -603,7 +602,7 @@ func ProjectCharterURLAttribute() {
 
 // ProjectEntityDissolutionDateAttribute is the DSL attribute for a project entity dissolution date.
 func ProjectEntityDissolutionDateAttribute() {
-	Attribute("entity_dissolution_date", String, "The date the project entity was dissolved. Required when the project stage is set to \"Archived\"; creates and updates that result in stage \"Archived\" are rejected if this field is empty. Not required for any other stage.", func() {
+	Attribute("entity_dissolution_date", String, "The date the project entity was dissolved. Conditionally required: required when the resulting stage is \"Archived\" (updates always enforce it; create may skip it only while the temporary import waiver is active). Not required for any other stage. On update: omit to clear, or send \"0001-01-01\" (an empty string is rejected). Omitting it on a project that is being sent as Archived returns 400.", func() {
 		Example("2021-12-31")
 		Format(FormatDate)
 	})
@@ -611,7 +610,7 @@ func ProjectEntityDissolutionDateAttribute() {
 
 // ProjectEntityFormationDocumentURLAttribute is the DSL attribute for a project entity formation document URL.
 func ProjectEntityFormationDocumentURLAttribute() {
-	Attribute("entity_formation_document_url", String, "The URL of the project entity formation document", func() {
+	Attribute("entity_formation_document_url", String, "The URL of the project entity formation document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.", func() {
 		Example("https://example.com/formation.pdf")
 		Format(FormatURI)
 	})
@@ -619,14 +618,14 @@ func ProjectEntityFormationDocumentURLAttribute() {
 
 // ProjectAutojoinEnabledAttribute is the DSL attribute for a project autojoin enabled flag.
 func ProjectAutojoinEnabledAttribute() {
-	Attribute("autojoin_enabled", Boolean, "Whether autojoin is enabled for the project", func() {
+	Attribute("autojoin_enabled", Boolean, "Whether autojoin is enabled for the project. On update: omitting it stores false; send the value you want.", func() {
 		Example(false)
 	})
 }
 
 // ProjectFormationDateAttribute is the DSL attribute for a project formation date.
 func ProjectFormationDateAttribute() {
-	Attribute("formation_date", String, "The date the project was formed", func() {
+	Attribute("formation_date", String, "The date the project was formed. On update: omit to clear, or send \"0001-01-01\" (an empty string is rejected). Required when the stage is Active or Archived for every legal_entity_type except Unofficial Subproject, Internal Allocation and Series LLC.", func() {
 		Example("2021-01-01")
 		Format(FormatDate)
 	})
@@ -634,7 +633,7 @@ func ProjectFormationDateAttribute() {
 
 // ProjectAnnouncementDateAttribute is the DSL attribute for a project announcement date.
 func ProjectAnnouncementDateAttribute() {
-	Attribute("announcement_date", String, "The date the project was announced", func() {
+	Attribute("announcement_date", String, "The date the project was announced. On settings update: omit to clear (an empty string is rejected).", func() {
 		Example("2021-01-01")
 		Format(FormatDate)
 	})
@@ -660,7 +659,7 @@ func ProjectUpdatedAtAttribute() {
 
 // ProjectMissionStatementAttribute is the DSL attribute for a project mission statement.
 func ProjectMissionStatementAttribute() {
-	Attribute("mission_statement", String, "The mission statement of the project", func() {
+	Attribute("mission_statement", String, "The mission statement of the project. On settings update: omit or send \"\" to clear.", func() {
 		Example("The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.")
 	})
 }

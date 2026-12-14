@@ -20,39 +20,123 @@ import (
 type Service interface {
 	// Get all projects.
 	GetProjects(context.Context, *GetProjectsPayload) (res *GetProjectsResult, err error)
-	// Create a new project.
+	// Create a new project. slug, description, name and parent_uid are required;
+	// every other field is optional and an omitted field is stored as unset.
+	// parent_uid may be an empty string for a project with no parent; otherwise it
+	// must be the UID of an existing project. formation_committee_uid and
+	// formation_mailing_list_uid are ignored on create; set them with PUT
+	// /projects/{uid}/settings. JSON null is treated the same as omitting the
+	// property. Conditional rules on the resulting record (a 400 that names the
+	// rule): stage "Archived" requires entity_dissolution_date, and stages
+	// "Formation - Engaged", "Active" and "Archived" require legal-entity fields
+	// (see the legal_entity_* attribute descriptions). While the temporary
+	// ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM waiver is active, create skips those
+	// stage-gated requirements to allow legacy imports; updates always enforce
+	// them.
 	CreateProject(context.Context, *CreateProjectPayload) (res *ProjectFull, err error)
 	// Get a single project's base information.
 	GetOneProjectBase(context.Context, *GetOneProjectBasePayload) (res *GetOneProjectBaseResult, err error)
 	// Get a single project's settings.
 	GetOneProjectSettings(context.Context, *GetOneProjectSettingsPayload) (res *GetOneProjectSettingsResult, err error)
 	// Update an existing project's base information. Update semantics: full
-	// replace (PUT), not a merge. slug, description, name and parent_uid are
-	// required, and any other writable field that is omitted is cleared. The
-	// server keeps created_at from the stored record, and keeps industry,
-	// technology and technical_activity_type from the stored record when they are
-	// omitted (send an empty list to clear them). Concurrency: send the ETag from
-	// the matching GET in If-Match; it is required (a missing or non-numeric value
-	// returns 400), and a stale value returns 409 (this service predates the
-	// 412/428 convention). If-Match is not enforced only when the service runs
-	// with SKIP_ETAG_VALIDATION=true, which is for local development.
+	// replace (PUT), not a merge, with one exception family: industry, technology
+	// and technical_activity_type keep the stored value when omitted. Every other
+	// writable field that is omitted is cleared (stored as its zero value).
+	// created_at is kept from the stored record and updated_at is set by the
+	// server; neither is accepted as input. JSON null is decoded exactly like an
+	// omitted property for every field: a null required field returns 400, a null
+	// clearable field clears, and a null preserved field preserves. Field
+	// semantics on update:
+
+	// | Class | Fields | What to send |
+	// |---|---|---|
+	// | Required | slug, description, name, parent_uid | Must be present,
+	// otherwise 400. description and parent_uid may be an empty string (parent_uid
+	// "" means no parent). name must not be blank, start with '{' or contain
+	// control characters. |
+	// | Cleared when omitted; "" is rejected | stage, category, funding,
+	// legal_entity_type, legal_parent_uid, charter_url,
+	// entity_formation_document_url, logo_url, website_url, repository_url,
+	// contact_email, formation_date, entity_dissolution_date | Omit (or null) to
+	// clear. An empty string is rejected with 400 because these carry an enum,
+	// UUID, URI, email or date format. formation_date and entity_dissolution_date
+	// also treat "0001-01-01" as a cleared date. |
+	// | Cleared when omitted; "" accepted | legal_entity_name | Omit or send "" to
+	// clear. |
+	// | Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled
+	// | Omitted is stored as false (omitting public on a public project makes it
+	// private). Send the value you want. |
+	// | Cleared when omitted (list) | funding_model | Omit or send [] to clear. |
+	// | Preserved when omitted | industry, technology, technical_activity_type |
+	// Omit (or null) to keep the stored list; send [] to clear. |
+	// | Conditionally required | entity_dissolution_date, legal_entity_type,
+	// legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated
+	// on the resulting record, so each is judged against the values you send, not
+	// the stored ones. See the per-field descriptions: Archived requires
+	// entity_dissolution_date; Formation - Engaged, Active and Archived require
+	// legal_entity_type and, by type, legal_parent_uid, parent_uid,
+	// legal_entity_name and formation_date; funding "Supported by Parent Project"
+	// requires a non-empty parent_uid. Violations return 400. |
+	// | Read-only / server-managed | uid (path parameter), created_at, updated_at
+	// | Not part of the request body. |
+
+	// Always send stage. Omitting it clears the stored stage, which (a) skips
+	// every stage-gated rule above for this write, and (b) changes access: a
+	// project stored as "Prospect" that is updated without stage is no longer
+	// treated as Prospect, so the global writer, auditor and marketing-ops team
+	// grants withheld for Prospect are restored and the access message is
+	// republished. There is no way to send an empty stage; stage cannot be cleared
+	// explicitly other than by omitting it. slug may change on update; a slug
+	// already used by another project returns 409. Changing parent_uid when FGA is
+	// enabled requires writer_guard on both the old and the new parent.
+	// Concurrency: send the ETag from the matching GET in If-Match; it is required
+	// (a missing or non-numeric value returns 400), and a stale value returns 409
+	// (this service predates the 412/428 convention). If-Match is not enforced
+	// only when the service runs with SKIP_ETAG_VALIDATION=true, which is for
+	// local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
 	// Update an existing project's settings. Update semantics: full replace (PUT),
-	// not a merge, with four exceptions. Omitting mentorship_program_admins keeps
-	// the stored list (send an empty list to clear it), omitting formation_lead
-	// keeps the stored value (send an empty object to clear it), and omitting
-	// formation_committee_uid or formation_mailing_list_uid keeps the stored value
-	// (send an empty string to clear it). Every other omitted top-level writable
-	// field is cleared. Inside the role fields (writers, auditors,
-	// meeting_coordinators, mentorship_program_admins, executive_director,
-	// program_manager, opportunity_owner), an entry whose email matches a stored
-	// entry in the same role that has a stored username takes that entry's stored
-	// username, name and avatar, overriding any values sent, so omitting name or
-	// avatar for such an entry does not clear them. The server keeps created_at
-	// from the stored record. Concurrency: send the ETag from the matching GET in
-	// If-Match; it is required (a missing or non-numeric value returns 400), and a
-	// stale value returns 409 (this service predates the 412/428 convention).
-	// If-Match is not enforced only when the service runs with
+	// not a merge, with one exception family: mentorship_program_admins,
+	// formation_lead, formation_committee_uid and formation_mailing_list_uid keep
+	// the stored value when omitted. Every other writable field that is omitted is
+	// cleared (stored as its zero value). created_at is kept from the stored
+	// record and updated_at is set by the server; neither is accepted as input.
+	// JSON null is decoded exactly like an omitted property for every field: a
+	// null clearable field clears and a null preserved field preserves. Field
+	// semantics on update (no field is required):
+
+	// | Class | Fields | What to send |
+	// |---|---|---|
+	// | Cleared when omitted | mission_statement | Omit or send "" to clear. |
+	// | Cleared when omitted; "" is rejected | announcement_date | Omit (or null)
+	// to clear. An empty string is rejected with 400 (date format). |
+	// | Cleared when omitted (lists) | writers, auditors, meeting_coordinators |
+	// Omit or send [] to clear. Removing an entry removes that role's direct grant
+	// when the access update is published; the user may keep access through
+	// another role, an inherited grant or global team membership. |
+	// | Cleared when omitted (single user) | executive_director, program_manager,
+	// opportunity_owner | Omit to clear. |
+	// | Preserved when omitted | mentorship_program_admins | Omit (or null) to
+	// keep the stored list; send [] to clear. |
+	// | Preserved when omitted | formation_lead | Omit (or null) to keep the
+	// stored value; send {} (or an object whose name, email and avatar are all
+	// empty) to clear. |
+	// | Preserved when omitted | formation_committee_uid,
+	// formation_mailing_list_uid | Omit (or null) to keep the stored value; send
+	// "" to clear; otherwise a UUID. |
+	// | Read-only / server-managed | uid (path parameter), created_at, updated_at,
+	// and the invite object on a user entry | Not accepted as input; invite is
+	// ignored on write. |
+
+	// Inside the role fields (writers, auditors, meeting_coordinators,
+	// mentorship_program_admins, executive_director, program_manager,
+	// opportunity_owner), an entry whose email matches a stored entry in the same
+	// role that has a stored username takes that entry's stored username, name and
+	// avatar, overriding any values sent, so omitting name or avatar for such an
+	// entry does not clear them. Concurrency: send the ETag from the matching GET
+	// in If-Match; it is required (a missing or non-numeric value returns 400),
+	// and a stale value returns 409 (this service predates the 412/428
+	// convention). If-Match is not enforced only when the service runs with
 	// SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectSettings(context.Context, *UpdateProjectSettingsPayload) (res *ProjectSettings, err error)
 	// Delete an existing project.
@@ -212,82 +296,131 @@ type CreateProjectPayload struct {
 	Version *string
 	// Project slug, a short slugified name of the project
 	Slug string
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description string
-	// The pretty name of the project
+	// The pretty name of the project. Required on create and update; must not be
+	// blank, start with '{' or contain control characters.
 	Name string
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID string
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string
-	// The URL of the project logo
+	// The URL of the project logo. On update: omit to clear (an empty string is
+	// rejected).
 	LogoURL *string
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfo
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfo
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfo
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfo
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfo
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
 }
 
@@ -537,59 +670,98 @@ type ProjectBase struct {
 	UID *string
 	// Project slug, a short slugified name of the project
 	Slug *string
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string
 	// The pretty name of the project
 	Name *string
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string
 	// The URL of the project logo
 	LogoURL *string
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string
 	// The date and time the project was created
 	CreatedAt *string
@@ -652,92 +824,139 @@ type ProjectFull struct {
 	UID *string
 	// Project slug, a short slugified name of the project
 	Slug *string
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description *string
 	// The pretty name of the project
 	Name *string
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string
 	// The URL of the project logo
 	LogoURL *string
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string
 	// The date and time the project was created
 	CreatedAt *string
 	// The date and time the project was last updated
 	UpdatedAt *string
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfo
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfo
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfo
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfo
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfo
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
 }
 
@@ -771,34 +990,42 @@ type ProjectLink struct {
 type ProjectSettings struct {
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfo
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfo
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfo
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfo
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfo
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
 	// The date and time the project was created
 	CreatedAt *string
@@ -846,59 +1073,100 @@ type UpdateProjectBasePayload struct {
 	UID *string
 	// Project slug, a short slugified name of the project
 	Slug string
-	// A description of the project
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
 	Description string
-	// The pretty name of the project
+	// The pretty name of the project. Required on create and update; must not be
+	// blank, start with '{' or contain control characters.
 	Name string
-	// Whether the project is public
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
 	Public *bool
-	// Whether the project is a foundation
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
 	IsFoundation *bool
-	// The UID of the parent project, required and must be a valid UUID
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID string
-	// The stage of the project
+	// The stage of the project. On update: omit to clear it (an empty string is
+	// rejected). Omitting it skips the stage-gated legal-entity and
+	// dissolution-date rules for that write and, for a project stored as Prospect,
+	// restores the global writer, auditor and marketing-ops team grants withheld
+	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
+	// Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
 	Stage *string
-	// The category of the project
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
 	Category *string
-	// The funding status of the project
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
 	Funding *string
-	// A list of funding models for the project
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
 	FundingModel []string
-	// Industry sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	Industry []string `form:"industry" json:"industry" xml:"industry"`
-	// Technology sectors to which the project applies; omit on update to preserve,
-	// send an empty array to clear
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
 	Technology []string `form:"technology" json:"technology" xml:"technology"`
-	// Technical activity types of the project; omit on update to preserve, send an
-	// empty array to clear
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
 	TechnicalActivityType []string `form:"technical_activity_type" json:"technical_activity_type" xml:"technical_activity_type"`
-	// The URL of the project charter document
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
 	CharterURL *string
-	// The legal entity type of the project
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
 	LegalEntityType *string
-	// The legal entity name of the project
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
 	LegalEntityName *string
-	// The UID of the legal parent entity. Omit if there is none. Setting or
-	// changing this field requires a reference to an existing project.
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
 	LegalParentUID *string
-	// The date the project entity was dissolved. Required when the project stage
-	// is set to "Archived"; creates and updates that result in stage "Archived"
-	// are rejected if this field is empty. Not required for any other stage.
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
 	EntityDissolutionDate *string
-	// The URL of the project entity formation document
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
-	// Whether autojoin is enabled for the project
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
 	AutojoinEnabled *bool
-	// The date the project was formed
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
 	FormationDate *string
-	// The URL of the project logo
+	// The URL of the project logo. On update: omit to clear (an empty string is
+	// rejected).
 	LogoURL *string
-	// The URL of the project repository
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
 	RepositoryURL *string
-	// The URL of the project website
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
 	WebsiteURL *string
-	// The definitive contact email address for the project
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
 	ContactEmail *string
 }
 
@@ -982,34 +1250,42 @@ type UpdateProjectSettingsPayload struct {
 	Version *string
 	// Project UID -- v2 uid, not related to v1 id directly
 	UID *string
-	// The mission statement of the project
+	// The mission statement of the project. On settings update: omit or send "" to
+	// clear.
 	MissionStatement *string
-	// The date the project was announced
+	// The date the project was announced. On settings update: omit to clear (an
+	// empty string is rejected).
 	AnnouncementDate *string
-	// A list of project writers with their profile information
+	// A list of project writers with their profile information. On settings
+	// update: omit or send [] to clear.
 	Writers []*UserInfo
-	// A list of project meeting coordinators with their profile information
+	// A list of project meeting coordinators with their profile information. On
+	// settings update: omit or send [] to clear.
 	MeetingCoordinators []*UserInfo
-	// A list of project auditors with their profile information
+	// A list of project auditors with their profile information. On settings
+	// update: omit or send [] to clear.
 	Auditors []*UserInfo
-	// The executive director of the project with their profile information
+	// The executive director of the project with their profile information. On
+	// settings update: omit to clear.
 	ExecutiveDirector *UserInfo
 	// A list of project mentorship program administrators with their profile
-	// information. On PUT /settings, omitting this field preserves the stored
-	// list; send an empty list to clear it.
+	// information. On settings update: omit (or null) to preserve the stored list,
+	// send [] to clear. On create, omitted means none.
 	MentorshipProgramAdmins []*UserInfo `form:"mentorship_program_admins" json:"mentorship_program_admins" xml:"mentorship_program_admins"`
-	// The program manager of the project with their profile information
+	// The program manager of the project with their profile information. On
+	// settings update: omit to clear.
 	ProgramManager *UserInfo
-	// The opportunity owner of the project with their profile information
+	// The opportunity owner of the project with their profile information. On
+	// settings update: omit to clear.
 	OpportunityOwner *UserInfo
-	// Formation Lead; omit on settings update to preserve, send an empty object to
-	// clear
+	// Formation Lead. On settings update: omit (or null) to preserve the stored
+	// value, send {} (or an object with empty name, email and avatar) to clear.
 	FormationLead *FormationLead
-	// UID of the project's formation committee; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation committee; On settings update: omit (or null)
+	// to preserve the stored value, send "" to clear. Ignored on create.
 	FormationCommitteeUID *string
-	// UID of the project's formation mailing list; omit on settings update to
-	// preserve, send an empty string to clear
+	// UID of the project's formation mailing list; On settings update: omit (or
+	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
 }
 
