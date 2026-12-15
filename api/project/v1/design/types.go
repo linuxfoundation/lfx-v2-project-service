@@ -431,7 +431,7 @@ func ProjectFormationLeadAttribute() {
 // string is allowed so a settings GET can be sent back as a PUT unchanged.
 const formationUIDPattern = `^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
 
-// formationMailingListUIDPattern accepts the empty string or an id of letters, digits, dot,
+// formationMailingListUIDPattern accepts the empty string or an id of ASCII letters, digits, dot,
 // underscore and hyphen. A mailing list uid is not always a UUID: lists synced from v1 carry the
 // numeric Groups.io id (for example "157996"), while lists created in v2 carry a UUID, so a UUID-only
 // pattern would reject real lists. The empty string is allowed for the same reason as formationUIDPattern.
