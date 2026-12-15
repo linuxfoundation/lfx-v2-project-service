@@ -469,7 +469,7 @@ func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 
 // A committee uid is a v2 UUID, but a mailing list uid is not always one: lists synced from v1 carry the numeric Groups.io id.
 func TestUpdateProjectSettingsFormationUIDValidation(t *testing.T) {
-	const uuid = "7cad5a8d-19d0-41a4-81a6-043453daf9ee"
+	const uuid = "00000000-0000-0000-0000-000000000001"
 	tests := []struct {
 		name    string
 		body    string
