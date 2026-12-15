@@ -27,9 +27,23 @@ func TestProjectsService_CreateFolder(t *testing.T) {
 		projectUID string
 		folderName string
 		notReady   bool
+		principal  string
 		setupMocks func(*domainmocks.MockProjectRepository, *domainmocks.MockFolderRepository, *domainmocks.MockMessageBuilder)
 		wantErr    error
 	}{
+		{
+			name:       "success indexes the creator without an email",
+			projectUID: "proj-1",
+			folderName: "Governance",
+			principal:  "creator",
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockFolder *domainmocks.MockFolderRepository, mockMsg *domainmocks.MockMessageBuilder) {
+				mockRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+				mockFolder.On("UniqueFolderName", mock.Anything, mock.AnythingOfType("*models.ProjectFolder")).Return("lookup/project-folders/abc", nil)
+				mockFolder.On("CreateFolder", mock.Anything, mock.MatchedBy(func(f *models.ProjectFolder) bool {
+					return f.CreatedBy != nil && f.CreatedBy.Email == "creator@example.com"
+				})).Return(nil)
+			},
+		},
 		{
 			name:       "service not ready",
 			projectUID: "proj-1",
@@ -119,9 +133,19 @@ func TestProjectsService_CreateFolder(t *testing.T) {
 			if tt.notReady {
 				svc.Resolver = nil
 			}
+			indexed := make(chan indexerTypes.IndexerMessageEnvelope, 1)
+			ctx := context.Background()
+			if tt.principal != "" {
+				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
+				userReader := svc.UserReader.(*domainmocks.MockUserReader)
+				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
+				mockMsg.On("SendIndexerMessage", mock.Anything, constants.IndexProjectFolderSubject, mock.Anything).
+					Run(func(a mock.Arguments) { indexed <- a.Get(2).(indexerTypes.IndexerMessageEnvelope) }).Return(nil).Once()
+			}
 			tt.setupMocks(mockRepo, mockFolder, mockMsg)
 
-			result, err := svc.CreateFolder(context.Background(), tt.projectUID, tt.folderName)
+			result, err := svc.CreateFolder(ctx, tt.projectUID, tt.folderName)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -131,6 +155,15 @@ func TestProjectsService_CreateFolder(t *testing.T) {
 				assert.NotNil(t, result)
 				assert.Equal(t, tt.projectUID, result.ProjectUID)
 				assert.Equal(t, tt.folderName, result.Name)
+				if tt.principal != "" {
+					select {
+					case msg := <-indexed:
+						assert.Equal(t, indexerConstants.ActionCreated, msg.Action)
+						assertIndexDataHasNoEmail(t, msg.Data)
+					case <-time.After(2 * time.Second):
+						t.Fatal("expected a created indexer message")
+					}
+				}
 			}
 
 			mockRepo.AssertExpectations(t)

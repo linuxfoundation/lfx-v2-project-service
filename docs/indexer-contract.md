@@ -230,7 +230,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 
 **NATS subject:** `lfx.index.project_link`
 
-**Source struct:** `internal/domain/models/link.go` — `ProjectLink`
+**Source struct:** `internal/domain/models/link.go` — `ProjectLinkIndexData`, built by `ProjectLink.IndexData()`
 
 **Indexed on:** create, update, delete of a project link.
 
@@ -292,7 +292,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 
 **NATS subject:** `lfx.index.project_folder`
 
-**Source struct:** `internal/domain/models/folder.go` — `ProjectFolder`
+**Source struct:** `internal/domain/models/folder.go` — `ProjectFolderIndexData`, built by `ProjectFolder.IndexData()`
 
 **Indexed on:** create, update (rename), delete of a project folder.
 
@@ -350,7 +350,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 
 **NATS subject:** `lfx.index.project_document`
 
-**Source struct:** `internal/domain/models/document.go` — `ProjectDocument`
+**Source struct:** `internal/domain/models/document.go` — `ProjectDocumentIndexData`, built by `ProjectDocument.IndexData()`
 
 **Indexed on:** upload (create), update (name, description or folder), delete of a project document.
 

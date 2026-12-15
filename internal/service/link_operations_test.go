@@ -31,9 +31,24 @@ func TestProjectsService_CreateLink(t *testing.T) {
 		description string
 		folderUID   *string
 		notReady    bool
+		principal   string
 		setupMocks  func(*domainmocks.MockProjectRepository, *domainmocks.MockLinkRepository, *domainmocks.MockFolderRepository, *domainmocks.MockMessageBuilder)
 		wantErr     error
 	}{
+		{
+			name:       "success indexes the creator without an email",
+			projectUID: "proj-1",
+			linkName:   "LFX",
+			url:        "https://example.com",
+			principal:  "creator",
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockLink *domainmocks.MockLinkRepository, mockFolder *domainmocks.MockFolderRepository, mockMsg *domainmocks.MockMessageBuilder) {
+				mockRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+				mockLink.On("CreateLink", mock.Anything, mock.MatchedBy(func(l *models.ProjectLink) bool {
+					return l.CreatedBy != nil && l.CreatedBy.Email == "creator@example.com"
+				})).Return(nil)
+				mockMsg.On("SendProjectEventMessage", mock.Anything, constants.ProjectLinkCreatedSubject, mock.Anything).Return(nil).Maybe()
+			},
+		},
 		{
 			name:       "service not ready",
 			projectUID: "proj-1",
@@ -206,9 +221,19 @@ func TestProjectsService_CreateLink(t *testing.T) {
 			if tt.notReady {
 				svc.Resolver = nil
 			}
+			indexed := make(chan indexerTypes.IndexerMessageEnvelope, 1)
+			ctx := context.Background()
+			if tt.principal != "" {
+				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
+				userReader := svc.UserReader.(*domainmocks.MockUserReader)
+				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
+				mockMsg.On("SendIndexerMessage", mock.Anything, constants.IndexProjectLinkSubject, mock.Anything).
+					Run(func(a mock.Arguments) { indexed <- a.Get(2).(indexerTypes.IndexerMessageEnvelope) }).Return(nil).Once()
+			}
 			tt.setupMocks(mockRepo, mockLink, mockFolder, mockMsg)
 
-			result, err := svc.CreateLink(context.Background(), tt.projectUID, tt.linkName, tt.url, tt.description, tt.folderUID)
+			result, err := svc.CreateLink(ctx, tt.projectUID, tt.linkName, tt.url, tt.description, tt.folderUID)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -218,6 +243,15 @@ func TestProjectsService_CreateLink(t *testing.T) {
 				assert.NotNil(t, result)
 				assert.Equal(t, tt.projectUID, result.ProjectUID)
 				assert.Equal(t, tt.linkName, result.Name)
+				if tt.principal != "" {
+					select {
+					case msg := <-indexed:
+						assert.Equal(t, indexerConstants.ActionCreated, msg.Action)
+						assertIndexDataHasNoEmail(t, msg.Data)
+					case <-time.After(2 * time.Second):
+						t.Fatal("expected a created indexer message")
+					}
+				}
 			}
 
 			mockRepo.AssertExpectations(t)
