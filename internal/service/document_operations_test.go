@@ -713,8 +713,8 @@ func TestProjectsService_UpdateDocument(t *testing.T) {
 			FileName:    "spec.pdf",
 			FileSize:    2048,
 			ContentType: "application/pdf",
-			CreatedBy:   &models.UserInfo{Username: "creator"},
-			UpdatedBy:   &models.UserInfo{Username: "creator"},
+			CreatedBy:   &models.UserInfo{Username: "creator", Email: "creator@example.com"},
+			UpdatedBy:   &models.UserInfo{Username: "creator", Email: "creator@example.com"},
 			CreatedAt:   createdAt,
 			UpdatedAt:   createdAt,
 		}
@@ -916,7 +916,7 @@ func TestProjectsService_UpdateDocument(t *testing.T) {
 				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
 				userReader := svc.UserReader.(*domainmocks.MockUserReader)
 				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
-				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return("", nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
 			}
 
 			got, err := svc.UpdateDocument(ctx, "proj-1", "doc-1", tt.ifMatch, tt.docName, tt.description, tt.folderUID)
@@ -940,7 +940,8 @@ func TestProjectsService_UpdateDocument(t *testing.T) {
 				select {
 				case msg := <-m.indexed:
 					assert.Equal(t, indexerConstants.ActionUpdated, msg.Action)
-					doc, ok := msg.Data.(models.ProjectDocument)
+					doc, ok := msg.Data.(models.ProjectDocumentIndexData)
+					assertIndexDataHasNoEmail(t, msg.Data)
 					if assert.True(t, ok, "indexer data should be the updated document") {
 						assert.Equal(t, "doc-1", doc.UID)
 						assert.Equal(t, tt.docName, doc.Name)

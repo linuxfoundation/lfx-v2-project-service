@@ -262,3 +262,29 @@ func TestAuditUserNeedsMigration(t *testing.T) {
 		})
 	}
 }
+
+func TestNewIndexAuditUser(t *testing.T) {
+	tests := []struct {
+		name string
+		in   *UserInfo
+		want *IndexAuditUser
+	}{
+		{name: "nil user", in: nil, want: nil},
+		{
+			name: "keeps name, username and avatar, drops email and invite",
+			in: &UserInfo{Username: "alice", Name: "Alice Example", Email: "alice@example.com", Avatar: "a.png",
+				Invite: &InviteInfo{UID: "i1", Email: "alice@example.com"}},
+			want: &IndexAuditUser{Username: "alice", Name: "Alice Example", Avatar: "a.png"},
+		},
+		{
+			name: "username only",
+			in:   &UserInfo{Username: "alice"},
+			want: &IndexAuditUser{Username: "alice"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, NewIndexAuditUser(tt.in))
+		})
+	}
+}

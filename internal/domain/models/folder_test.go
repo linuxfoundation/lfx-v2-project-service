@@ -207,3 +207,45 @@ func TestProjectFolder_IndexingConfig(t *testing.T) {
 		assert.Equal(t, f.Tags(), cfg.Tags)
 	})
 }
+
+func TestProjectFolder_IndexData(t *testing.T) {
+	created := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
+	tests := []struct {
+		name   string
+		folder *ProjectFolder
+		want   ProjectFolderIndexData
+	}{
+		{name: "nil folder", folder: nil, want: ProjectFolderIndexData{}},
+		{
+			name: "copies the record and drops audit user email and invite",
+			folder: &ProjectFolder{
+				UID: "f1", ProjectUID: "p1", Name: "Board",
+				CreatedBy: &UserInfo{Username: "alice", Name: "Alice Example", Email: "alice@example.com", Avatar: "a.png",
+					Invite: &InviteInfo{UID: "i1", Email: "alice@example.com"}},
+				UpdatedBy: &UserInfo{Username: "bob", Email: "bob@example.com"},
+				CreatedAt: created, UpdatedAt: created,
+			},
+			want: ProjectFolderIndexData{
+				UID: "f1", ProjectUID: "p1", Name: "Board",
+				CreatedBy: &IndexAuditUser{Username: "alice", Name: "Alice Example", Avatar: "a.png"},
+				UpdatedBy: &IndexAuditUser{Username: "bob"},
+				CreatedAt: created, UpdatedAt: created,
+			},
+		},
+		{
+			name:   "no audit users",
+			folder: &ProjectFolder{UID: "f1", ProjectUID: "p1", Name: "Board"},
+			want:   ProjectFolderIndexData{UID: "f1", ProjectUID: "p1", Name: "Board"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.folder.IndexData()
+			assert.Equal(t, tt.want, got)
+			out, err := json.Marshal(got)
+			require.NoError(t, err)
+			assert.NotContains(t, string(out), "email")
+			assert.NotContains(t, string(out), "invite")
+		})
+	}
+}

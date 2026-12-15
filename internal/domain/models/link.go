@@ -89,6 +89,41 @@ func (l *ProjectLink) BuildIndexKey(_ context.Context) string {
 	return hex.EncodeToString(hash[:])
 }
 
+// ProjectLinkIndexData is the data object published on lfx.index.project_link.
+// It mirrors ProjectLink but carries IndexAuditUser for created_by/updated_by, so
+// no email reaches a record readable at the viewer relation.
+type ProjectLinkIndexData struct {
+	UID         string          `json:"uid"`
+	ProjectUID  string          `json:"project_uid"`
+	FolderUID   *string         `json:"folder_uid,omitempty"`
+	Name        string          `json:"name"`
+	URL         string          `json:"url"`
+	Description string          `json:"description,omitempty"`
+	CreatedBy   *IndexAuditUser `json:"created_by,omitempty"`
+	UpdatedBy   *IndexAuditUser `json:"updated_by,omitempty"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+// IndexData returns the data object to publish to the indexer for the project link.
+func (l *ProjectLink) IndexData() ProjectLinkIndexData {
+	if l == nil {
+		return ProjectLinkIndexData{}
+	}
+	return ProjectLinkIndexData{
+		UID:         l.UID,
+		ProjectUID:  l.ProjectUID,
+		FolderUID:   l.FolderUID,
+		Name:        l.Name,
+		URL:         l.URL,
+		Description: l.Description,
+		CreatedBy:   NewIndexAuditUser(l.CreatedBy),
+		UpdatedBy:   NewIndexAuditUser(l.UpdatedBy),
+		CreatedAt:   l.CreatedAt,
+		UpdatedAt:   l.UpdatedAt,
+	}
+}
+
 // IndexingConfig returns indexing configuration for the project link.
 func (l *ProjectLink) IndexingConfig() *indexerTypes.IndexingConfig {
 	if l == nil {

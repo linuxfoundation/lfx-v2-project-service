@@ -447,8 +447,8 @@ func TestProjectsService_UpdateFolder(t *testing.T) {
 			UID:        "folder-1",
 			ProjectUID: "proj-1",
 			Name:       "Old name",
-			CreatedBy:  &models.UserInfo{Username: "creator"},
-			UpdatedBy:  &models.UserInfo{Username: "creator"},
+			CreatedBy:  &models.UserInfo{Username: "creator", Email: "creator@example.com"},
+			UpdatedBy:  &models.UserInfo{Username: "creator", Email: "creator@example.com"},
 			CreatedAt:  createdAt,
 			UpdatedAt:  createdAt,
 		}
@@ -603,7 +603,7 @@ func TestProjectsService_UpdateFolder(t *testing.T) {
 				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
 				userReader := svc.UserReader.(*domainmocks.MockUserReader)
 				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
-				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return("", nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
 			}
 
 			got, err := svc.UpdateFolder(ctx, "proj-1", "folder-1", tt.ifMatch, tt.newName)
@@ -626,7 +626,8 @@ func TestProjectsService_UpdateFolder(t *testing.T) {
 				select {
 				case msg := <-m.indexed:
 					assert.Equal(t, indexerConstants.ActionUpdated, msg.Action)
-					folder, ok := msg.Data.(models.ProjectFolder)
+					folder, ok := msg.Data.(models.ProjectFolderIndexData)
+					assertIndexDataHasNoEmail(t, msg.Data)
 					if assert.True(t, ok, "indexer data should be the updated folder") {
 						assert.Equal(t, "folder-1", folder.UID)
 						assert.Equal(t, tt.newName, folder.Name)

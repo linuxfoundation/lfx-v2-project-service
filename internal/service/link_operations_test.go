@@ -431,7 +431,7 @@ func TestProjectsService_UpdateLink(t *testing.T) {
 			Name:        "Old name",
 			URL:         "https://old.example.com",
 			Description: "old",
-			CreatedBy:   &models.UserInfo{Username: "creator"},
+			CreatedBy:   &models.UserInfo{Username: "creator", Email: "creator@example.com"},
 			CreatedAt:   createdAt,
 			UpdatedAt:   createdAt,
 		}
@@ -615,7 +615,7 @@ func TestProjectsService_UpdateLink(t *testing.T) {
 				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
 				userReader := svc.UserReader.(*domainmocks.MockUserReader)
 				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
-				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return("", nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
 			}
 
 			got, err := svc.UpdateLink(ctx, "proj-1", "link-1", tt.ifMatch, tt.linkName, tt.url, tt.description, tt.folderUID)
@@ -638,7 +638,8 @@ func TestProjectsService_UpdateLink(t *testing.T) {
 				select {
 				case msg := <-indexed:
 					assert.Equal(t, indexerConstants.ActionUpdated, msg.Action)
-					link, ok := msg.Data.(models.ProjectLink)
+					link, ok := msg.Data.(models.ProjectLinkIndexData)
+					assertIndexDataHasNoEmail(t, msg.Data)
 					if assert.True(t, ok, "indexer data should be the updated link") {
 						assert.Equal(t, "link-1", link.UID)
 						assert.Equal(t, tt.linkName, link.Name)

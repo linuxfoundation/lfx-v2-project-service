@@ -60,3 +60,21 @@ func AuditUserNeedsMigration(u *UserInfo) bool {
 	}
 	return strings.TrimSpace(u.Name) == ""
 }
+
+// IndexAuditUser is the created_by/updated_by shape published to the search index
+// for project links, folders and documents. Those records are readable at the
+// project viewer relation, so it carries no email or invite: only auditors may see
+// a writer's email. It matches the AuditUserInfo the HTTP API returns for them.
+type IndexAuditUser struct {
+	Name     string `json:"name"`
+	Username string `json:"username"`
+	Avatar   string `json:"avatar"`
+}
+
+// NewIndexAuditUser returns the index view of u, or nil when u is nil.
+func NewIndexAuditUser(u *UserInfo) *IndexAuditUser {
+	if u == nil {
+		return nil
+	}
+	return &IndexAuditUser{Name: u.Name, Username: u.Username, Avatar: u.Avatar}
+}

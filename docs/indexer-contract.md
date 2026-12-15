@@ -244,7 +244,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 | `name` | string | Display name of the link |
 | `url` | string | Target URL |
 | `description` | string (optional) | Link description |
-| `created_by` | object (optional) | User who created the link. Object has `avatar` (string), `email` (string), `name` (string), `username` (string — LFX username) |
+| `created_by` | object (optional) | User who created the link. Object has `avatar` (string), `name` (string), `username` (string — LFX username). It never carries `email`: the record is readable at `viewer`, and only auditors may see a writer's email |
 | `updated_by` | object (optional) | User who last updated the link. Same shape as `created_by`; identical to `created_by` on create |
 | `created_at` | timestamp | Creation time (RFC3339) |
 | `updated_at` | timestamp | Last update time (RFC3339) |
@@ -303,7 +303,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 | `uid` | string | Folder unique identifier |
 | `project_uid` | string | UID of the owning project |
 | `name` | string | Display name of the folder (unique per project) |
-| `created_by` | object (optional) | User who created the folder. Object has `avatar` (string), `email` (string), `name` (string), `username` (string — LFX username) |
+| `created_by` | object (optional) | User who created the folder. Object has `avatar` (string), `name` (string), `username` (string — LFX username). It never carries `email`: the record is readable at `viewer`, and only auditors may see a writer's email |
 | `updated_by` | object (optional) | User who last updated the folder. Same shape as `created_by`; identical to `created_by` on create |
 | `created_at` | timestamp | Creation time (RFC3339) |
 | `updated_at` | timestamp | Last update time (RFC3339) |
@@ -366,7 +366,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 | `file_name` | string | Original file name from the upload |
 | `file_size` | int64 | File size in bytes |
 | `content_type` | string | MIME type of the file |
-| `created_by` | object (optional) | User who uploaded the document. Object has `avatar` (string), `email` (string), `name` (string), `username` (string — LFX username) |
+| `created_by` | object (optional) | User who uploaded the document. Object has `avatar` (string), `name` (string), `username` (string — LFX username). It never carries `email`: the record is readable at `viewer`, and only auditors may see a writer's email |
 | `updated_by` | object (optional) | User who last updated the document. Same shape as `created_by`; identical to `created_by` on upload |
 | `created_at` | timestamp | Creation time (RFC3339) |
 | `updated_at` | timestamp | Last update time (RFC3339) |
