@@ -121,9 +121,12 @@ type Service interface {
 	// | Preserved when omitted | formation_lead | Omit (or null) to keep the
 	// stored value; send {} (or an object whose name, email and avatar are all
 	// empty) to clear. |
-	// | Preserved when omitted | formation_committee_uid,
-	// formation_mailing_list_uid | Omit (or null) to keep the stored value; send
-	// "" to clear; otherwise a UUID. |
+	// | Preserved when omitted | formation_committee_uid | Omit (or null) to keep
+	// the stored value; send "" to clear; otherwise a UUID. |
+	// | Preserved when omitted | formation_mailing_list_uid | Omit (or null) to
+	// keep the stored value; send "" to clear; otherwise an id of ASCII letters,
+	// digits, `.`, `_` or `-`, up to 128 characters (a UUID, or the numeric id of
+	// a list synced from v1). |
 	// | Read-only / server-managed | uid (path parameter), created_at, updated_at,
 	// and the invite object on a user entry | Not accepted as input; invite is
 	// ignored on write. |

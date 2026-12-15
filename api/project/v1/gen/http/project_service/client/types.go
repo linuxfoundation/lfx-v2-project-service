@@ -4144,7 +4144,7 @@ func ValidateCreateProjectResponseBody(body *CreateProjectResponseBody) (err err
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	if body.FormationMailingListUID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[A-Za-z0-9._-]{1,128}$"))
 	}
 	return
 }
@@ -4283,7 +4283,7 @@ func ValidateGetOneProjectSettingsResponseBody(body *GetOneProjectSettingsRespon
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	if body.FormationMailingListUID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[A-Za-z0-9._-]{1,128}$"))
 	}
 	if body.CreatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
@@ -4428,7 +4428,7 @@ func ValidateUpdateProjectSettingsResponseBody(body *UpdateProjectSettingsRespon
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	if body.FormationMailingListUID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[A-Za-z0-9._-]{1,128}$"))
 	}
 	if body.CreatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
@@ -5995,7 +5995,7 @@ func ValidateProjectFullResponseBody(body *ProjectFullResponseBody) (err error) 
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	if body.FormationMailingListUID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[A-Za-z0-9._-]{1,128}$"))
 	}
 	return
 }
@@ -6204,7 +6204,7 @@ func ValidateProjectSettingsResponseBody(body *ProjectSettingsResponseBody) (err
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	if body.FormationMailingListUID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[A-Za-z0-9._-]{1,128}$"))
 	}
 	if body.CreatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))

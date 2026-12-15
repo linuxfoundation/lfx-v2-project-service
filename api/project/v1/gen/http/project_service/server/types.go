@@ -4439,7 +4439,7 @@ func ValidateUpdateProjectSettingsRequestBody(body *UpdateProjectSettingsRequest
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_committee_uid", *body.FormationCommitteeUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 	}
 	if body.FormationMailingListUID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.formation_mailing_list_uid", *body.FormationMailingListUID, "^$|^[A-Za-z0-9._-]{1,128}$"))
 	}
 	return
 }

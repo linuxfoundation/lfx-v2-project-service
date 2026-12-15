@@ -431,6 +431,12 @@ func ProjectFormationLeadAttribute() {
 // string is allowed so a settings GET can be sent back as a PUT unchanged.
 const formationUIDPattern = `^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
 
+// formationMailingListUIDPattern accepts the empty string or an id of ASCII letters, digits, dot,
+// underscore and hyphen. A mailing list uid is not always a UUID: lists synced from v1 carry the
+// numeric Groups.io id (for example "157996"), while lists created in v2 carry a UUID, so a UUID-only
+// pattern would reject real lists. The empty string is allowed for the same reason as formationUIDPattern.
+const formationMailingListUIDPattern = `^$|^[A-Za-z0-9._-]{1,128}$`
+
 // ProjectFormationCommitteeUIDAttribute marks which committee of the project is the formation committee.
 func ProjectFormationCommitteeUIDAttribute() {
 	Attribute("formation_committee_uid", String, "UID of the project's formation committee; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Ignored on create.", func() {
@@ -442,8 +448,8 @@ func ProjectFormationCommitteeUIDAttribute() {
 // ProjectFormationMailingListUIDAttribute marks which mailing list of the project is the formation mailing list.
 func ProjectFormationMailingListUIDAttribute() {
 	Attribute("formation_mailing_list_uid", String, "UID of the project's formation mailing list; On settings update: omit (or null) to preserve the stored value, send \"\" to clear. Ignored on create.", func() {
-		Pattern(formationUIDPattern)
-		Example("7cad5a8d-19d0-41a4-81a6-043453daf9ee")
+		Pattern(formationMailingListUIDPattern)
+		Example("157996")
 	})
 }
 

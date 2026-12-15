@@ -72,7 +72,7 @@ paths:
                                         avatar: Et soluta itaque architecto et.
                                         email: YV@b.gV
                                         name: Corporis velit quis quo.
-                                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                      formation_mailing_list_uid: "157996"
                                       funding: Funded
                                       funding_model:
                                         - Crowdfunding
@@ -168,7 +168,7 @@ paths:
                                         avatar: Et soluta itaque architecto et.
                                         email: YV@b.gV
                                         name: Corporis velit quis quo.
-                                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                      formation_mailing_list_uid: "157996"
                                       funding: Funded
                                       funding_model:
                                         - Crowdfunding
@@ -264,7 +264,7 @@ paths:
                                         avatar: Et soluta itaque architecto et.
                                         email: YV@b.gV
                                         name: Corporis velit quis quo.
-                                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                      formation_mailing_list_uid: "157996"
                                       funding: Funded
                                       funding_model:
                                         - Crowdfunding
@@ -518,7 +518,7 @@ paths:
                                     avatar: Et soluta itaque architecto et.
                                     email: YV@b.gV
                                     name: Corporis velit quis quo.
-                                formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                formation_mailing_list_uid: "157996"
                                 funding: Funded
                                 funding_model:
                                     - Crowdfunding
@@ -2550,7 +2550,7 @@ paths:
                                     avatar: Et soluta itaque architecto et.
                                     email: YV@b.gV
                                     name: Corporis velit quis quo.
-                                formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                formation_mailing_list_uid: "157996"
                                 meeting_coordinators:
                                     - avatar: https://example.com/avatar1.jpg
                                       email: john.doe@example.com
@@ -2631,7 +2631,8 @@ paths:
                 | Cleared when omitted (single user) | executive_director, program_manager, opportunity_owner | Omit to clear. |
                 | Preserved when omitted | mentorship_program_admins | Omit (or null) to keep the stored list; send [] to clear. |
                 | Preserved when omitted | formation_lead | Omit (or null) to keep the stored value; send {} (or an object whose name, email and avatar are all empty) to clear. |
-                | Preserved when omitted | formation_committee_uid, formation_mailing_list_uid | Omit (or null) to keep the stored value; send "" to clear; otherwise a UUID. |
+                | Preserved when omitted | formation_committee_uid | Omit (or null) to keep the stored value; send "" to clear; otherwise a UUID. |
+                | Preserved when omitted | formation_mailing_list_uid | Omit (or null) to keep the stored value; send "" to clear; otherwise an id of ASCII letters, digits, `.`, `_` or `-`, up to 128 characters (a UUID, or the numeric id of a list synced from v1). |
                 | Read-only / server-managed | uid (path parameter), created_at, updated_at, and the invite object on a user entry | Not accepted as input; invite is ignored on write. |
 
                 Inside the role fields (writers, auditors, meeting_coordinators, mentorship_program_admins, executive_director, program_manager, opportunity_owner), an entry whose email matches a stored entry in the same role that has a stored username takes that entry's stored username, name and avatar, overriding any values sent, so omitting name or avatar for such an entry does not clear them. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
@@ -2703,7 +2704,7 @@ paths:
                                 avatar: Blanditiis quo.
                                 email: q@P.dqO
                                 name: Voluptatem eum.
-                            formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                            formation_mailing_list_uid: "157996"
                             meeting_coordinators:
                                 - avatar: https://example.com/avatar1.jpg
                                   email: john.doe@example.com
@@ -2767,7 +2768,7 @@ paths:
                                     avatar: Et soluta itaque architecto et.
                                     email: YV@b.gV
                                     name: Corporis velit quis quo.
-                                formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                formation_mailing_list_uid: "157996"
                                 meeting_coordinators:
                                     - avatar: https://example.com/avatar1.jpg
                                       email: john.doe@example.com
@@ -3453,7 +3454,7 @@ components:
                             avatar: Et soluta itaque architecto et.
                             email: YV@b.gV
                             name: Corporis velit quis quo.
-                          formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                          formation_mailing_list_uid: "157996"
                           funding: Funded
                           funding_model:
                             - Crowdfunding
@@ -3549,7 +3550,7 @@ components:
                             avatar: Et soluta itaque architecto et.
                             email: YV@b.gV
                             name: Corporis velit quis quo.
-                          formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                          formation_mailing_list_uid: "157996"
                           funding: Funded
                           funding_model:
                             - Crowdfunding
@@ -3647,7 +3648,7 @@ components:
                         avatar: Et soluta itaque architecto et.
                         email: YV@b.gV
                         name: Corporis velit quis quo.
-                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                      formation_mailing_list_uid: "157996"
                       funding: Funded
                       funding_model:
                         - Crowdfunding
@@ -3743,7 +3744,7 @@ components:
                         avatar: Et soluta itaque architecto et.
                         email: YV@b.gV
                         name: Corporis velit quis quo.
-                      formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                      formation_mailing_list_uid: "157996"
                       funding: Funded
                       funding_model:
                         - Crowdfunding
@@ -4322,8 +4323,8 @@ components:
                 formation_mailing_list_uid:
                     type: string
                     description: 'UID of the project''s formation mailing list; On settings update: omit (or null) to preserve the stored value, send "" to clear. Ignored on create.'
-                    example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
-                    pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                    example: "157996"
+                    pattern: ^$|^[A-Za-z0-9._-]{1,128}$
                 funding:
                     type: string
                     description: 'The funding status of the project. On update: omit to clear (an empty string is rejected). "Supported by Parent Project" requires a non-empty parent_uid.'
@@ -4531,7 +4532,7 @@ components:
                     avatar: Distinctio et occaecati dolore.
                     email: W@Z.cY
                     name: Exercitationem vel expedita dolorum.
-                formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                formation_mailing_list_uid: "157996"
                 funding: Funded
                 funding_model:
                     - Crowdfunding
@@ -4696,8 +4697,8 @@ components:
                 formation_mailing_list_uid:
                     type: string
                     description: 'UID of the project''s formation mailing list; On settings update: omit (or null) to preserve the stored value, send "" to clear. Ignored on create.'
-                    example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
-                    pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                    example: "157996"
+                    pattern: ^$|^[A-Za-z0-9._-]{1,128}$
                 meeting_coordinators:
                     type: array
                     items:
@@ -4777,7 +4778,7 @@ components:
                     avatar: Distinctio et occaecati dolore.
                     email: W@Z.cY
                     name: Exercitationem vel expedita dolorum.
-                formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                formation_mailing_list_uid: "157996"
                 meeting_coordinators:
                     - avatar: https://example.com/avatar1.jpg
                       email: john.doe@example.com
@@ -5141,8 +5142,8 @@ components:
                 formation_mailing_list_uid:
                     type: string
                     description: 'UID of the project''s formation mailing list; On settings update: omit (or null) to preserve the stored value, send "" to clear. Ignored on create.'
-                    example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
-                    pattern: ^$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                    example: "157996"
+                    pattern: ^$|^[A-Za-z0-9._-]{1,128}$
                 meeting_coordinators:
                     type: array
                     items:
@@ -5210,7 +5211,7 @@ components:
                     avatar: Blanditiis quo.
                     email: q@P.dqO
                     name: Voluptatem eum.
-                formation_mailing_list_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                formation_mailing_list_uid: "157996"
                 meeting_coordinators:
                     - avatar: https://example.com/avatar1.jpg
                       email: john.doe@example.com

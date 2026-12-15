@@ -466,3 +466,37 @@ func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 		assert.Error(t, projsvchttpserver.ValidateUpdateProjectSettingsRequestBody(&badDate), "an empty announcement_date must be rejected")
 	})
 }
+
+// A committee uid is a v2 UUID, but a mailing list uid is not always one: lists synced from v1 carry the numeric Groups.io id.
+func TestUpdateProjectSettingsFormationUIDValidation(t *testing.T) {
+	const uuid = "00000000-0000-0000-0000-000000000001"
+	tests := []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		{"numeric mailing list id", `{"formation_mailing_list_uid":"157996"}`, false},
+		{"uuid mailing list id", `{"formation_mailing_list_uid":"` + uuid + `"}`, false},
+		{"empty mailing list id clears", `{"formation_mailing_list_uid":""}`, false},
+		{"mailing list id with a space", `{"formation_mailing_list_uid":"157 996"}`, true},
+		{"mailing list id with a slash", `{"formation_mailing_list_uid":"a/b"}`, true},
+		{"mailing list id over 128 characters", `{"formation_mailing_list_uid":"` + strings.Repeat("a", 129) + `"}`, true},
+		{"uuid committee id", `{"formation_committee_uid":"` + uuid + `"}`, false},
+		{"empty committee id clears", `{"formation_committee_uid":""}`, false},
+		{"numeric committee id is still rejected", `{"formation_committee_uid":"157996"}`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/settings", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", "application/json")
+			var body projsvchttpserver.UpdateProjectSettingsRequestBody
+			require.NoError(t, projectRequestDecoder(r).Decode(&body))
+			err := projsvchttpserver.ValidateUpdateProjectSettingsRequestBody(&body)
+			if tt.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
