@@ -249,3 +249,46 @@ func TestProjectLink_IndexingConfig(t *testing.T) {
 		assert.Equal(t, l.Tags(), cfg.Tags)
 	})
 }
+
+func TestProjectLink_IndexData(t *testing.T) {
+	folder := "f1"
+	created := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
+	tests := []struct {
+		name string
+		link *ProjectLink
+		want ProjectLinkIndexData
+	}{
+		{name: "nil link", link: nil, want: ProjectLinkIndexData{}},
+		{
+			name: "copies the record and drops audit user email and invite",
+			link: &ProjectLink{
+				UID: "l1", ProjectUID: "p1", FolderUID: &folder, Name: "Site", URL: "https://example.com", Description: "d",
+				CreatedBy: &UserInfo{Username: "alice", Name: "Alice Example", Email: "alice@example.com", Avatar: "a.png",
+					Invite: &InviteInfo{UID: "i1", Email: "alice@example.com"}},
+				UpdatedBy: &UserInfo{Username: "bob", Email: "bob@example.com"},
+				CreatedAt: created, UpdatedAt: created,
+			},
+			want: ProjectLinkIndexData{
+				UID: "l1", ProjectUID: "p1", FolderUID: &folder, Name: "Site", URL: "https://example.com", Description: "d",
+				CreatedBy: &IndexAuditUser{Username: "alice", Name: "Alice Example", Avatar: "a.png"},
+				UpdatedBy: &IndexAuditUser{Username: "bob"},
+				CreatedAt: created, UpdatedAt: created,
+			},
+		},
+		{
+			name: "no audit users",
+			link: &ProjectLink{UID: "l1", ProjectUID: "p1", Name: "Site", URL: "https://example.com"},
+			want: ProjectLinkIndexData{UID: "l1", ProjectUID: "p1", Name: "Site", URL: "https://example.com"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.link.IndexData()
+			assert.Equal(t, tt.want, got)
+			out, err := json.Marshal(got)
+			require.NoError(t, err)
+			assert.NotContains(t, string(out), "email")
+			assert.NotContains(t, string(out), "invite")
+		})
+	}
+}

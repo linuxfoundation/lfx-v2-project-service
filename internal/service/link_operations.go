@@ -98,7 +98,7 @@ func (s *ProjectsService) CreateLink(ctx context.Context, projectUID string, nam
 
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionCreated,
-		Data:           *link,
+		Data:           link.IndexData(),
 		IndexingConfig: link.IndexingConfig(),
 	}
 	s.publishIndexer(ctx, constants.IndexProjectLinkSubject, msg)
@@ -192,7 +192,7 @@ func (s *ProjectsService) UpdateLink(ctx context.Context, projectUID, linkUID st
 
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionUpdated,
-		Data:           *link,
+		Data:           link.IndexData(),
 		IndexingConfig: link.IndexingConfig(),
 	}
 	s.publishIndexer(ctx, constants.IndexProjectLinkSubject, msg)

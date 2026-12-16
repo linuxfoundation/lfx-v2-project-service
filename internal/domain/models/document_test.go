@@ -249,3 +249,48 @@ func TestProjectDocument_IndexingConfig(t *testing.T) {
 		assert.Equal(t, d.Tags(), cfg.Tags)
 	})
 }
+
+func TestProjectDocument_IndexData(t *testing.T) {
+	folder := "f1"
+	created := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
+	tests := []struct {
+		name string
+		doc  *ProjectDocument
+		want ProjectDocumentIndexData
+	}{
+		{name: "nil document", doc: nil, want: ProjectDocumentIndexData{}},
+		{
+			name: "copies the record and drops audit user email and invite",
+			doc: &ProjectDocument{
+				UID: "d1", ProjectUID: "p1", FolderUID: &folder, Name: "Charter", Description: "d",
+				FileName: "charter.pdf", FileSize: 10, ContentType: "application/pdf",
+				CreatedBy: &UserInfo{Username: "alice", Name: "Alice Example", Email: "alice@example.com", Avatar: "a.png",
+					Invite: &InviteInfo{UID: "i1", Email: "alice@example.com"}},
+				UpdatedBy: &UserInfo{Username: "bob", Email: "bob@example.com"},
+				CreatedAt: created, UpdatedAt: created,
+			},
+			want: ProjectDocumentIndexData{
+				UID: "d1", ProjectUID: "p1", FolderUID: &folder, Name: "Charter", Description: "d",
+				FileName: "charter.pdf", FileSize: 10, ContentType: "application/pdf",
+				CreatedBy: &IndexAuditUser{Username: "alice", Name: "Alice Example", Avatar: "a.png"},
+				UpdatedBy: &IndexAuditUser{Username: "bob"},
+				CreatedAt: created, UpdatedAt: created,
+			},
+		},
+		{
+			name: "no audit users",
+			doc:  &ProjectDocument{UID: "d1", ProjectUID: "p1", Name: "Charter"},
+			want: ProjectDocumentIndexData{UID: "d1", ProjectUID: "p1", Name: "Charter"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.doc.IndexData()
+			assert.Equal(t, tt.want, got)
+			out, err := json.Marshal(got)
+			require.NoError(t, err)
+			assert.NotContains(t, string(out), "email")
+			assert.NotContains(t, string(out), "invite")
+		})
+	}
+}
