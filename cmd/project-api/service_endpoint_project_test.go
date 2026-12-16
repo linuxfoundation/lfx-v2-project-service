@@ -570,7 +570,7 @@ func TestUpdateProjectBase(t *testing.T) {
 			name:    "project not found",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr(uid), Name: "Test Project", IfMatch: misc.StringPtr("1")},
 			setupMocks: func(r *domainmocks.MockProjectRepository) {
-				r.On("GetProjectBase", mock.Anything, uid).Return(nil, domain.ErrProjectNotFound)
+				r.On("GetProjectBaseWithRevision", mock.Anything, uid).Return(nil, uint64(0), domain.ErrProjectNotFound)
 			},
 			wantErr: &projsvc.NotFoundError{},
 		},
