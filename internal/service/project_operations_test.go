@@ -288,6 +288,30 @@ func TestProjectsService_CreateProject(t *testing.T) {
 			expectedErr: domain.ErrProjectRuleViolation,
 		},
 		{
+			name: "create rejects a non-http contribution agreement URL",
+			payload: &projsvc.CreateProjectPayload{
+				Slug: "test-project", Name: "Test Project",
+				ContributionAgreementURL: misc.StringPtr("javascript:alert(1)"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "create rejects a non-http governance document URL",
+			payload: &projsvc.CreateProjectPayload{
+				Slug: "test-project", Name: "Test Project",
+				GovernanceDocumentURL: misc.StringPtr("ftp://example.com/governance.pdf"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
 			name: "legal entity rule violation on create",
 			payload: &projsvc.CreateProjectPayload{
 				Slug:  "test-project",
@@ -1421,6 +1445,30 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				Stage: misc.StringPtr("Active"),
 			},
 			requiredFrom: waiverActive,
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "update rejects a non-http contribution agreement URL",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				ContributionAgreementURL: misc.StringPtr("data:text/html,x"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "update rejects a non-http governance document URL",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				GovernanceDocumentURL: misc.StringPtr("javascript:alert(1)"),
+			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
 				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
 			},

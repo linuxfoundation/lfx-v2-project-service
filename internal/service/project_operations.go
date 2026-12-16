@@ -195,16 +195,18 @@ func (s *ProjectsService) CreateProject(ctx context.Context, payload *projsvc.Cr
 	}
 
 	if err := s.validateLegalRules(ctx, legalRuleInput{
-		Stage:                misc.ValueOrZero(payload.Stage),
-		EntityType:           misc.ValueOrZero(payload.LegalEntityType),
-		EntityName:           misc.ValueOrZero(payload.LegalEntityName),
-		LegalParentUID:       misc.ValueOrZero(payload.LegalParentUID),
-		ParentUID:            payload.ParentUID,
-		Funding:              misc.ValueOrZero(payload.Funding),
-		FormationDate:        misc.ValueOrZero(payload.FormationDate),
-		CharterURL:           misc.ValueOrZero(payload.CharterURL),
-		FormationDocumentURL: misc.ValueOrZero(payload.EntityFormationDocumentURL),
-		WaiveCompleteness:    dissolutionDateWaived(s.Config.ArchivedDissolutionDateRequiredFrom, s.currentTime()),
+		Stage:                    misc.ValueOrZero(payload.Stage),
+		EntityType:               misc.ValueOrZero(payload.LegalEntityType),
+		EntityName:               misc.ValueOrZero(payload.LegalEntityName),
+		LegalParentUID:           misc.ValueOrZero(payload.LegalParentUID),
+		ParentUID:                payload.ParentUID,
+		Funding:                  misc.ValueOrZero(payload.Funding),
+		FormationDate:            misc.ValueOrZero(payload.FormationDate),
+		CharterURL:               misc.ValueOrZero(payload.CharterURL),
+		FormationDocumentURL:     misc.ValueOrZero(payload.EntityFormationDocumentURL),
+		ContributionAgreementURL: misc.ValueOrZero(payload.ContributionAgreementURL),
+		GovernanceDocumentURL:    misc.ValueOrZero(payload.GovernanceDocumentURL),
+		WaiveCompleteness:        dissolutionDateWaived(s.Config.ArchivedDissolutionDateRequiredFrom, s.currentTime()),
 	}); err != nil {
 		return nil, err
 	}
@@ -576,15 +578,17 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	}
 
 	if err := s.validateLegalRules(ctx, legalRuleInput{
-		Stage:                misc.ValueOrZero(payload.Stage),
-		EntityType:           misc.ValueOrZero(payload.LegalEntityType),
-		EntityName:           misc.ValueOrZero(payload.LegalEntityName),
-		LegalParentUID:       misc.ValueOrZero(payload.LegalParentUID),
-		ParentUID:            payload.ParentUID,
-		Funding:              misc.ValueOrZero(payload.Funding),
-		FormationDate:        misc.ValueOrZero(payload.FormationDate),
-		CharterURL:           misc.ValueOrZero(payload.CharterURL),
-		FormationDocumentURL: misc.ValueOrZero(payload.EntityFormationDocumentURL),
+		Stage:                    misc.ValueOrZero(payload.Stage),
+		EntityType:               misc.ValueOrZero(payload.LegalEntityType),
+		EntityName:               misc.ValueOrZero(payload.LegalEntityName),
+		LegalParentUID:           misc.ValueOrZero(payload.LegalParentUID),
+		ParentUID:                payload.ParentUID,
+		Funding:                  misc.ValueOrZero(payload.Funding),
+		FormationDate:            misc.ValueOrZero(payload.FormationDate),
+		CharterURL:               misc.ValueOrZero(payload.CharterURL),
+		FormationDocumentURL:     misc.ValueOrZero(payload.EntityFormationDocumentURL),
+		ContributionAgreementURL: misc.ValueOrZero(payload.ContributionAgreementURL),
+		GovernanceDocumentURL:    misc.ValueOrZero(payload.GovernanceDocumentURL),
 	}); err != nil {
 		return nil, err
 	}

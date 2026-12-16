@@ -51,6 +51,10 @@ type legalRuleInput struct {
 	FormationDate        string
 	CharterURL           string
 	FormationDocumentURL string
+	// ContributionAgreementURL and GovernanceDocumentURL are document links that
+	// must be http or https, like the two above.
+	ContributionAgreementURL string
+	GovernanceDocumentURL    string
 	// WaiveCompleteness skips the stage-gated required-field rules. Only project
 	// creation sets it, while the temporary LFXV2-1733 import waiver is active.
 	WaiveCompleteness bool
@@ -164,6 +168,12 @@ func (s *ProjectsService) validateLegalRules(ctx context.Context, in legalRuleIn
 	}
 	if in.FormationDocumentURL != "" && !isHTTPURL(in.FormationDocumentURL) {
 		return domain.NewRuleViolation("entity_formation_document_url must be an http or https URL")
+	}
+	if in.ContributionAgreementURL != "" && !isHTTPURL(in.ContributionAgreementURL) {
+		return domain.NewRuleViolation("contribution_agreement_url must be an http or https URL")
+	}
+	if in.GovernanceDocumentURL != "" && !isHTTPURL(in.GovernanceDocumentURL) {
+		return domain.NewRuleViolation("governance_document_url must be an http or https URL")
 	}
 
 	return nil
