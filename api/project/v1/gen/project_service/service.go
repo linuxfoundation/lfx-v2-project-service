@@ -88,12 +88,15 @@ type Service interface {
 	// republished. There is no way to send an empty stage; stage cannot be cleared
 	// explicitly other than by omitting it. slug may change on update; a slug
 	// already used by another project returns 409. Changing parent_uid when FGA is
-	// enabled requires writer_guard on both the old and the new parent.
-	// Concurrency: send the ETag from the matching GET in If-Match; it is required
-	// (a missing or non-numeric value returns 400), and a stale value returns 409
-	// (this service predates the 412/428 convention). If-Match is not enforced
-	// only when the service runs with SKIP_ETAG_VALIDATION=true, which is for
-	// local development.
+	// enabled requires writer_guard on both the old and the new parent. Changing
+	// stage when FGA is enabled requires membership of the formation team
+	// (otherwise 403, naming the reason); omitting stage on a project that has one
+	// counts as a change. Writes carrying the signed v1 sync origin are exempt.
+	// Other fields keep the writer_guard rule. Concurrency: send the ETag from the
+	// matching GET in If-Match; it is required (a missing or non-numeric value
+	// returns 400), and a stale value returns 409 (this service predates the
+	// 412/428 convention). If-Match is not enforced only when the service runs
+	// with SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
 	// Update an existing project's settings. Update semantics: full replace (PUT),
 	// not a merge, with one exception family: mentorship_program_admins,

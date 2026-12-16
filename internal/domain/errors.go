@@ -32,6 +32,8 @@ var (
 	ErrValidationFailed = errors.New("validation failed")
 	// ErrForbidden is returned when the caller lacks the required relation on a resource.
 	ErrForbidden = errors.New("forbidden")
+	// ErrStageChangeForbidden is returned when a caller outside the formation team changes a project's stage.
+	ErrStageChangeForbidden = errors.New("only the formation team can change a project's stage")
 	// ErrCannotDeleteNonCrowdfundingProject is returned when attempting to delete a project whose funding model is not exactly ["Crowdfunding"].
 	ErrCannotDeleteNonCrowdfundingProject = errors.New("project can only be deleted if its funding model is Crowdfunding only")
 	// ErrArchivedRequiresDissolutionDate is returned when a project's stage is set to "Archived" without an entity dissolution date.
