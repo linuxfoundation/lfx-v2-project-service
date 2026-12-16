@@ -4,6 +4,7 @@
 package models
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -336,4 +337,42 @@ func TestProjectSettings_IndexingConfig(t *testing.T) {
 		require.NotNil(t, cfg)
 		assert.Equal(t, []string{"s-1", "Our {{ uid }} mission"}, cfg.Tags)
 	})
+}
+
+func TestProjectBase_LicenseAndAgreementJSON(t *testing.T) {
+	noRepos := false
+	withFields, err := json.Marshal(&ProjectBase{
+		SoftwareLicense:             "Apache-2.0",
+		SpecificationLicense:        "Not Applicable",
+		DocumentationLicense:        "CC-BY-4.0",
+		DataLicense:                 "ODbL-1.0",
+		ContributionAgreementNeeded: "Not Defined",
+		ContributionAgreementURL:    "https://example.com/agreement.pdf",
+		GovernanceDocumentURL:       "https://example.com/governance.pdf",
+		HasRepositories:             &noRepos,
+	})
+	require.NoError(t, err)
+
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(withFields, &got))
+	assert.Equal(t, "Apache-2.0", got["software_license"])
+	assert.Equal(t, "Not Applicable", got["specification_license"])
+	assert.Equal(t, "CC-BY-4.0", got["documentation_license"])
+	assert.Equal(t, "ODbL-1.0", got["data_license"])
+	assert.Equal(t, "Not Defined", got["contribution_agreement_needed"])
+	assert.Equal(t, "https://example.com/agreement.pdf", got["contribution_agreement_url"])
+	assert.Equal(t, "https://example.com/governance.pdf", got["governance_document_url"])
+	assert.Equal(t, false, got["has_repositories"], "an explicit false is kept, it differs from unset")
+
+	unset, err := json.Marshal(&ProjectBase{})
+	require.NoError(t, err)
+	var gotUnset map[string]any
+	require.NoError(t, json.Unmarshal(unset, &gotUnset))
+	assert.NotContains(t, gotUnset, "has_repositories", "unset means the project has repositories, so the key is omitted")
+
+	var roundTrip ProjectBase
+	require.NoError(t, json.Unmarshal(withFields, &roundTrip))
+	require.NotNil(t, roundTrip.HasRepositories)
+	assert.False(t, *roundTrip.HasRepositories)
+	assert.Equal(t, "Not Defined", roundTrip.ContributionAgreementNeeded)
 }

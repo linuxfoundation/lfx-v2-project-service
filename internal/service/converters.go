@@ -77,6 +77,30 @@ func ConvertToProjectFull(base *models.ProjectBase, settings *models.ProjectSett
 	if base.EntityFormationDocumentURL != "" {
 		full.EntityFormationDocumentURL = &base.EntityFormationDocumentURL
 	}
+	if base.SoftwareLicense != "" {
+		full.SoftwareLicense = &base.SoftwareLicense
+	}
+	if base.SpecificationLicense != "" {
+		full.SpecificationLicense = &base.SpecificationLicense
+	}
+	if base.DocumentationLicense != "" {
+		full.DocumentationLicense = &base.DocumentationLicense
+	}
+	if base.DataLicense != "" {
+		full.DataLicense = &base.DataLicense
+	}
+	if base.ContributionAgreementNeeded != "" {
+		full.ContributionAgreementNeeded = &base.ContributionAgreementNeeded
+	}
+	if base.ContributionAgreementURL != "" {
+		full.ContributionAgreementURL = &base.ContributionAgreementURL
+	}
+	if base.GovernanceDocumentURL != "" {
+		full.GovernanceDocumentURL = &base.GovernanceDocumentURL
+	}
+	if base.HasRepositories != nil {
+		full.HasRepositories = misc.BoolPtr(*base.HasRepositories)
+	}
 
 	// Only set array fields if they're not empty
 	if len(base.FundingModel) > 0 {
@@ -219,6 +243,30 @@ func ConvertToDBProjectBase(project *projsvc.ProjectBase) (*models.ProjectBase, 
 	if project.CharterURL != nil {
 		p.CharterURL = *project.CharterURL
 	}
+	if project.SoftwareLicense != nil {
+		p.SoftwareLicense = *project.SoftwareLicense
+	}
+	if project.SpecificationLicense != nil {
+		p.SpecificationLicense = *project.SpecificationLicense
+	}
+	if project.DocumentationLicense != nil {
+		p.DocumentationLicense = *project.DocumentationLicense
+	}
+	if project.DataLicense != nil {
+		p.DataLicense = *project.DataLicense
+	}
+	if project.ContributionAgreementNeeded != nil {
+		p.ContributionAgreementNeeded = *project.ContributionAgreementNeeded
+	}
+	if project.ContributionAgreementURL != nil {
+		p.ContributionAgreementURL = *project.ContributionAgreementURL
+	}
+	if project.GovernanceDocumentURL != nil {
+		p.GovernanceDocumentURL = *project.GovernanceDocumentURL
+	}
+	if project.HasRepositories != nil {
+		p.HasRepositories = misc.BoolPtr(*project.HasRepositories)
+	}
 	if project.LogoURL != nil {
 		p.LogoURL = *project.LogoURL
 	}
@@ -296,6 +344,30 @@ func ConvertToServiceProjectBase(p *models.ProjectBase) *projsvc.ProjectBase {
 	}
 	if p.CharterURL != "" {
 		project.CharterURL = &p.CharterURL
+	}
+	if p.SoftwareLicense != "" {
+		project.SoftwareLicense = &p.SoftwareLicense
+	}
+	if p.SpecificationLicense != "" {
+		project.SpecificationLicense = &p.SpecificationLicense
+	}
+	if p.DocumentationLicense != "" {
+		project.DocumentationLicense = &p.DocumentationLicense
+	}
+	if p.DataLicense != "" {
+		project.DataLicense = &p.DataLicense
+	}
+	if p.ContributionAgreementNeeded != "" {
+		project.ContributionAgreementNeeded = &p.ContributionAgreementNeeded
+	}
+	if p.ContributionAgreementURL != "" {
+		project.ContributionAgreementURL = &p.ContributionAgreementURL
+	}
+	if p.GovernanceDocumentURL != "" {
+		project.GovernanceDocumentURL = &p.GovernanceDocumentURL
+	}
+	if p.HasRepositories != nil {
+		project.HasRepositories = misc.BoolPtr(*p.HasRepositories)
 	}
 	if p.LogoURL != "" {
 		project.LogoURL = &p.LogoURL

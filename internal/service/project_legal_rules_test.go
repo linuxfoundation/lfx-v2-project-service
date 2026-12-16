@@ -130,9 +130,30 @@ func TestProjectsService_validateLegalRules(t *testing.T) {
 			wantRule: "entity_formation_document_url must be an http or https URL",
 		},
 		{
+			name:     "contribution agreement URL must be http or https",
+			in:       legalRuleInput{Stage: "Prospect", ContributionAgreementURL: "ftp://example.com/agreement.pdf"},
+			wantRule: "contribution_agreement_url must be an http or https URL",
+		},
+		{
+			name:     "contribution agreement URL rejects javascript scheme",
+			in:       legalRuleInput{Stage: "Prospect", ContributionAgreementURL: "javascript:alert(1)"},
+			wantRule: "contribution_agreement_url must be an http or https URL",
+		},
+		{
+			name:     "governance document URL must be http or https",
+			in:       legalRuleInput{Stage: "Prospect", GovernanceDocumentURL: "data:text/html,<script>alert(1)</script>"},
+			wantRule: "governance_document_url must be an http or https URL",
+		},
+		{
+			name:     "governance document URL without a hostname is rejected",
+			in:       legalRuleInput{Stage: "Prospect", GovernanceDocumentURL: "https:///governance.pdf"},
+			wantRule: "governance_document_url must be an http or https URL",
+		},
+		{
 			name: "valid https URLs are accepted",
 			in: legalRuleInput{
 				Stage: "Prospect", CharterURL: "https://example.com/charter.pdf", FormationDocumentURL: "http://example.com/formation.pdf",
+				ContributionAgreementURL: "https://example.com/agreement.pdf", GovernanceDocumentURL: "http://example.com/governance.pdf",
 			},
 		},
 		{
@@ -152,6 +173,13 @@ func TestProjectsService_validateLegalRules(t *testing.T) {
 				Stage: "Archived", WaiveCompleteness: true, CharterURL: "ftp://example.com/charter.pdf",
 			},
 			wantRule: "charter_url must be an http or https URL",
+		},
+		{
+			name: "waived completeness rules still enforce the new document URL formats",
+			in: legalRuleInput{
+				Stage: "Archived", WaiveCompleteness: true, GovernanceDocumentURL: "javascript:alert(1)",
+			},
+			wantRule: "governance_document_url must be an http or https URL",
 		},
 		{
 			name:    "designated parent lookup failure is internal",

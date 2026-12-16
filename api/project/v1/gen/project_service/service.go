@@ -39,14 +39,14 @@ type Service interface {
 	// Get a single project's settings.
 	GetOneProjectSettings(context.Context, *GetOneProjectSettingsPayload) (res *GetOneProjectSettingsResult, err error)
 	// Update an existing project's base information. Update semantics: full
-	// replace (PUT), not a merge, with one exception family: industry, technology
-	// and technical_activity_type keep the stored value when omitted. Every other
-	// writable field that is omitted is cleared (stored as its zero value).
-	// created_at is kept from the stored record and updated_at is set by the
-	// server; neither is accepted as input. JSON null is decoded exactly like an
-	// omitted property for every field: a null required field returns 400, a null
-	// clearable field clears, and a null preserved field preserves. Field
-	// semantics on update:
+	// replace (PUT), not a merge, with one exception family: industry, technology,
+	// technical_activity_type, documentation_license, data_license and
+	// has_repositories keep the stored value when omitted. Every other writable
+	// field that is omitted is cleared (stored as its zero value). created_at is
+	// kept from the stored record and updated_at is set by the server; neither is
+	// accepted as input. JSON null is decoded exactly like an omitted property for
+	// every field: a null required field returns 400, a null clearable field
+	// clears, and a null preserved field preserves. Field semantics on update:
 
 	// | Class | Fields | What to send |
 	// |---|---|---|
@@ -56,7 +56,9 @@ type Service interface {
 	// control characters. |
 	// | Cleared when omitted; "" is rejected | stage, category, funding,
 	// legal_entity_type, legal_parent_uid, charter_url,
-	// entity_formation_document_url, logo_url, website_url, repository_url,
+	// entity_formation_document_url, software_license, specification_license,
+	// contribution_agreement_needed, contribution_agreement_url,
+	// governance_document_url, logo_url, website_url, repository_url,
 	// contact_email, formation_date, entity_dissolution_date | Omit (or null) to
 	// clear. An empty string is rejected with 400 because these carry an enum,
 	// UUID, URI, email or date format. formation_date and entity_dissolution_date
@@ -69,6 +71,10 @@ type Service interface {
 	// | Cleared when omitted (list) | funding_model | Omit or send [] to clear. |
 	// | Preserved when omitted | industry, technology, technical_activity_type |
 	// Omit (or null) to keep the stored list; send [] to clear. |
+	// | Preserved when omitted (v2-only) | documentation_license, data_license,
+	// has_repositories | Omit (or null) to keep the stored value.
+	// documentation_license and data_license accept an empty string to clear;
+	// has_repositories is a boolean where unset means true. |
 	// | Conditionally required | entity_dissolution_date, legal_entity_type,
 	// legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated
 	// on the resulting record, so each is judged against the values you send, not
@@ -377,6 +383,32 @@ type CreateProjectPayload struct {
 	// The URL of the project entity formation document. On update: omit to clear
 	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string
+	// The project's documentation license. On update: omit (or null) to keep the
+	// stored value, send an empty string to clear.
+	DocumentationLicense *string
+	// The project's data license. On update: omit (or null) to keep the stored
+	// value, send an empty string to clear.
+	DataLicense *string
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit (or null) to keep the stored value.
+	HasRepositories *bool
 	// Whether autojoin is enabled for the project. On update: omitting it stores
 	// false; send the value you want.
 	AutojoinEnabled *bool
@@ -750,6 +782,32 @@ type ProjectBase struct {
 	// The URL of the project entity formation document. On update: omit to clear
 	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string
+	// The project's documentation license. On update: omit (or null) to keep the
+	// stored value, send an empty string to clear.
+	DocumentationLicense *string
+	// The project's data license. On update: omit (or null) to keep the stored
+	// value, send an empty string to clear.
+	DataLicense *string
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit (or null) to keep the stored value.
+	HasRepositories *bool
 	// Whether autojoin is enabled for the project. On update: omitting it stores
 	// false; send the value you want.
 	AutojoinEnabled *bool
@@ -904,6 +962,32 @@ type ProjectFull struct {
 	// The URL of the project entity formation document. On update: omit to clear
 	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string
+	// The project's documentation license. On update: omit (or null) to keep the
+	// stored value, send an empty string to clear.
+	DocumentationLicense *string
+	// The project's data license. On update: omit (or null) to keep the stored
+	// value, send an empty string to clear.
+	DataLicense *string
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit (or null) to keep the stored value.
+	HasRepositories *bool
 	// Whether autojoin is enabled for the project. On update: omitting it stores
 	// false; send the value you want.
 	AutojoinEnabled *bool
@@ -1154,6 +1238,32 @@ type UpdateProjectBasePayload struct {
 	// The URL of the project entity formation document. On update: omit to clear
 	// (an empty string is rejected). When set it must be an http or https URL.
 	EntityFormationDocumentURL *string
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string
+	// The project's documentation license. On update: omit (or null) to keep the
+	// stored value, send an empty string to clear.
+	DocumentationLicense *string
+	// The project's data license. On update: omit (or null) to keep the stored
+	// value, send an empty string to clear.
+	DataLicense *string
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit (or null) to keep the stored value.
+	HasRepositories *bool
 	// Whether autojoin is enabled for the project. On update: omitting it stores
 	// false; send the value you want.
 	AutojoinEnabled *bool

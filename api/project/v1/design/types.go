@@ -81,6 +81,7 @@ func ProjectBaseAttributes() {
 	ProjectLegalParentUIDAttribute()
 	ProjectEntityDissolutionDateAttribute()
 	ProjectEntityFormationDocumentURLAttribute()
+	ProjectLicenseAndAgreementAttributes()
 	ProjectAutojoinEnabledAttribute()
 	ProjectFormationDateAttribute()
 	ProjectLogoURLAttribute()
@@ -619,6 +620,80 @@ func ProjectEntityFormationDocumentURLAttribute() {
 	Attribute("entity_formation_document_url", String, "The URL of the project entity formation document. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.", func() {
 		Example("https://example.com/formation.pdf")
 		Format(FormatURI)
+	})
+}
+
+// Allowed values for the project license and agreement fields. Each list holds
+// the SPDX-style identifiers first, then the values the v1 platform already
+// stores (and PCC offers), kept verbatim so a value synced from v1 is never
+// rejected.
+var (
+	projectSoftwareLicenses = []any{
+		"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause",
+		"GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later",
+		"MPL-2.0", "ISC", "EPL-2.0",
+		// v1 values.
+		"GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA",
+	}
+	projectSpecificationLicenses = []any{
+		"Community Specification License 1.0",
+		"Joint Development Foundation Final Specification Agreement (FSA)",
+		"OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)",
+		"CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0",
+		// v1 values.
+		"Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode",
+		"Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable",
+	}
+	projectDocumentationLicenses = []any{"CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}
+	projectDataLicenses          = []any{
+		"CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0",
+	}
+	projectContributionAgreementNeededValues = []any{"Yes", "No", "Not Defined"}
+)
+
+// withClear returns the allowed values plus the empty string, which clears a field
+// that is otherwise kept when omitted.
+func withClear(values []any) []any {
+	return append([]any{""}, values...)
+}
+
+// ProjectLicenseAndAgreementAttributes is the DSL for the project license, contribution
+// agreement, governance document and repository fields. They are all optional.
+// software_license, specification_license, contribution_agreement_needed,
+// contribution_agreement_url and governance_document_url sync with v1 and are cleared
+// when omitted on update. documentation_license, data_license and has_repositories
+// exist only in v2 and are kept when omitted, so a v1 sync write does not erase them.
+func ProjectLicenseAndAgreementAttributes() {
+	Attribute("software_license", String, "The project's software license. On update: omit to clear (an empty string is rejected).", func() {
+		Example("Apache-2.0")
+		Enum(projectSoftwareLicenses...)
+	})
+	Attribute("specification_license", String, "The project's specification (patent) license. On update: omit to clear (an empty string is rejected).", func() {
+		Example("Community Specification License 1.0")
+		Enum(projectSpecificationLicenses...)
+	})
+	Attribute("documentation_license", String, "The project's documentation license. On update: omit (or null) to keep the stored value, send an empty string to clear.", func() {
+		Example("CC-BY-4.0")
+		Enum(withClear(projectDocumentationLicenses)...)
+	})
+	Attribute("data_license", String, "The project's data license. On update: omit (or null) to keep the stored value, send an empty string to clear.", func() {
+		Example("CDLA-Permissive-2.0")
+		Enum(withClear(projectDataLicenses)...)
+	})
+	Attribute("contribution_agreement_needed", String, "Whether contributors must sign a contribution agreement: Yes, No or Not Defined. On update: omit to clear (an empty string is rejected).", func() {
+		Example("Yes")
+		Enum(projectContributionAgreementNeededValues...)
+	})
+	Attribute("contribution_agreement_url", String, "The URL of the project's contribution agreement. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.", func() {
+		Example("https://example.com/contribution-agreement.pdf")
+		Format(FormatURI)
+	})
+	Attribute("governance_document_url", String, "The URL of the project's governance document. The v1 platform and PCC call this the formation instruction. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.", func() {
+		Example("https://example.com/governance.pdf")
+		Format(FormatURI)
+	})
+	Attribute("has_repositories", Boolean, "Whether the project has source repositories. Unset means true. A project marked false is exempt from requiring a source repository before Active. On update: omit (or null) to keep the stored value.", func() {
+		Example(true)
 	})
 }
 

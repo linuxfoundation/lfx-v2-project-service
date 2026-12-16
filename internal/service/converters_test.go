@@ -60,6 +60,29 @@ func TestConvertToDBProjectBase(t *testing.T) {
 			},
 		},
 		{
+			name: "license, agreement and governance fields",
+			input: &projsvc.ProjectBase{
+				SoftwareLicense:             misc.StringPtr("Apache-2.0"),
+				SpecificationLicense:        misc.StringPtr("Community Specification License"),
+				DocumentationLicense:        misc.StringPtr("CC-BY-4.0"),
+				DataLicense:                 misc.StringPtr("CDLA-Permissive-2.0"),
+				ContributionAgreementNeeded: misc.StringPtr("Not Defined"),
+				ContributionAgreementURL:    misc.StringPtr("https://example.com/agreement.pdf"),
+				GovernanceDocumentURL:       misc.StringPtr("https://example.com/governance.pdf"),
+				HasRepositories:             misc.BoolPtr(false),
+			},
+			expected: &models.ProjectBase{
+				SoftwareLicense:             "Apache-2.0",
+				SpecificationLicense:        "Community Specification License",
+				DocumentationLicense:        "CC-BY-4.0",
+				DataLicense:                 "CDLA-Permissive-2.0",
+				ContributionAgreementNeeded: "Not Defined",
+				ContributionAgreementURL:    "https://example.com/agreement.pdf",
+				GovernanceDocumentURL:       "https://example.com/governance.pdf",
+				HasRepositories:             misc.BoolPtr(false),
+			},
+		},
+		{
 			name:     "nil input",
 			input:    nil,
 			expected: &models.ProjectBase{},
@@ -106,6 +129,14 @@ func TestConvertToDBProjectBase(t *testing.T) {
 				assert.Equal(t, tt.expected.Industry, result.Industry)
 				assert.Equal(t, tt.expected.Technology, result.Technology)
 				assert.Equal(t, tt.expected.TechnicalActivityType, result.TechnicalActivityType)
+				assert.Equal(t, tt.expected.SoftwareLicense, result.SoftwareLicense)
+				assert.Equal(t, tt.expected.SpecificationLicense, result.SpecificationLicense)
+				assert.Equal(t, tt.expected.DocumentationLicense, result.DocumentationLicense)
+				assert.Equal(t, tt.expected.DataLicense, result.DataLicense)
+				assert.Equal(t, tt.expected.ContributionAgreementNeeded, result.ContributionAgreementNeeded)
+				assert.Equal(t, tt.expected.ContributionAgreementURL, result.ContributionAgreementURL)
+				assert.Equal(t, tt.expected.GovernanceDocumentURL, result.GovernanceDocumentURL)
+				assert.Equal(t, tt.expected.HasRepositories, result.HasRepositories)
 			}
 		})
 	}
@@ -395,6 +426,20 @@ func TestConvertToProjectFull(t *testing.T) {
 			},
 		},
 		{
+			name: "license, agreement and governance fields appear in full project",
+			base: &models.ProjectBase{
+				UID: "test-uid", SoftwareLicense: "MIT", SpecificationLicense: "Not Applicable", DocumentationLicense: "CC0-1.0",
+				DataLicense: "ODbL-1.0", ContributionAgreementNeeded: "Yes", ContributionAgreementURL: "https://example.com/a.pdf",
+				GovernanceDocumentURL: "https://example.com/g.pdf", HasRepositories: misc.BoolPtr(true),
+			},
+			expected: &projsvc.ProjectFull{
+				UID: misc.StringPtr("test-uid"), Slug: misc.StringPtr(""), Public: misc.BoolPtr(false), AutojoinEnabled: misc.BoolPtr(false),
+				SoftwareLicense: misc.StringPtr("MIT"), SpecificationLicense: misc.StringPtr("Not Applicable"), DocumentationLicense: misc.StringPtr("CC0-1.0"),
+				DataLicense: misc.StringPtr("ODbL-1.0"), ContributionAgreementNeeded: misc.StringPtr("Yes"), ContributionAgreementURL: misc.StringPtr("https://example.com/a.pdf"),
+				GovernanceDocumentURL: misc.StringPtr("https://example.com/g.pdf"), HasRepositories: misc.BoolPtr(true),
+			},
+		},
+		{
 			name: "complete project with settings",
 			base: &models.ProjectBase{
 				UID:           "test-uid",
@@ -507,6 +552,14 @@ func TestConvertToProjectFull(t *testing.T) {
 				assert.Equal(t, tt.expected.Industry, result.Industry)
 				assert.Equal(t, tt.expected.Technology, result.Technology)
 				assert.Equal(t, tt.expected.TechnicalActivityType, result.TechnicalActivityType)
+				assert.Equal(t, tt.expected.SoftwareLicense, result.SoftwareLicense)
+				assert.Equal(t, tt.expected.SpecificationLicense, result.SpecificationLicense)
+				assert.Equal(t, tt.expected.DocumentationLicense, result.DocumentationLicense)
+				assert.Equal(t, tt.expected.DataLicense, result.DataLicense)
+				assert.Equal(t, tt.expected.ContributionAgreementNeeded, result.ContributionAgreementNeeded)
+				assert.Equal(t, tt.expected.ContributionAgreementURL, result.ContributionAgreementURL)
+				assert.Equal(t, tt.expected.GovernanceDocumentURL, result.GovernanceDocumentURL)
+				assert.Equal(t, tt.expected.HasRepositories, result.HasRepositories)
 			}
 		})
 	}
@@ -575,6 +628,18 @@ func TestConvertToServiceProjectBase(t *testing.T) {
 				Industry: []string{"Energy & Climate"}, Technology: []string{"Blockchain"}, TechnicalActivityType: []string{},
 			},
 		},
+		{
+			name: "license, agreement and governance fields appear in project base; unset stay nil",
+			input: &models.ProjectBase{
+				SoftwareLicense: "GPL-2.0", SpecificationLicense: "W3C Mode", ContributionAgreementNeeded: "No",
+				GovernanceDocumentURL: "https://example.com/g.pdf", HasRepositories: misc.BoolPtr(false),
+			},
+			expected: &projsvc.ProjectBase{
+				UID: misc.StringPtr(""), Slug: misc.StringPtr(""), Public: misc.BoolPtr(false), AutojoinEnabled: misc.BoolPtr(false),
+				SoftwareLicense: misc.StringPtr("GPL-2.0"), SpecificationLicense: misc.StringPtr("W3C Mode"), ContributionAgreementNeeded: misc.StringPtr("No"),
+				GovernanceDocumentURL: misc.StringPtr("https://example.com/g.pdf"), HasRepositories: misc.BoolPtr(false),
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -594,6 +659,14 @@ func TestConvertToServiceProjectBase(t *testing.T) {
 			assert.Equal(t, tt.expected.Industry, result.Industry)
 			assert.Equal(t, tt.expected.Technology, result.Technology)
 			assert.Equal(t, tt.expected.TechnicalActivityType, result.TechnicalActivityType)
+			assert.Equal(t, tt.expected.SoftwareLicense, result.SoftwareLicense)
+			assert.Equal(t, tt.expected.SpecificationLicense, result.SpecificationLicense)
+			assert.Equal(t, tt.expected.DocumentationLicense, result.DocumentationLicense)
+			assert.Equal(t, tt.expected.DataLicense, result.DataLicense)
+			assert.Equal(t, tt.expected.ContributionAgreementNeeded, result.ContributionAgreementNeeded)
+			assert.Equal(t, tt.expected.ContributionAgreementURL, result.ContributionAgreementURL)
+			assert.Equal(t, tt.expected.GovernanceDocumentURL, result.GovernanceDocumentURL)
+			assert.Equal(t, tt.expected.HasRepositories, result.HasRepositories)
 		})
 	}
 }

@@ -26,16 +26,24 @@ func redactProjectBaseForAnonymous(p *projsvc.ProjectBase) {
 	}
 	p.AutojoinEnabled = nil
 	p.ContactEmail = nil
+	p.ContributionAgreementNeeded = nil
+	p.ContributionAgreementURL = nil
 	p.CreatedAt = nil
+	p.DataLicense = nil
+	p.DocumentationLicense = nil
 	p.EntityDissolutionDate = nil
 	p.EntityFormationDocumentURL = nil
 	p.FormationDate = nil
 	p.Funding = nil
 	p.FundingModel = nil
+	p.GovernanceDocumentURL = nil
+	p.HasRepositories = nil
 	p.IsFoundation = nil
 	p.LegalEntityName = nil
 	p.LegalEntityType = nil
 	p.LegalParentUID = nil
+	p.SoftwareLicense = nil
+	p.SpecificationLicense = nil
 	p.UpdatedAt = nil
 }
 
@@ -47,15 +55,23 @@ func redactProjectFullForAnonymous(p *projsvc.ProjectFull) {
 	}
 	p.AutojoinEnabled = nil
 	p.ContactEmail = nil
+	p.ContributionAgreementNeeded = nil
+	p.ContributionAgreementURL = nil
 	p.CreatedAt = nil
+	p.DataLicense = nil
+	p.DocumentationLicense = nil
 	p.EntityDissolutionDate = nil
 	p.EntityFormationDocumentURL = nil
 	p.FormationDate = nil
 	p.Funding = nil
 	p.FundingModel = nil
+	p.GovernanceDocumentURL = nil
+	p.HasRepositories = nil
 	p.IsFoundation = nil
 	p.LegalEntityName = nil
 	p.LegalEntityType = nil
 	p.LegalParentUID = nil
+	p.SoftwareLicense = nil
+	p.SpecificationLicense = nil
 	p.UpdatedAt = nil
 }

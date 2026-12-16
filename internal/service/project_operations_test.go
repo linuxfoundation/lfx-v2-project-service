@@ -195,18 +195,26 @@ func TestProjectsService_CreateProject(t *testing.T) {
 		{
 			name: "successful project creation",
 			payload: &projsvc.CreateProjectPayload{
-				Slug:                  "test-project",
-				Name:                  "Test Project",
-				Description:           "Test Description",
-				Public:                misc.BoolPtr(true),
-				Stage:                 misc.StringPtr("incubating"),
-				Category:              misc.StringPtr("foundation"),
-				LegalParentUID:        misc.StringPtr(legalParentUID),
-				ContactEmail:          misc.StringPtr("project-lead@example.com"),
-				Industry:              []string{"Energy & Climate", "Manufacturing"},
-				Technology:            []string{"Blockchain"},
-				TechnicalActivityType: []string{"Open Data"},
-				XSync:                 misc.BoolPtr(true), //nolint:staticcheck // SA1019: deprecated no-op field the API still accepts
+				Slug:                        "test-project",
+				Name:                        "Test Project",
+				Description:                 "Test Description",
+				Public:                      misc.BoolPtr(true),
+				Stage:                       misc.StringPtr("incubating"),
+				Category:                    misc.StringPtr("foundation"),
+				LegalParentUID:              misc.StringPtr(legalParentUID),
+				ContactEmail:                misc.StringPtr("project-lead@example.com"),
+				Industry:                    []string{"Energy & Climate", "Manufacturing"},
+				Technology:                  []string{"Blockchain"},
+				TechnicalActivityType:       []string{"Open Data"},
+				SoftwareLicense:             misc.StringPtr("Apache-2.0"),
+				SpecificationLicense:        misc.StringPtr("Community Specification License 1.0"),
+				DocumentationLicense:        misc.StringPtr("CC-BY-4.0"),
+				DataLicense:                 misc.StringPtr("CDLA-Permissive-2.0"),
+				ContributionAgreementNeeded: misc.StringPtr("Yes"),
+				ContributionAgreementURL:    misc.StringPtr("https://example.com/agreement.pdf"),
+				GovernanceDocumentURL:       misc.StringPtr("https://example.com/governance.pdf"),
+				HasRepositories:             misc.BoolPtr(false),
+				XSync:                       misc.BoolPtr(true), //nolint:staticcheck // SA1019: deprecated no-op field the API still accepts
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				mockRepo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil)
@@ -217,7 +225,11 @@ func TestProjectsService_CreateProject(t *testing.T) {
 					return p.LegalParentUID == legalParentUID &&
 						assert.ObjectsAreEqual([]string{"Energy & Climate", "Manufacturing"}, p.Industry) &&
 						assert.ObjectsAreEqual([]string{"Blockchain"}, p.Technology) &&
-						assert.ObjectsAreEqual([]string{"Open Data"}, p.TechnicalActivityType)
+						assert.ObjectsAreEqual([]string{"Open Data"}, p.TechnicalActivityType) &&
+						p.SoftwareLicense == "Apache-2.0" && p.SpecificationLicense == "Community Specification License 1.0" &&
+						p.DocumentationLicense == "CC-BY-4.0" && p.DataLicense == "CDLA-Permissive-2.0" &&
+						p.ContributionAgreementNeeded == "Yes" && p.ContributionAgreementURL == "https://example.com/agreement.pdf" &&
+						p.GovernanceDocumentURL == "https://example.com/governance.pdf" && p.HasRepositories != nil && !*p.HasRepositories
 				}), mock.AnythingOfType("*models.ProjectSettings")).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil).Times(2)
 				mockBuilder.On("PublishAccessMessage",
@@ -254,6 +266,10 @@ func TestProjectsService_CreateProject(t *testing.T) {
 				assert.Equal(t, []string{"Energy & Climate", "Manufacturing"}, result.Industry)
 				assert.Equal(t, []string{"Blockchain"}, result.Technology)
 				assert.Equal(t, []string{"Open Data"}, result.TechnicalActivityType)
+				assert.Equal(t, misc.StringPtr("Apache-2.0"), result.SoftwareLicense)
+				assert.Equal(t, misc.StringPtr("Yes"), result.ContributionAgreementNeeded)
+				assert.Equal(t, misc.StringPtr("https://example.com/governance.pdf"), result.GovernanceDocumentURL)
+				assert.Equal(t, misc.BoolPtr(false), result.HasRepositories)
 			},
 		},
 		{
@@ -265,6 +281,30 @@ func TestProjectsService_CreateProject(t *testing.T) {
 				EntityDissolutionDate: misc.StringPtr("2021-12-31"),
 			},
 			requiredFrom: waiverExpired,
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "create rejects a non-http contribution agreement URL",
+			payload: &projsvc.CreateProjectPayload{
+				Slug: "test-project", Name: "Test Project",
+				ContributionAgreementURL: misc.StringPtr("javascript:alert(1)"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "create rejects a non-http governance document URL",
+			payload: &projsvc.CreateProjectPayload{
+				Slug: "test-project", Name: "Test Project",
+				GovernanceDocumentURL: misc.StringPtr("ftp://example.com/governance.pdf"),
+			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
 				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil).Once()
 			},
@@ -1412,6 +1452,30 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			expectedErr: domain.ErrProjectRuleViolation,
 		},
 		{
+			name: "update rejects a non-http contribution agreement URL",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				ContributionAgreementURL: misc.StringPtr("data:text/html,x"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
+			name: "update rejects a non-http governance document URL",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				GovernanceDocumentURL: misc.StringPtr("javascript:alert(1)"),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
+			},
+			wantErr:     true,
+			expectedErr: domain.ErrProjectRuleViolation,
+		},
+		{
 			name: "update requires the parent reaching the legal rules",
 			payload: &projsvc.UpdateProjectBasePayload{
 				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
@@ -1533,6 +1597,62 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				assert.Equal(t, []string{}, result.Industry)
 				assert.Equal(t, []string{"Linux Kernel"}, result.Technology)
 				assert.Equal(t, []string{}, result.TechnicalActivityType)
+			},
+		},
+		{
+			name: "omitted v2-only fields are kept and v1-synced fields are cleared on base PUT",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+					UID: "project-uid-1", Slug: "test-project",
+					DocumentationLicense: "CC-BY-4.0", DataLicense: "ODbL-1.0", HasRepositories: misc.BoolPtr(false),
+					SoftwareLicense: "MIT", SpecificationLicense: "Not Applicable", ContributionAgreementNeeded: "Yes",
+					ContributionAgreementURL: "https://example.com/a.pdf", GovernanceDocumentURL: "https://example.com/g.pdf",
+				}, uint64(1), nil)
+				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
+					return p.DocumentationLicense == "CC-BY-4.0" && p.DataLicense == "ODbL-1.0" &&
+						p.HasRepositories != nil && !*p.HasRepositories &&
+						p.SoftwareLicense == "" && p.SpecificationLicense == "" && p.ContributionAgreementNeeded == "" &&
+						p.ContributionAgreementURL == "" && p.GovernanceDocumentURL == ""
+				}), uint64(1)).Return(nil)
+				publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
+			},
+			validate: func(t *testing.T, result *projsvc.ProjectBase) {
+				assert.Equal(t, misc.StringPtr("CC-BY-4.0"), result.DocumentationLicense)
+				assert.Equal(t, misc.StringPtr("ODbL-1.0"), result.DataLicense)
+				assert.Equal(t, misc.BoolPtr(false), result.HasRepositories)
+				assert.Nil(t, result.SoftwareLicense)
+				assert.Nil(t, result.GovernanceDocumentURL)
+			},
+		},
+		{
+			name: "license, agreement and governance fields are set and v2-only licenses clear with an empty string",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				SoftwareLicense: misc.StringPtr("GPL-2.0"), SpecificationLicense: misc.StringPtr("Community Specification License"),
+				DocumentationLicense: misc.StringPtr(""), DataLicense: misc.StringPtr("CC0-1.0"),
+				ContributionAgreementNeeded: misc.StringPtr("Not Defined"), ContributionAgreementURL: misc.StringPtr("https://example.com/new.pdf"),
+				GovernanceDocumentURL: misc.StringPtr("https://example.com/gov.pdf"), HasRepositories: misc.BoolPtr(true),
+			},
+			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+					UID: "project-uid-1", Slug: "test-project", DocumentationLicense: "CC-BY-4.0", DataLicense: "ODbL-1.0", HasRepositories: misc.BoolPtr(false),
+				}, uint64(1), nil)
+				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
+					return p.SoftwareLicense == "GPL-2.0" && p.SpecificationLicense == "Community Specification License" &&
+						p.DocumentationLicense == "" && p.DataLicense == "CC0-1.0" &&
+						p.ContributionAgreementNeeded == "Not Defined" && p.ContributionAgreementURL == "https://example.com/new.pdf" &&
+						p.GovernanceDocumentURL == "https://example.com/gov.pdf" && p.HasRepositories != nil && *p.HasRepositories
+				}), uint64(1)).Return(nil)
+				publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
+			},
+			validate: func(t *testing.T, result *projsvc.ProjectBase) {
+				assert.Equal(t, misc.StringPtr("GPL-2.0"), result.SoftwareLicense)
+				assert.Nil(t, result.DocumentationLicense)
+				assert.Equal(t, misc.StringPtr("CC0-1.0"), result.DataLicense)
+				assert.Equal(t, misc.BoolPtr(true), result.HasRepositories)
 			},
 		},
 		{
