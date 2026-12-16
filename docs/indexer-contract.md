@@ -108,6 +108,14 @@ These fields are indexed and queryable via `filters` or `cel_filter` in the quer
 | `formation_date` | timestamp (optional) | Date the project was formed |
 | `autojoin_enabled` | bool | Whether auto-join is enabled |
 | `charter_url` | string (optional) | URL to the project charter |
+| `software_license` | string (optional) | Software license: an SPDX-style identifier or a value synced from v1 (v1 `PrimaryOpenSourceLicense`) |
+| `specification_license` | string (optional) | Specification license (v1 `PatentLicense`; PCC labels it "Specification License") |
+| `documentation_license` | string (optional) | Documentation license; v2 only |
+| `data_license` | string (optional) | Data license; v2 only |
+| `contribution_agreement_needed` | string (optional) | `Yes`, `No` or `Not Defined` (v1 `AssignmentAgreementNeeded`) |
+| `contribution_agreement_url` | string (optional) | URL to the contribution agreement (v1 `AssignmentAgreementURL`) |
+| `governance_document_url` | string (optional) | URL to the governance document (v1 `GovernanceDocumentURL`, shown as "Formation Instruction" in PCC) |
+| `has_repositories` | bool (optional) | Whether the project has source repositories; omitted when unset, which means true; v2 only |
 | `logo_url` | string (optional) | URL to the project logo |
 | `website_url` | string (optional) | Project website URL |
 | `repository_url` | string (optional) | Project repository URL |

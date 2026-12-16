@@ -221,32 +221,40 @@ func (s *ProjectsService) CreateProject(ctx context.Context, payload *projsvc.Cr
 	// Create the project and settings structs
 	id := uuid.NewString()
 	project := &projsvc.ProjectBase{
-		UID:                        &id,
-		Slug:                       &payload.Slug,
-		Description:                &payload.Description,
-		Name:                       &payload.Name,
-		Public:                     payload.Public,
-		IsFoundation:               payload.IsFoundation,
-		ParentUID:                  &payload.ParentUID,
-		Stage:                      payload.Stage,
-		Category:                   payload.Category,
-		LegalEntityType:            payload.LegalEntityType,
-		LegalEntityName:            payload.LegalEntityName,
-		LegalParentUID:             payload.LegalParentUID,
-		Funding:                    payload.Funding,
-		FundingModel:               payload.FundingModel,
-		Industry:                   payload.Industry,
-		Technology:                 payload.Technology,
-		TechnicalActivityType:      payload.TechnicalActivityType,
-		EntityDissolutionDate:      payload.EntityDissolutionDate,
-		EntityFormationDocumentURL: payload.EntityFormationDocumentURL,
-		FormationDate:              payload.FormationDate,
-		AutojoinEnabled:            payload.AutojoinEnabled,
-		CharterURL:                 payload.CharterURL,
-		LogoURL:                    payload.LogoURL,
-		WebsiteURL:                 payload.WebsiteURL,
-		RepositoryURL:              payload.RepositoryURL,
-		ContactEmail:               payload.ContactEmail,
+		UID:                         &id,
+		Slug:                        &payload.Slug,
+		Description:                 &payload.Description,
+		Name:                        &payload.Name,
+		Public:                      payload.Public,
+		IsFoundation:                payload.IsFoundation,
+		ParentUID:                   &payload.ParentUID,
+		Stage:                       payload.Stage,
+		Category:                    payload.Category,
+		LegalEntityType:             payload.LegalEntityType,
+		LegalEntityName:             payload.LegalEntityName,
+		LegalParentUID:              payload.LegalParentUID,
+		Funding:                     payload.Funding,
+		FundingModel:                payload.FundingModel,
+		Industry:                    payload.Industry,
+		Technology:                  payload.Technology,
+		TechnicalActivityType:       payload.TechnicalActivityType,
+		EntityDissolutionDate:       payload.EntityDissolutionDate,
+		EntityFormationDocumentURL:  payload.EntityFormationDocumentURL,
+		FormationDate:               payload.FormationDate,
+		AutojoinEnabled:             payload.AutojoinEnabled,
+		CharterURL:                  payload.CharterURL,
+		SoftwareLicense:             payload.SoftwareLicense,
+		SpecificationLicense:        payload.SpecificationLicense,
+		DocumentationLicense:        payload.DocumentationLicense,
+		DataLicense:                 payload.DataLicense,
+		ContributionAgreementNeeded: payload.ContributionAgreementNeeded,
+		ContributionAgreementURL:    payload.ContributionAgreementURL,
+		GovernanceDocumentURL:       payload.GovernanceDocumentURL,
+		HasRepositories:             payload.HasRepositories,
+		LogoURL:                     payload.LogoURL,
+		WebsiteURL:                  payload.WebsiteURL,
+		RepositoryURL:               payload.RepositoryURL,
+		ContactEmail:                payload.ContactEmail,
 	}
 	projectSettings := &projsvc.ProjectSettings{
 		UID:                     &id,
@@ -584,33 +592,41 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	// Prepare the updated project
 	currentTime := time.Now().UTC()
 	project := &projsvc.ProjectBase{
-		UID:                        payload.UID,
-		Slug:                       &payload.Slug,
-		Description:                &payload.Description,
-		Name:                       &payload.Name,
-		Public:                     payload.Public,
-		IsFoundation:               payload.IsFoundation,
-		ParentUID:                  &payload.ParentUID,
-		Stage:                      payload.Stage,
-		Category:                   payload.Category,
-		LegalEntityType:            payload.LegalEntityType,
-		LegalEntityName:            payload.LegalEntityName,
-		LegalParentUID:             payload.LegalParentUID,
-		Funding:                    payload.Funding,
-		FundingModel:               payload.FundingModel,
-		Industry:                   payload.Industry,
-		Technology:                 payload.Technology,
-		TechnicalActivityType:      payload.TechnicalActivityType,
-		EntityDissolutionDate:      payload.EntityDissolutionDate,
-		EntityFormationDocumentURL: payload.EntityFormationDocumentURL,
-		AutojoinEnabled:            payload.AutojoinEnabled,
-		FormationDate:              payload.FormationDate,
-		CharterURL:                 payload.CharterURL,
-		LogoURL:                    payload.LogoURL,
-		WebsiteURL:                 payload.WebsiteURL,
-		RepositoryURL:              payload.RepositoryURL,
-		ContactEmail:               payload.ContactEmail,
-		UpdatedAt:                  misc.StringPtr(currentTime.Format(time.RFC3339)),
+		UID:                         payload.UID,
+		Slug:                        &payload.Slug,
+		Description:                 &payload.Description,
+		Name:                        &payload.Name,
+		Public:                      payload.Public,
+		IsFoundation:                payload.IsFoundation,
+		ParentUID:                   &payload.ParentUID,
+		Stage:                       payload.Stage,
+		Category:                    payload.Category,
+		LegalEntityType:             payload.LegalEntityType,
+		LegalEntityName:             payload.LegalEntityName,
+		LegalParentUID:              payload.LegalParentUID,
+		Funding:                     payload.Funding,
+		FundingModel:                payload.FundingModel,
+		Industry:                    payload.Industry,
+		Technology:                  payload.Technology,
+		TechnicalActivityType:       payload.TechnicalActivityType,
+		EntityDissolutionDate:       payload.EntityDissolutionDate,
+		EntityFormationDocumentURL:  payload.EntityFormationDocumentURL,
+		AutojoinEnabled:             payload.AutojoinEnabled,
+		FormationDate:               payload.FormationDate,
+		CharterURL:                  payload.CharterURL,
+		SoftwareLicense:             payload.SoftwareLicense,
+		SpecificationLicense:        payload.SpecificationLicense,
+		DocumentationLicense:        payload.DocumentationLicense,
+		DataLicense:                 payload.DataLicense,
+		ContributionAgreementNeeded: payload.ContributionAgreementNeeded,
+		ContributionAgreementURL:    payload.ContributionAgreementURL,
+		GovernanceDocumentURL:       payload.GovernanceDocumentURL,
+		HasRepositories:             payload.HasRepositories,
+		LogoURL:                     payload.LogoURL,
+		WebsiteURL:                  payload.WebsiteURL,
+		RepositoryURL:               payload.RepositoryURL,
+		ContactEmail:                payload.ContactEmail,
+		UpdatedAt:                   misc.StringPtr(currentTime.Format(time.RFC3339)),
 	}
 	if existingProjectDB.CreatedAt != nil {
 		project.CreatedAt = misc.StringPtr(existingProjectDB.CreatedAt.Format(time.RFC3339))
@@ -626,6 +642,17 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	}
 	if project.TechnicalActivityType == nil {
 		project.TechnicalActivityType = existingProjectDB.TechnicalActivityType
+	}
+	// documentation_license, data_license and has_repositories exist only in v2, so a
+	// v1 sync write cannot carry them: keep the stored value when omitted.
+	if project.DocumentationLicense == nil && existingProjectDB.DocumentationLicense != "" {
+		project.DocumentationLicense = misc.StringPtr(existingProjectDB.DocumentationLicense)
+	}
+	if project.DataLicense == nil && existingProjectDB.DataLicense != "" {
+		project.DataLicense = misc.StringPtr(existingProjectDB.DataLicense)
+	}
+	if project.HasRepositories == nil && existingProjectDB.HasRepositories != nil {
+		project.HasRepositories = misc.BoolPtr(*existingProjectDB.HasRepositories)
 	}
 
 	projectDB, err := ConvertToDBProjectBase(project)

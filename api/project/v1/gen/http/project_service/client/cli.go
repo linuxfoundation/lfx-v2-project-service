@@ -56,7 +56,7 @@ func BuildCreateProjectPayload(projectServiceCreateProjectBody string, projectSe
 	{
 		err = json.Unmarshal([]byte(projectServiceCreateProjectBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"announcement_date\": \"2021-01-01\",\n      \"auditors\": [\n         {\n            \"avatar\": \"https://example.com/avatar1.jpg\",\n            \"email\": \"john.doe@example.com\",\n            \"name\": \"John Doe\",\n            \"username\": \"johndoe123\"\n         },\n         {\n            \"avatar\": \"https://example.com/avatar2.jpg\",\n            \"email\": \"jane.smith@example.com\",\n            \"name\": \"Jane Smith\",\n            \"username\": \"janesmith456\"\n         }\n      ],\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"description\": \"project foo is a project about bar\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"executive_director\": {\n         \"avatar\": \"https://example.com/avatar.jpg\",\n         \"email\": \"jane.smith@example.com\",\n         \"name\": \"Jane Smith\",\n         \"username\": \"janesmith456\"\n      },\n      \"formation_date\": \"2021-01-01\",\n      \"formation_lead\": {\n         \"avatar\": \"Blanditiis quo.\",\n         \"email\": \"q@P.dqO\",\n         \"name\": \"Voluptatem eum.\"\n      },\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"industry\": [\n         \"Voluptatem eaque.\",\n         \"Quia voluptatem tempora fugiat.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"meeting_coordinators\": [\n         {\n            \"avatar\": \"https://example.com/avatar1.jpg\",\n            \"email\": \"john.doe@example.com\",\n            \"name\": \"John Doe\",\n            \"username\": \"johndoe123\"\n         },\n         {\n            \"avatar\": \"https://example.com/avatar2.jpg\",\n            \"email\": \"jane.smith@example.com\",\n            \"name\": \"Jane Smith\",\n            \"username\": \"janesmith456\"\n         }\n      ],\n      \"mentorship_program_admins\": [\n         {\n            \"avatar\": \"https://example.com/avatar.jpg\",\n            \"email\": \"jane.smith@example.com\",\n            \"name\": \"Jane Smith\",\n            \"username\": \"janesmith456\"\n         }\n      ],\n      \"mission_statement\": \"The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.\",\n      \"name\": \"Foo Foundation\",\n      \"opportunity_owner\": {\n         \"avatar\": \"https://example.com/avatar.jpg\",\n         \"email\": \"jane.smith@example.com\",\n         \"name\": \"Jane Smith\",\n         \"username\": \"janesmith456\"\n      },\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"program_manager\": {\n         \"avatar\": \"https://example.com/avatar.jpg\",\n         \"email\": \"jane.smith@example.com\",\n         \"name\": \"Jane Smith\",\n         \"username\": \"janesmith456\"\n      },\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"stage\": \"Formation - Exploratory\",\n      \"technical_activity_type\": [\n         \"Ut adipisci unde.\",\n         \"Cum et eum itaque incidunt molestiae.\"\n      ],\n      \"technology\": [\n         \"Deleniti saepe iusto quia doloribus aut sunt.\",\n         \"Minima aliquam iusto suscipit vel.\",\n         \"Fugit beatae laboriosam corrupti sed.\",\n         \"Neque ipsum perferendis asperiores.\"\n      ],\n      \"website_url\": \"https://example.com\",\n      \"writers\": [\n         {\n            \"avatar\": \"https://example.com/avatar3.jpg\",\n            \"email\": \"alice.johnson@example.com\",\n            \"name\": \"Alice Johnson\",\n            \"username\": \"alicejohnson789\"\n         },\n         {\n            \"avatar\": \"https://example.com/avatar4.jpg\",\n            \"email\": \"bob.wilson@example.com\",\n            \"name\": \"Bob Wilson\",\n            \"username\": \"bobwilson101\"\n         }\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"announcement_date\": \"2021-01-01\",\n      \"auditors\": [\n         {\n            \"avatar\": \"https://example.com/avatar1.jpg\",\n            \"email\": \"john.doe@example.com\",\n            \"name\": \"John Doe\",\n            \"username\": \"johndoe123\"\n         },\n         {\n            \"avatar\": \"https://example.com/avatar2.jpg\",\n            \"email\": \"jane.smith@example.com\",\n            \"name\": \"Jane Smith\",\n            \"username\": \"janesmith456\"\n         }\n      ],\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"contribution_agreement_needed\": \"Yes\",\n      \"contribution_agreement_url\": \"https://example.com/contribution-agreement.pdf\",\n      \"data_license\": \"CDLA-Permissive-2.0\",\n      \"description\": \"project foo is a project about bar\",\n      \"documentation_license\": \"CC-BY-4.0\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"executive_director\": {\n         \"avatar\": \"https://example.com/avatar.jpg\",\n         \"email\": \"jane.smith@example.com\",\n         \"name\": \"Jane Smith\",\n         \"username\": \"janesmith456\"\n      },\n      \"formation_date\": \"2021-01-01\",\n      \"formation_lead\": {\n         \"avatar\": \"Blanditiis quo.\",\n         \"email\": \"q@P.dqO\",\n         \"name\": \"Voluptatem eum.\"\n      },\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"governance_document_url\": \"https://example.com/governance.pdf\",\n      \"has_repositories\": true,\n      \"industry\": [\n         \"Voluptatem eaque.\",\n         \"Quia voluptatem tempora fugiat.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"meeting_coordinators\": [\n         {\n            \"avatar\": \"https://example.com/avatar1.jpg\",\n            \"email\": \"john.doe@example.com\",\n            \"name\": \"John Doe\",\n            \"username\": \"johndoe123\"\n         },\n         {\n            \"avatar\": \"https://example.com/avatar2.jpg\",\n            \"email\": \"jane.smith@example.com\",\n            \"name\": \"Jane Smith\",\n            \"username\": \"janesmith456\"\n         }\n      ],\n      \"mentorship_program_admins\": [\n         {\n            \"avatar\": \"https://example.com/avatar.jpg\",\n            \"email\": \"jane.smith@example.com\",\n            \"name\": \"Jane Smith\",\n            \"username\": \"janesmith456\"\n         }\n      ],\n      \"mission_statement\": \"The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.\",\n      \"name\": \"Foo Foundation\",\n      \"opportunity_owner\": {\n         \"avatar\": \"https://example.com/avatar.jpg\",\n         \"email\": \"jane.smith@example.com\",\n         \"name\": \"Jane Smith\",\n         \"username\": \"janesmith456\"\n      },\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"program_manager\": {\n         \"avatar\": \"https://example.com/avatar.jpg\",\n         \"email\": \"jane.smith@example.com\",\n         \"name\": \"Jane Smith\",\n         \"username\": \"janesmith456\"\n      },\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"software_license\": \"Apache-2.0\",\n      \"specification_license\": \"Community Specification License 1.0\",\n      \"stage\": \"Formation - Exploratory\",\n      \"technical_activity_type\": [\n         \"Ut adipisci unde.\",\n         \"Cum et eum itaque incidunt molestiae.\"\n      ],\n      \"technology\": [\n         \"Deleniti saepe iusto quia doloribus aut sunt.\",\n         \"Minima aliquam iusto suscipit vel.\",\n         \"Fugit beatae laboriosam corrupti sed.\",\n         \"Neque ipsum perferendis asperiores.\"\n      ],\n      \"website_url\": \"https://example.com\",\n      \"writers\": [\n         {\n            \"avatar\": \"https://example.com/avatar3.jpg\",\n            \"email\": \"alice.johnson@example.com\",\n            \"name\": \"Alice Johnson\",\n            \"username\": \"alicejohnson789\"\n         },\n         {\n            \"avatar\": \"https://example.com/avatar4.jpg\",\n            \"email\": \"bob.wilson@example.com\",\n            \"name\": \"Bob Wilson\",\n            \"username\": \"bobwilson101\"\n         }\n      ]\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.slug", body.Slug, goa.FormatRegexp))
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
@@ -99,6 +99,37 @@ func BuildCreateProjectPayload(projectServiceCreateProjectBody string, projectSe
 		}
 		if body.EntityFormationDocumentURL != nil {
 			err = goa.MergeErrors(err, goa.ValidateFormat("body.entity_formation_document_url", *body.EntityFormationDocumentURL, goa.FormatURI))
+		}
+		if body.SoftwareLicense != nil {
+			if !(*body.SoftwareLicense == "Apache-2.0" || *body.SoftwareLicense == "MIT" || *body.SoftwareLicense == "BSD-3-Clause" || *body.SoftwareLicense == "BSD-2-Clause" || *body.SoftwareLicense == "GPL-2.0-only" || *body.SoftwareLicense == "GPL-2.0-or-later" || *body.SoftwareLicense == "GPL-3.0-or-later" || *body.SoftwareLicense == "LGPL-2.1-or-later" || *body.SoftwareLicense == "MPL-2.0" || *body.SoftwareLicense == "ISC" || *body.SoftwareLicense == "EPL-2.0" || *body.SoftwareLicense == "GPL-2.0" || *body.SoftwareLicense == "GPL-3.0" || *body.SoftwareLicense == "LGPL-2.1" || *body.SoftwareLicense == "LGPL-3.0" || *body.SoftwareLicense == "Community Specification License 1.0" || *body.SoftwareLicense == "Other" || *body.SoftwareLicense == "TBD / NA") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.software_license", *body.SoftwareLicense, []any{"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "MPL-2.0", "ISC", "EPL-2.0", "GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA"}))
+			}
+		}
+		if body.SpecificationLicense != nil {
+			if !(*body.SpecificationLicense == "Community Specification License 1.0" || *body.SpecificationLicense == "Joint Development Foundation Final Specification Agreement (FSA)" || *body.SpecificationLicense == "OWFa 1.0 (Patent and Copyright Grants)" || *body.SpecificationLicense == "OWFa 0.9 (Patent Only)" || *body.SpecificationLicense == "CC-BY-4.0" || *body.SpecificationLicense == "CC-BY-SA-4.0" || *body.SpecificationLicense == "CC0-1.0" || *body.SpecificationLicense == "Apache-2.0" || *body.SpecificationLicense == "Community Specification License" || *body.SpecificationLicense == "RAND-RF" || *body.SpecificationLicense == "RAND" || *body.SpecificationLicense == "International Mode" || *body.SpecificationLicense == "W3C Mode" || *body.SpecificationLicense == "Open Web Foundation Agreement 1.0 Mode" || *body.SpecificationLicense == "No Patent License" || *body.SpecificationLicense == "Not Applicable") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.specification_license", *body.SpecificationLicense, []any{"Community Specification License 1.0", "Joint Development Foundation Final Specification Agreement (FSA)", "OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode", "Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable"}))
+			}
+		}
+		if body.DocumentationLicense != nil {
+			if !(*body.DocumentationLicense == "" || *body.DocumentationLicense == "CC-BY-4.0" || *body.DocumentationLicense == "CC-BY-SA-4.0" || *body.DocumentationLicense == "CC0-1.0" || *body.DocumentationLicense == "Apache-2.0" || *body.DocumentationLicense == "MIT") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.documentation_license", *body.DocumentationLicense, []any{"", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}))
+			}
+		}
+		if body.DataLicense != nil {
+			if !(*body.DataLicense == "" || *body.DataLicense == "CDLA-Permissive-2.0" || *body.DataLicense == "CDLA-Permissive-1.0" || *body.DataLicense == "CDLA-Sharing-1.0" || *body.DataLicense == "OpenMDW-1.0" || *body.DataLicense == "ODbL-1.0" || *body.DataLicense == "CC-BY-4.0" || *body.DataLicense == "CC0-1.0") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.data_license", *body.DataLicense, []any{"", "CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0"}))
+			}
+		}
+		if body.ContributionAgreementNeeded != nil {
+			if !(*body.ContributionAgreementNeeded == "Yes" || *body.ContributionAgreementNeeded == "No" || *body.ContributionAgreementNeeded == "Not Defined") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.contribution_agreement_needed", *body.ContributionAgreementNeeded, []any{"Yes", "No", "Not Defined"}))
+			}
+		}
+		if body.ContributionAgreementURL != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.contribution_agreement_url", *body.ContributionAgreementURL, goa.FormatURI))
+		}
+		if body.GovernanceDocumentURL != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.governance_document_url", *body.GovernanceDocumentURL, goa.FormatURI))
 		}
 		if body.FormationDate != nil {
 			err = goa.MergeErrors(err, goa.ValidateFormat("body.formation_date", *body.FormationDate, goa.FormatDate))
@@ -203,29 +234,37 @@ func BuildCreateProjectPayload(projectServiceCreateProjectBody string, projectSe
 		}
 	}
 	v := &projectservice.CreateProjectPayload{
-		Slug:                       body.Slug,
-		Description:                body.Description,
-		Name:                       body.Name,
-		Public:                     body.Public,
-		IsFoundation:               body.IsFoundation,
-		ParentUID:                  body.ParentUID,
-		Stage:                      body.Stage,
-		Category:                   body.Category,
-		Funding:                    body.Funding,
-		CharterURL:                 body.CharterURL,
-		LegalEntityType:            body.LegalEntityType,
-		LegalEntityName:            body.LegalEntityName,
-		LegalParentUID:             body.LegalParentUID,
-		EntityDissolutionDate:      body.EntityDissolutionDate,
-		EntityFormationDocumentURL: body.EntityFormationDocumentURL,
-		AutojoinEnabled:            body.AutojoinEnabled,
-		FormationDate:              body.FormationDate,
-		LogoURL:                    body.LogoURL,
-		RepositoryURL:              body.RepositoryURL,
-		WebsiteURL:                 body.WebsiteURL,
-		ContactEmail:               body.ContactEmail,
-		AnnouncementDate:           body.AnnouncementDate,
-		MissionStatement:           body.MissionStatement,
+		Slug:                        body.Slug,
+		Description:                 body.Description,
+		Name:                        body.Name,
+		Public:                      body.Public,
+		IsFoundation:                body.IsFoundation,
+		ParentUID:                   body.ParentUID,
+		Stage:                       body.Stage,
+		Category:                    body.Category,
+		Funding:                     body.Funding,
+		CharterURL:                  body.CharterURL,
+		LegalEntityType:             body.LegalEntityType,
+		LegalEntityName:             body.LegalEntityName,
+		LegalParentUID:              body.LegalParentUID,
+		EntityDissolutionDate:       body.EntityDissolutionDate,
+		EntityFormationDocumentURL:  body.EntityFormationDocumentURL,
+		SoftwareLicense:             body.SoftwareLicense,
+		SpecificationLicense:        body.SpecificationLicense,
+		DocumentationLicense:        body.DocumentationLicense,
+		DataLicense:                 body.DataLicense,
+		ContributionAgreementNeeded: body.ContributionAgreementNeeded,
+		ContributionAgreementURL:    body.ContributionAgreementURL,
+		GovernanceDocumentURL:       body.GovernanceDocumentURL,
+		HasRepositories:             body.HasRepositories,
+		AutojoinEnabled:             body.AutojoinEnabled,
+		FormationDate:               body.FormationDate,
+		LogoURL:                     body.LogoURL,
+		RepositoryURL:               body.RepositoryURL,
+		WebsiteURL:                  body.WebsiteURL,
+		ContactEmail:                body.ContactEmail,
+		AnnouncementDate:            body.AnnouncementDate,
+		MissionStatement:            body.MissionStatement,
 	}
 	if body.FundingModel != nil {
 		v.FundingModel = make([]string, len(body.FundingModel))
@@ -378,7 +417,7 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 	{
 		err = json.Unmarshal([]byte(projectServiceUpdateProjectBaseBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"description\": \"project foo is a project about bar\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"formation_date\": \"2021-01-01\",\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"industry\": [\n         \"Ex beatae laudantium.\",\n         \"Dicta unde illum.\",\n         \"Ea voluptatibus.\",\n         \"Eligendi officiis quasi omnis dolor.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"name\": \"Foo Foundation\",\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"stage\": \"Formation - Exploratory\",\n      \"technical_activity_type\": [\n         \"Sit sunt suscipit eaque sit.\",\n         \"Ipsum voluptatem qui repellendus dicta quia dignissimos.\",\n         \"Sunt et nam autem et.\"\n      ],\n      \"technology\": [\n         \"Quae quia voluptatem commodi voluptas.\",\n         \"Sint et in dicta esse.\",\n         \"Ducimus dolore dolorem omnis.\"\n      ],\n      \"website_url\": \"https://example.com\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"contribution_agreement_needed\": \"Yes\",\n      \"contribution_agreement_url\": \"https://example.com/contribution-agreement.pdf\",\n      \"data_license\": \"CDLA-Permissive-2.0\",\n      \"description\": \"project foo is a project about bar\",\n      \"documentation_license\": \"CC-BY-4.0\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"formation_date\": \"2021-01-01\",\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"governance_document_url\": \"https://example.com/governance.pdf\",\n      \"has_repositories\": true,\n      \"industry\": [\n         \"Ex beatae laudantium.\",\n         \"Dicta unde illum.\",\n         \"Ea voluptatibus.\",\n         \"Eligendi officiis quasi omnis dolor.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"name\": \"Foo Foundation\",\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"software_license\": \"Apache-2.0\",\n      \"specification_license\": \"Community Specification License 1.0\",\n      \"stage\": \"Formation - Exploratory\",\n      \"technical_activity_type\": [\n         \"Sit sunt suscipit eaque sit.\",\n         \"Ipsum voluptatem qui repellendus dicta quia dignissimos.\",\n         \"Sunt et nam autem et.\"\n      ],\n      \"technology\": [\n         \"Quae quia voluptatem commodi voluptas.\",\n         \"Sint et in dicta esse.\",\n         \"Ducimus dolore dolorem omnis.\"\n      ],\n      \"website_url\": \"https://example.com\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.slug", body.Slug, goa.FormatRegexp))
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
@@ -421,6 +460,37 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 		}
 		if body.EntityFormationDocumentURL != nil {
 			err = goa.MergeErrors(err, goa.ValidateFormat("body.entity_formation_document_url", *body.EntityFormationDocumentURL, goa.FormatURI))
+		}
+		if body.SoftwareLicense != nil {
+			if !(*body.SoftwareLicense == "Apache-2.0" || *body.SoftwareLicense == "MIT" || *body.SoftwareLicense == "BSD-3-Clause" || *body.SoftwareLicense == "BSD-2-Clause" || *body.SoftwareLicense == "GPL-2.0-only" || *body.SoftwareLicense == "GPL-2.0-or-later" || *body.SoftwareLicense == "GPL-3.0-or-later" || *body.SoftwareLicense == "LGPL-2.1-or-later" || *body.SoftwareLicense == "MPL-2.0" || *body.SoftwareLicense == "ISC" || *body.SoftwareLicense == "EPL-2.0" || *body.SoftwareLicense == "GPL-2.0" || *body.SoftwareLicense == "GPL-3.0" || *body.SoftwareLicense == "LGPL-2.1" || *body.SoftwareLicense == "LGPL-3.0" || *body.SoftwareLicense == "Community Specification License 1.0" || *body.SoftwareLicense == "Other" || *body.SoftwareLicense == "TBD / NA") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.software_license", *body.SoftwareLicense, []any{"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "MPL-2.0", "ISC", "EPL-2.0", "GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA"}))
+			}
+		}
+		if body.SpecificationLicense != nil {
+			if !(*body.SpecificationLicense == "Community Specification License 1.0" || *body.SpecificationLicense == "Joint Development Foundation Final Specification Agreement (FSA)" || *body.SpecificationLicense == "OWFa 1.0 (Patent and Copyright Grants)" || *body.SpecificationLicense == "OWFa 0.9 (Patent Only)" || *body.SpecificationLicense == "CC-BY-4.0" || *body.SpecificationLicense == "CC-BY-SA-4.0" || *body.SpecificationLicense == "CC0-1.0" || *body.SpecificationLicense == "Apache-2.0" || *body.SpecificationLicense == "Community Specification License" || *body.SpecificationLicense == "RAND-RF" || *body.SpecificationLicense == "RAND" || *body.SpecificationLicense == "International Mode" || *body.SpecificationLicense == "W3C Mode" || *body.SpecificationLicense == "Open Web Foundation Agreement 1.0 Mode" || *body.SpecificationLicense == "No Patent License" || *body.SpecificationLicense == "Not Applicable") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.specification_license", *body.SpecificationLicense, []any{"Community Specification License 1.0", "Joint Development Foundation Final Specification Agreement (FSA)", "OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode", "Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable"}))
+			}
+		}
+		if body.DocumentationLicense != nil {
+			if !(*body.DocumentationLicense == "" || *body.DocumentationLicense == "CC-BY-4.0" || *body.DocumentationLicense == "CC-BY-SA-4.0" || *body.DocumentationLicense == "CC0-1.0" || *body.DocumentationLicense == "Apache-2.0" || *body.DocumentationLicense == "MIT") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.documentation_license", *body.DocumentationLicense, []any{"", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}))
+			}
+		}
+		if body.DataLicense != nil {
+			if !(*body.DataLicense == "" || *body.DataLicense == "CDLA-Permissive-2.0" || *body.DataLicense == "CDLA-Permissive-1.0" || *body.DataLicense == "CDLA-Sharing-1.0" || *body.DataLicense == "OpenMDW-1.0" || *body.DataLicense == "ODbL-1.0" || *body.DataLicense == "CC-BY-4.0" || *body.DataLicense == "CC0-1.0") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.data_license", *body.DataLicense, []any{"", "CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0"}))
+			}
+		}
+		if body.ContributionAgreementNeeded != nil {
+			if !(*body.ContributionAgreementNeeded == "Yes" || *body.ContributionAgreementNeeded == "No" || *body.ContributionAgreementNeeded == "Not Defined") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.contribution_agreement_needed", *body.ContributionAgreementNeeded, []any{"Yes", "No", "Not Defined"}))
+			}
+		}
+		if body.ContributionAgreementURL != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.contribution_agreement_url", *body.ContributionAgreementURL, goa.FormatURI))
+		}
+		if body.GovernanceDocumentURL != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.governance_document_url", *body.GovernanceDocumentURL, goa.FormatURI))
 		}
 		if body.FormationDate != nil {
 			err = goa.MergeErrors(err, goa.ValidateFormat("body.formation_date", *body.FormationDate, goa.FormatDate))
@@ -488,27 +558,35 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 		}
 	}
 	v := &projectservice.UpdateProjectBasePayload{
-		Slug:                       body.Slug,
-		Description:                body.Description,
-		Name:                       body.Name,
-		Public:                     body.Public,
-		IsFoundation:               body.IsFoundation,
-		ParentUID:                  body.ParentUID,
-		Stage:                      body.Stage,
-		Category:                   body.Category,
-		Funding:                    body.Funding,
-		CharterURL:                 body.CharterURL,
-		LegalEntityType:            body.LegalEntityType,
-		LegalEntityName:            body.LegalEntityName,
-		LegalParentUID:             body.LegalParentUID,
-		EntityDissolutionDate:      body.EntityDissolutionDate,
-		EntityFormationDocumentURL: body.EntityFormationDocumentURL,
-		AutojoinEnabled:            body.AutojoinEnabled,
-		FormationDate:              body.FormationDate,
-		LogoURL:                    body.LogoURL,
-		RepositoryURL:              body.RepositoryURL,
-		WebsiteURL:                 body.WebsiteURL,
-		ContactEmail:               body.ContactEmail,
+		Slug:                        body.Slug,
+		Description:                 body.Description,
+		Name:                        body.Name,
+		Public:                      body.Public,
+		IsFoundation:                body.IsFoundation,
+		ParentUID:                   body.ParentUID,
+		Stage:                       body.Stage,
+		Category:                    body.Category,
+		Funding:                     body.Funding,
+		CharterURL:                  body.CharterURL,
+		LegalEntityType:             body.LegalEntityType,
+		LegalEntityName:             body.LegalEntityName,
+		LegalParentUID:              body.LegalParentUID,
+		EntityDissolutionDate:       body.EntityDissolutionDate,
+		EntityFormationDocumentURL:  body.EntityFormationDocumentURL,
+		SoftwareLicense:             body.SoftwareLicense,
+		SpecificationLicense:        body.SpecificationLicense,
+		DocumentationLicense:        body.DocumentationLicense,
+		DataLicense:                 body.DataLicense,
+		ContributionAgreementNeeded: body.ContributionAgreementNeeded,
+		ContributionAgreementURL:    body.ContributionAgreementURL,
+		GovernanceDocumentURL:       body.GovernanceDocumentURL,
+		HasRepositories:             body.HasRepositories,
+		AutojoinEnabled:             body.AutojoinEnabled,
+		FormationDate:               body.FormationDate,
+		LogoURL:                     body.LogoURL,
+		RepositoryURL:               body.RepositoryURL,
+		WebsiteURL:                  body.WebsiteURL,
+		ContactEmail:                body.ContactEmail,
 	}
 	if body.FundingModel != nil {
 		v.FundingModel = make([]string, len(body.FundingModel))

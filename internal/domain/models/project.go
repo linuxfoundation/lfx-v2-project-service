@@ -36,34 +36,43 @@ type FormationLead struct {
 
 // ProjectBase is the key-value store representation of a project base.
 type ProjectBase struct {
-	UID                        string     `json:"uid"`
-	Slug                       string     `json:"slug"`
-	Name                       string     `json:"name"`
-	Description                string     `json:"description"`
-	Public                     bool       `json:"public"`
-	IsFoundation               bool       `json:"is_foundation"`
-	ParentUID                  string     `json:"parent_uid"`
-	Stage                      string     `json:"stage"`
-	Category                   string     `json:"category"`
-	LegalEntityType            string     `json:"legal_entity_type"`
-	LegalEntityName            string     `json:"legal_entity_name"`
-	LegalParentUID             string     `json:"legal_parent_uid"`
-	Funding                    string     `json:"funding"`
-	FundingModel               []string   `json:"funding_model"`
-	Industry                   []string   `json:"industry"`
-	Technology                 []string   `json:"technology"`
-	TechnicalActivityType      []string   `json:"technical_activity_type"`
-	EntityDissolutionDate      *time.Time `json:"entity_dissolution_date"`
-	EntityFormationDocumentURL string     `json:"entity_formation_document_url"`
-	FormationDate              *time.Time `json:"formation_date"`
-	AutojoinEnabled            bool       `json:"autojoin_enabled"`
-	CharterURL                 string     `json:"charter_url"`
-	LogoURL                    string     `json:"logo_url"`
-	WebsiteURL                 string     `json:"website_url"`
-	RepositoryURL              string     `json:"repository_url"`
-	ContactEmail               string     `json:"contact_email"`
-	CreatedAt                  *time.Time `json:"created_at"`
-	UpdatedAt                  *time.Time `json:"updated_at"`
+	UID                         string     `json:"uid"`
+	Slug                        string     `json:"slug"`
+	Name                        string     `json:"name"`
+	Description                 string     `json:"description"`
+	Public                      bool       `json:"public"`
+	IsFoundation                bool       `json:"is_foundation"`
+	ParentUID                   string     `json:"parent_uid"`
+	Stage                       string     `json:"stage"`
+	Category                    string     `json:"category"`
+	LegalEntityType             string     `json:"legal_entity_type"`
+	LegalEntityName             string     `json:"legal_entity_name"`
+	LegalParentUID              string     `json:"legal_parent_uid"`
+	Funding                     string     `json:"funding"`
+	FundingModel                []string   `json:"funding_model"`
+	Industry                    []string   `json:"industry"`
+	Technology                  []string   `json:"technology"`
+	TechnicalActivityType       []string   `json:"technical_activity_type"`
+	EntityDissolutionDate       *time.Time `json:"entity_dissolution_date"`
+	EntityFormationDocumentURL  string     `json:"entity_formation_document_url"`
+	FormationDate               *time.Time `json:"formation_date"`
+	AutojoinEnabled             bool       `json:"autojoin_enabled"`
+	CharterURL                  string     `json:"charter_url"`
+	SoftwareLicense             string     `json:"software_license"`
+	SpecificationLicense        string     `json:"specification_license"`
+	DocumentationLicense        string     `json:"documentation_license"`
+	DataLicense                 string     `json:"data_license"`
+	ContributionAgreementNeeded string     `json:"contribution_agreement_needed"`
+	ContributionAgreementURL    string     `json:"contribution_agreement_url"`
+	GovernanceDocumentURL       string     `json:"governance_document_url"`
+	// HasRepositories is nil when unset, which means the project has repositories.
+	HasRepositories *bool      `json:"has_repositories,omitempty"`
+	LogoURL         string     `json:"logo_url"`
+	WebsiteURL      string     `json:"website_url"`
+	RepositoryURL   string     `json:"repository_url"`
+	ContactEmail    string     `json:"contact_email"`
+	CreatedAt       *time.Time `json:"created_at"`
+	UpdatedAt       *time.Time `json:"updated_at"`
 }
 
 // ProjectSettings is the key-value store representation of a project settings.

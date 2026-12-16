@@ -40,10 +40,12 @@ For what the service manages (projects and their settings, links, folders and do
 
 Public projects are readable without logging in. For the anonymous principal
 (`_anonymous`), `GET /projects` and `GET /projects/:id` omit these fields:
-`autojoin_enabled`, `contact_email`, `created_at`, `entity_dissolution_date`,
-`entity_formation_document_url`, `formation_date`, `funding`, `funding_model`,
-`is_foundation`, `legal_entity_name`, `legal_entity_type`, `legal_parent_uid` and
-`updated_at`. Authenticated callers receive every field. `lfx-v2-query-service`
+`autojoin_enabled`, `contact_email`, `contribution_agreement_needed`,
+`contribution_agreement_url`, `created_at`, `data_license`, `documentation_license`,
+`entity_dissolution_date`, `entity_formation_document_url`, `formation_date`,
+`funding`, `funding_model`, `governance_document_url`, `has_repositories`,
+`is_foundation`, `legal_entity_name`, `legal_entity_type`, `legal_parent_uid`,
+`software_license`, `specification_license` and `updated_at`. Authenticated callers receive every field. `lfx-v2-query-service`
 withholds the same fields from anonymous `project` results; keep the two lists in sync.
 
 ### NATS Message Handlers

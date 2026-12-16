@@ -89,6 +89,7 @@ var _ = Service("project-service", func() {
 			ProjectLegalParentUIDAttribute()
 			ProjectEntityDissolutionDateAttribute()
 			ProjectEntityFormationDocumentURLAttribute()
+			ProjectLicenseAndAgreementAttributes()
 			ProjectAutojoinEnabledAttribute()
 			ProjectFormationDateAttribute()
 			ProjectLogoURLWriteAttribute()
@@ -204,17 +205,18 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-base", func() {
-		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge, with one exception family: industry, technology and technical_activity_type keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. " +
+		Description("Update an existing project's base information. Update semantics: full replace (PUT), not a merge, with one exception family: industry, technology, technical_activity_type, documentation_license, data_license and has_repositories keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. " +
 			"JSON null is decoded exactly like an omitted property for every field: a null required field returns 400, a null clearable field clears, and a null preserved field preserves. " +
 			"Field semantics on update:\n\n" +
 			"| Class | Fields | What to send |\n" +
 			"|---|---|---|\n" +
 			"| Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid \"\" means no parent). name must not be blank, start with '{' or contain control characters. |\n" +
-			"| Cleared when omitted; \"\" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat \"0001-01-01\" as a cleared date. |\n" +
+			"| Cleared when omitted; \"\" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, software_license, specification_license, contribution_agreement_needed, contribution_agreement_url, governance_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat \"0001-01-01\" as a cleared date. |\n" +
 			"| Cleared when omitted; \"\" accepted | legal_entity_name | Omit or send \"\" to clear. |\n" +
 			"| Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |\n" +
 			"| Cleared when omitted (list) | funding_model | Omit or send [] to clear. |\n" +
 			"| Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |\n" +
+			"| Preserved when omitted (v2-only) | documentation_license, data_license, has_repositories | Omit (or null) to keep the stored value. documentation_license and data_license accept an empty string to clear; has_repositories is a boolean where unset means true. |\n" +
 			"| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding \"Supported by Parent Project\" requires a non-empty parent_uid. Violations return 400. |\n" +
 			"| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |\n\n" +
 			"Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as \"Prospect\" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. " +
@@ -248,6 +250,7 @@ var _ = Service("project-service", func() {
 			ProjectLegalParentUIDAttribute()
 			ProjectEntityDissolutionDateAttribute()
 			ProjectEntityFormationDocumentURLAttribute()
+			ProjectLicenseAndAgreementAttributes()
 			ProjectAutojoinEnabledAttribute()
 			ProjectFormationDateAttribute()
 			ProjectLogoURLWriteAttribute()
