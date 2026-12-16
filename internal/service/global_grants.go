@@ -14,6 +14,7 @@ const (
 	relationGlobalWriter       = "global_writer"
 	relationGlobalAuditor      = "global_auditor"
 	relationGlobalMarketingOps = "global_marketing_ops"
+	relationTeamMember         = "member"
 
 	stageProspect              = "Prospect"
 	stageFormationConfidential = "Formation - Confidential"

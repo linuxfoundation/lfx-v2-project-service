@@ -451,7 +451,7 @@ When OpenFGA is enabled, the following authorization checks are enforced:
 - **POST /projects** - Requires `writer` relation (not `writer_guard`) on the parent project (if parent_uid is specified), so the creator can always read the project it creates
 - **GET /projects/:id** - Requires `viewer` relation on the specific project
 - **GET /projects/:id/settings** - Requires `auditor_guard` relation on the specific project
-- **PUT /projects/:id** - Requires `writer_guard` relation on the specific project
+- **PUT /projects/:id** - Requires `writer_guard` relation on the specific project; changing `stage` additionally requires membership of the `formation` team (checked in the service, not by Heimdall)
 - **PUT /projects/:id/settings** - Requires `writer_guard` relation on the specific project
 - **DELETE /projects/:id** - Requires `owner` relation on the specific project
 

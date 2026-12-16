@@ -1392,6 +1392,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 		requiredFrom time.Time
 		setupMocks   func(*domainmocks.MockProjectRepository, *domainmocks.MockMessageBuilder)
 		fgaChecker   *domainmocks.MockAccessChecker
+		origin       string
 		skipEtag     bool
 		wantErr      bool
 		expectedErr  error
@@ -1405,7 +1406,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			requiredFrom: waiverActive,
 			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, nil).Once()
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
 			},
 			wantErr:     true,
 			expectedErr: domain.ErrProjectRuleViolation,
@@ -1418,7 +1419,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				LegalParentUID: misc.StringPtr(legalParentUID),
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", LegalParentUID: legalParentUID}, nil).Once()
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", LegalParentUID: legalParentUID}, uint64(1), nil).Once()
 				repo.On("GetProjectUIDFromSlug", mock.Anything, "lfprojects").Return("", domain.ErrProjectNotFound).Maybe()
 				repo.On("GetProjectUIDFromSlug", mock.Anything, "jdf-llc").Return("", domain.ErrProjectNotFound).Maybe()
 			},
@@ -1433,7 +1434,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				ParentUID: "11111111-2222-3333-4444-555555555555",
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", ParentUID: "11111111-2222-3333-4444-555555555555"}, nil).Once()
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", ParentUID: "11111111-2222-3333-4444-555555555555"}, uint64(1), nil).Once()
 				repo.On("ProjectExists", mock.Anything, "11111111-2222-3333-4444-555555555555").Return(true, nil).Once()
 			},
 			wantErr:     true,
@@ -1447,9 +1448,9 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
 				formationDate := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
 					UID: "project-uid-1", Slug: "test-project", FormationDate: &formationDate,
-				}, nil).Once()
+				}, uint64(1), nil).Once()
 				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
 					return p.FormationDate == nil
 				}), uint64(1)).Return(nil).Once()
@@ -1463,7 +1464,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				LegalParentUID: misc.StringPtr(legalParentUID),
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, nil).Once()
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project"}, uint64(1), nil).Once()
 				repo.On("ProjectExists", mock.Anything, legalParentUID).Return(false, nil).Once()
 			},
 			wantErr:     true,
@@ -1476,9 +1477,9 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				LegalParentUID: misc.StringPtr(legalParentUID),
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
 					UID: "project-uid-1", Slug: "test-project", Name: "Test Project", LegalParentUID: legalParentUID,
-				}, nil).Once()
+				}, uint64(1), nil).Once()
 				repo.On("GetProjectUIDFromSlug", mock.Anything, "lfprojects").Return("", domain.ErrProjectNotFound).Maybe()
 				repo.On("GetProjectUIDFromSlug", mock.Anything, "jdf-llc").Return("", domain.ErrProjectNotFound).Maybe()
 				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
@@ -1493,10 +1494,10 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
 					UID: "project-uid-1", Slug: "test-project", Industry: []string{"Energy & Climate"},
 					Technology: []string{"Blockchain"}, TechnicalActivityType: []string{"Open Data"},
-				}, nil)
+				}, uint64(1), nil)
 				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
 					return assert.ObjectsAreEqual([]string{"Energy & Climate"}, p.Industry) &&
 						assert.ObjectsAreEqual([]string{"Blockchain"}, p.Technology) &&
@@ -1517,10 +1518,10 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				Industry: []string{}, Technology: []string{"Linux Kernel"}, TechnicalActivityType: []string{},
 			},
 			setupMocks: func(repo *domainmocks.MockProjectRepository, publisher *domainmocks.MockMessageBuilder) {
-				repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
+				repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{
 					UID: "project-uid-1", Slug: "test-project", Industry: []string{"Energy & Climate"},
 					Technology: []string{"Blockchain"}, TechnicalActivityType: []string{"Open Data"},
-				}, nil)
+				}, uint64(1), nil)
 				repo.On("UpdateProjectBase", mock.Anything, mock.MatchedBy(func(p *models.ProjectBase) bool {
 					return p.Industry != nil && len(p.Industry) == 0 &&
 						assert.ObjectsAreEqual([]string{"Linux Kernel"}, p.Technology) &&
@@ -1556,7 +1557,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				settingsDB := &models.ProjectSettings{
 					UID: "project-uid-1",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(settingsDB, nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
@@ -1602,7 +1603,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					ParentUID: "", // existing has no parent; payload adds one → FGA-relevant change
 				}
 				settingsDB := &models.ProjectSettings{UID: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(5), nil)
 				mockRepo.On("ProjectExists", mock.Anything, "11111111-2222-3333-4444-555555555555").Return(true, nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(5)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(settingsDB, nil)
@@ -1700,7 +1701,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				// Public and ParentUID unchanged — FGA publish must NOT happen.
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
@@ -1723,7 +1724,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				// Public and ParentUID unchanged — FGA publish must NOT happen.
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
@@ -1745,7 +1746,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Slug: "my-project",
 					Name: "My Project",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(1), nil)
 			},
 			wantErr:     true,
 			expectedErr: domain.ErrValidationFailed,
@@ -1767,7 +1768,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					ParentUID: "11111111-2222-3333-4444-555555555555",
 				}
 				settingsDB := &models.ProjectSettings{UID: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(3), nil)
 				mockRepo.On("ProjectExists", mock.Anything, "22222222-3333-4444-5555-666666666666").Return(true, nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(3)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(settingsDB, nil)
@@ -1783,6 +1784,116 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name: "stage change by a formation team member is allowed",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Exploratory"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Engaged"}, uint64(1), nil)
+				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
+			},
+			fgaChecker: func() *domainmocks.MockAccessChecker {
+				m := &domainmocks.MockAccessChecker{}
+				m.On("Check", mock.Anything, "user:alice", "member", "team:formation").Return(true, nil)
+				return m
+			}(),
+			wantErr: false,
+		},
+		{
+			name: "stage change by a caller outside the formation team is rejected",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Exploratory"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Engaged"}, uint64(1), nil)
+			},
+			fgaChecker: func() *domainmocks.MockAccessChecker {
+				m := &domainmocks.MockAccessChecker{}
+				m.On("Check", mock.Anything, "user:alice", "member", "team:formation").Return(false, nil)
+				return m
+			}(),
+			wantErr:     true,
+			expectedErr: domain.ErrStageChangeForbidden,
+		},
+		{
+			name: "omitting stage on a staged project counts as a change and is rejected for a non-member",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Engaged"}, uint64(1), nil)
+			},
+			fgaChecker: func() *domainmocks.MockAccessChecker {
+				m := &domainmocks.MockAccessChecker{}
+				m.On("Check", mock.Anything, "user:alice", "member", "team:formation").Return(false, nil)
+				return m
+			}(),
+			wantErr:     true,
+			expectedErr: domain.ErrStageChangeForbidden,
+		},
+		{
+			name: "stage change fails with an internal error when the team check fails",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Exploratory"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Engaged"}, uint64(1), nil)
+			},
+			fgaChecker: func() *domainmocks.MockAccessChecker {
+				m := &domainmocks.MockAccessChecker{}
+				m.On("Check", mock.Anything, "user:alice", "member", "team:formation").Return(false, errors.New("nats down"))
+				return m
+			}(),
+			wantErr:     true,
+			expectedErr: domain.ErrInternal,
+		},
+		{
+			name: "unchanged stage skips the team check",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Exploratory"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Exploratory"}, uint64(1), nil)
+				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
+			},
+			fgaChecker: &domainmocks.MockAccessChecker{},
+			wantErr:    false,
+		},
+		{
+			name: "stage change from the v1 sync origin skips the team check",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Exploratory"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Engaged"}, uint64(1), nil)
+				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
+				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
+			},
+			fgaChecker: &domainmocks.MockAccessChecker{},
+			origin:     events.OriginV1SyncHelper,
+			wantErr:    false,
+		},
+		{
+			name: "stale project read is rejected before the stage check can be skipped",
+			payload: &projsvc.UpdateProjectBasePayload{
+				UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("2"), Slug: "test-project", Name: "Test Project",
+				Stage: misc.StringPtr("Formation - Exploratory"),
+			},
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Exploratory"}, uint64(1), nil)
+			},
+			fgaChecker:  &domainmocks.MockAccessChecker{},
+			wantErr:     true,
+			expectedErr: domain.ErrRevisionMismatch,
+		},
+		{
 			name: "stage moves into Prospect — publishes owner-only global grants",
 			payload: &projsvc.UpdateProjectBasePayload{
 				UID:     misc.StringPtr("project-uid-1"),
@@ -1793,7 +1904,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Active"}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(&models.ProjectSettings{UID: "project-uid-1"}, nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
@@ -1818,7 +1929,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Formation - Confidential"}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(&models.ProjectSettings{UID: "project-uid-1"}, nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
@@ -1842,7 +1953,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
 				projectDB := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: "Prospect"}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
 				// GetProjectSettings and PublishAccessMessage must NOT be called.
@@ -1866,7 +1977,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Name:   "Test Project",
 					Public: false,
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
 				// GetProjectSettings and PublishAccessMessage must NOT be called.
@@ -1894,7 +2005,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Public: false,
 				}
 				settingsDB := &models.ProjectSettings{UID: "project-uid-1"}
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(settingsDB, nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
@@ -1919,7 +2030,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Name:      "Child Project",
 					ParentUID: "11111111-2222-3333-4444-555555555555",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(3), nil)
 			},
 			fgaChecker: func() *domainmocks.MockAccessChecker {
 				m := &domainmocks.MockAccessChecker{}
@@ -1945,7 +2056,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Name:      "Child Project",
 					ParentUID: "11111111-2222-3333-4444-555555555555",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(3), nil)
 			},
 			fgaChecker: func() *domainmocks.MockAccessChecker {
 				m := &domainmocks.MockAccessChecker{}
@@ -1972,7 +2083,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Name:      "Child Project",
 					ParentUID: "11111111-2222-3333-4444-555555555555",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(3), nil)
 			},
 			fgaChecker: func() *domainmocks.MockAccessChecker {
 				m := &domainmocks.MockAccessChecker{}
@@ -1998,7 +2109,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Name:      "Child Project",
 					ParentUID: "11111111-2222-3333-4444-555555555555",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(3), nil)
 			},
 			fgaChecker: func() *domainmocks.MockAccessChecker {
 				m := &domainmocks.MockAccessChecker{}
@@ -2025,7 +2136,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					Name:      "Child Project",
 					ParentUID: "11111111-2222-3333-4444-555555555555",
 				}
-				mockRepo.On("GetProjectBase", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").Return(projectDB, uint64(3), nil)
 			},
 			fgaChecker: func() *domainmocks.MockAccessChecker {
 				m := &domainmocks.MockAccessChecker{}
@@ -2061,7 +2172,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "existing project not found",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(nil, domain.ErrProjectNotFound)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(nil, uint64(0), domain.ErrProjectNotFound)
 			},
 			wantErr:     true,
 			expectedErr: domain.ErrProjectNotFound,
@@ -2070,7 +2181,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "existing project read fails",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(nil, errors.New("kv unavailable"))
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(nil, uint64(0), errors.New("kv unavailable"))
 			},
 			wantErr:     true,
 			expectedErr: domain.ErrInternal,
@@ -2079,7 +2190,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "new slug existence check fails",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "renamed-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("ProjectSlugExists", mock.Anything, "renamed-project").Return(false, errors.New("kv unavailable"))
 			},
 			wantErr:     true,
@@ -2089,7 +2200,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "new slug already taken",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "taken-slug", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("ProjectSlugExists", mock.Anything, "taken-slug").Return(true, nil)
 			},
 			wantErr:     true,
@@ -2099,7 +2210,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "parent UID is not a valid UUID",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project", ParentUID: "not-a-uuid"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 			},
 			wantErr:     true,
 			expectedErr: domain.ErrValidationFailed,
@@ -2108,7 +2219,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "parent existence check fails",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project", ParentUID: "11111111-2222-3333-4444-555555555555"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("ProjectExists", mock.Anything, "11111111-2222-3333-4444-555555555555").Return(false, errors.New("kv unavailable"))
 			},
 			wantErr:     true,
@@ -2118,7 +2229,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "parent project not found",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project", ParentUID: "11111111-2222-3333-4444-555555555555"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("ProjectExists", mock.Anything, "11111111-2222-3333-4444-555555555555").Return(false, nil)
 			},
 			wantErr:     true,
@@ -2128,7 +2239,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "repository reports revision mismatch",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(domain.ErrRevisionMismatch)
 			},
 			wantErr:     true,
@@ -2138,7 +2249,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "repository update fails with internal error",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(domain.ErrInternal)
 			},
 			wantErr:     true,
@@ -2148,7 +2259,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "repository update fails with unclassified error",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(errors.New("kv unavailable"))
 			},
 			wantErr:     true,
@@ -2158,7 +2269,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "settings read fails when FGA state changed",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project", Public: misc.BoolPtr(true)},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockRepo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(nil, errors.New("kv unavailable"))
 			},
@@ -2169,7 +2280,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			name:    "indexer publish failure returns internal error",
 			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr("project-uid-1"), IfMatch: misc.StringPtr("1"), Slug: "test-project", Name: "Test Project"},
 			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockBuilder *domainmocks.MockMessageBuilder) {
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, nil)
+				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project"}, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(errors.New("nats unavailable"))
 			},
@@ -2184,7 +2295,6 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				createdAt := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
 				existing := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", CreatedAt: &createdAt}
 				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(existing, uint64(9), nil)
-				mockRepo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(existing, nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(9)).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil)
 			},
@@ -2216,6 +2326,9 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			tt.setupMocks(mockRepo, mockBuilder)
 
 			ctx := context.WithValue(context.Background(), constants.PrincipalContextID, "alice")
+			if tt.origin != "" {
+				ctx = context.WithValue(ctx, constants.OriginContextID, tt.origin)
+			}
 			result, err := service.UpdateProjectBase(ctx, tt.payload)
 
 			if tt.wantErr {

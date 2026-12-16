@@ -80,6 +80,23 @@ func (s *ProjectsService) requireParentWriter(ctx context.Context, user, parentU
 	return nil
 }
 
+// requireFormationTeam checks that the calling user is a member of the formation
+// team via fga-sync. It guards changes to a project's stage, which only the team
+// may make. It returns ErrStageChangeForbidden on denial and ErrInternal on a
+// fga-sync or NATS failure.
+func (s *ProjectsService) requireFormationTeam(ctx context.Context, user string) error {
+	allowed, err := s.FGAChecker.Check(ctx, user, relationTeamMember, fgaconstants.ObjectTypeTeam+teamFormation)
+	if err != nil {
+		slog.ErrorContext(ctx, "fga formation team membership check failed", constants.ErrKey, err)
+		return domain.ErrInternal
+	}
+	if !allowed {
+		slog.WarnContext(ctx, "caller is not a member of the formation team, stage change rejected")
+		return domain.ErrStageChangeForbidden
+	}
+	return nil
+}
+
 // GetProjects fetches all projects
 func (s *ProjectsService) GetProjects(ctx context.Context) ([]*projsvc.ProjectFull, error) {
 	if !s.ServiceReady() {
@@ -445,7 +462,10 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	ctx = log.AppendCtx(ctx, slog.String("etag", strconv.FormatUint(revision, 10)))
 
 	// Check if the project exists and use some of the existing project data for the update.
-	existingProjectDB, err := s.ProjectRepository.GetProjectBase(ctx, *payload.UID)
+	// The record is read with its revision, which must match the one the write replaces. The
+	// stage check below compares the payload against this record, so a stale or concurrently
+	// changed read must fail here and not let a caller skip the formation-team check.
+	existingProjectDB, existingRevision, err := s.ProjectRepository.GetProjectBaseWithRevision(ctx, *payload.UID)
 	if err != nil {
 		if errors.Is(err, domain.ErrProjectNotFound) {
 			slog.WarnContext(ctx, "project not found", constants.ErrKey, err)
@@ -453,6 +473,11 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		}
 		slog.ErrorContext(ctx, "error checking if project exists", constants.ErrKey, err)
 		return nil, domain.ErrInternal
+	}
+	if existingRevision != revision {
+		slog.WarnContext(ctx, "stored project revision differs from the revision being replaced",
+			"stored_revision", existingRevision, "requested_revision", revision)
+		return nil, domain.ErrRevisionMismatch
 	}
 
 	// Check if the new slug is already taken
@@ -500,6 +525,21 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		}
 		if payload.ParentUID != "" {
 			if err := s.requireParentWriter(ctx, user, payload.ParentUID, "new"); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	// Only the formation team may change a project's stage. This is a full replace, so
+	// omitting stage on a project that has one clears it and counts as a change. Writes
+	// carrying the signed v1 sync origin are exempt, so a stage set in PCC still lands.
+	// Skipped when FGAChecker is nil (FGA_ENABLED=false, local dev). Authorization runs
+	// before any further reads so unauthorized requests are rejected cheaply.
+	if s.FGAChecker != nil && misc.ValueOrZero(payload.Stage) != existingProjectDB.Stage {
+		origin, _ := ctx.Value(constants.OriginContextID).(string)
+		if origin != events.OriginV1SyncHelper {
+			principal, _ := ctx.Value(constants.PrincipalContextID).(string)
+			if err := s.requireFormationTeam(ctx, fgaconstants.ObjectTypeUser+principal); err != nil {
 				return nil, err
 			}
 		}
