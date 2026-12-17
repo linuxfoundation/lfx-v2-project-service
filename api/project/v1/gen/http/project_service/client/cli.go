@@ -378,17 +378,12 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 	{
 		err = json.Unmarshal([]byte(projectServiceUpdateProjectBaseBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"description\": \"project foo is a project about bar\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"formation_date\": \"2021-01-01\",\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"industry\": [\n         \"Ex beatae laudantium.\",\n         \"Dicta unde illum.\",\n         \"Ea voluptatibus.\",\n         \"Eligendi officiis quasi omnis dolor.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"name\": \"Foo Foundation\",\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"stage\": \"Formation - Exploratory\",\n      \"technical_activity_type\": [\n         \"Sit sunt suscipit eaque sit.\",\n         \"Ipsum voluptatem qui repellendus dicta quia dignissimos.\",\n         \"Sunt et nam autem et.\"\n      ],\n      \"technology\": [\n         \"Quae quia voluptatem commodi voluptas.\",\n         \"Sint et in dicta esse.\",\n         \"Ducimus dolore dolorem omnis.\"\n      ],\n      \"website_url\": \"https://example.com\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"description\": \"project foo is a project about bar\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"formation_date\": \"2021-01-01\",\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"industry\": [\n         \"Ex beatae laudantium.\",\n         \"Dicta unde illum.\",\n         \"Ea voluptatibus.\",\n         \"Eligendi officiis quasi omnis dolor.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"name\": \"Foo Foundation\",\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"technical_activity_type\": [\n         \"Sit sunt suscipit eaque sit.\",\n         \"Ipsum voluptatem qui repellendus dicta quia dignissimos.\",\n         \"Sunt et nam autem et.\"\n      ],\n      \"technology\": [\n         \"Quae quia voluptatem commodi voluptas.\",\n         \"Sint et in dicta esse.\",\n         \"Ducimus dolore dolorem omnis.\"\n      ],\n      \"website_url\": \"https://example.com\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.slug", body.Slug, goa.FormatRegexp))
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
 		if utf8.RuneCountInString(body.Name) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
-		}
-		if body.Stage != nil {
-			if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
-			}
 		}
 		if body.Category != nil {
 			if !(*body.Category == "Active" || *body.Category == "Adopted" || *body.Category == "Archived" || *body.Category == "At-Large" || *body.Category == "Early Adoption" || *body.Category == "Emeritus" || *body.Category == "Graduated" || *body.Category == "Growth" || *body.Category == "Idle" || *body.Category == "Impact" || *body.Category == "Incubating" || *body.Category == "Kanister" || *body.Category == "Mature" || *body.Category == "Pre-LFESS" || *body.Category == "Sandbox" || *body.Category == "SIG" || *body.Category == "Standards" || *body.Category == "TAC" || *body.Category == "Working Group" || *body.Category == "TAG" || *body.Category == "NONE") {
@@ -494,7 +489,6 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 		Public:                     body.Public,
 		IsFoundation:               body.IsFoundation,
 		ParentUID:                  body.ParentUID,
-		Stage:                      body.Stage,
 		Category:                   body.Category,
 		Funding:                    body.Funding,
 		CharterURL:                 body.CharterURL,
@@ -533,6 +527,78 @@ func BuildUpdateProjectBasePayload(projectServiceUpdateProjectBaseBody string, p
 		for i, val := range body.TechnicalActivityType {
 			v.TechnicalActivityType[i] = val
 		}
+	}
+	v.UID = &uid
+	v.Version = version
+	v.BearerToken = bearerToken
+	v.XSync = xSync
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
+// BuildUpdateProjectStagePayload builds the payload for the project-service
+// update-project-stage endpoint from CLI flags.
+func BuildUpdateProjectStagePayload(projectServiceUpdateProjectStageBody string, projectServiceUpdateProjectStageUID string, projectServiceUpdateProjectStageVersion string, projectServiceUpdateProjectStageBearerToken string, projectServiceUpdateProjectStageXSync string, projectServiceUpdateProjectStageIfMatch string) (*projectservice.UpdateProjectStagePayload, error) {
+	var err error
+	var body UpdateProjectStageRequestBody
+	{
+		err = json.Unmarshal([]byte(projectServiceUpdateProjectStageBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"stage\": \"Active\"\n   }'")
+		}
+		if !(body.Stage == "Formation - Exploratory" || body.Stage == "Formation - Engaged" || body.Stage == "Active" || body.Stage == "Archived" || body.Stage == "Formation - On Hold" || body.Stage == "Formation - Disengaged" || body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var uid string
+	{
+		uid = projectServiceUpdateProjectStageUID
+		err = goa.MergeErrors(err, goa.ValidateFormat("uid", uid, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var version *string
+	{
+		if projectServiceUpdateProjectStageVersion != "" {
+			version = &projectServiceUpdateProjectStageVersion
+			if !(*version == "1") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1"}))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if projectServiceUpdateProjectStageBearerToken != "" {
+			bearerToken = &projectServiceUpdateProjectStageBearerToken
+		}
+	}
+	var xSync *bool
+	{
+		if projectServiceUpdateProjectStageXSync != "" {
+			var val bool
+			val, err = strconv.ParseBool(projectServiceUpdateProjectStageXSync)
+			xSync = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+			}
+		}
+	}
+	var ifMatch *string
+	{
+		if projectServiceUpdateProjectStageIfMatch != "" {
+			ifMatch = &projectServiceUpdateProjectStageIfMatch
+		}
+	}
+	v := &projectservice.UpdateProjectStagePayload{
+		Stage: body.Stage,
 	}
 	v.UID = &uid
 	v.Version = version

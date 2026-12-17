@@ -205,19 +205,32 @@ func ProjectDescriptionAttribute() {
 	})
 }
 
-// ProjectStageAttribute is the DSL attribute for a project stage.
+// projectStages lists the accepted project stages, shared by the create payload
+// and the stage-change payload so the two cannot drift.
+var projectStages = []any{
+	"Formation - Exploratory",
+	"Formation - Engaged",
+	"Active",
+	"Archived",
+	"Formation - On Hold",
+	"Formation - Disengaged",
+	"Prospect",
+}
+
+// ProjectStageAttribute is the DSL attribute for a project stage on create.
 func ProjectStageAttribute() {
-	Attribute("stage", String, "The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.", func() {
+	Attribute("stage", String, "The stage of the project. Optional on create. It cannot be changed through PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.", func() {
 		Example("Formation - Exploratory")
-		Enum(
-			"Formation - Exploratory",
-			"Formation - Engaged",
-			"Active",
-			"Archived",
-			"Formation - On Hold",
-			"Formation - Disengaged",
-			"Prospect",
-		)
+		Enum(projectStages...)
+	})
+}
+
+// ProjectStageChangeAttribute is the DSL attribute for the stage sent to the
+// stage-change endpoint. Unlike on create it is required and cannot be empty.
+func ProjectStageChangeAttribute() {
+	Attribute("stage", String, "The new stage of the project. Required. Stages Formation - Engaged, Active and Archived require the stored legal_entity_type; Archived requires the stored entity_dissolution_date. A project stored as Prospect has the global writer, auditor and marketing-ops team grants withheld; moving it to any other stage restores them, and moving a project to Prospect withholds them.", func() {
+		Example("Active")
+		Enum(projectStages...)
 	})
 }
 

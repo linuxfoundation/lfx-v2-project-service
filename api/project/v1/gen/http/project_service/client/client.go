@@ -41,6 +41,10 @@ type Client struct {
 	// update-project-base endpoint.
 	UpdateProjectBaseDoer goahttp.Doer
 
+	// UpdateProjectStage Doer is the HTTP client used to make requests to the
+	// update-project-stage endpoint.
+	UpdateProjectStageDoer goahttp.Doer
+
 	// UpdateProjectSettings Doer is the HTTP client used to make requests to the
 	// update-project-settings endpoint.
 	UpdateProjectSettingsDoer goahttp.Doer
@@ -142,6 +146,7 @@ func NewClient(
 		GetOneProjectBaseDoer:       doer,
 		GetOneProjectSettingsDoer:   doer,
 		UpdateProjectBaseDoer:       doer,
+		UpdateProjectStageDoer:      doer,
 		UpdateProjectSettingsDoer:   doer,
 		DeleteProjectDoer:           doer,
 		ResolveProjectSlugDoer:      doer,
@@ -283,6 +288,30 @@ func (c *Client) UpdateProjectBase() goa.Endpoint {
 		resp, err := c.UpdateProjectBaseDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("project-service", "update-project-base", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateProjectStage returns an endpoint that makes HTTP requests to the
+// project-service service update-project-stage server.
+func (c *Client) UpdateProjectStage() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateProjectStageRequest(c.encoder)
+		decodeResponse = DecodeUpdateProjectStageResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateProjectStageRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateProjectStageDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("project-service", "update-project-stage", err)
 		}
 		return decodeResponse(resp)
 	}

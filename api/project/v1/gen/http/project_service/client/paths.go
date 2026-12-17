@@ -38,6 +38,11 @@ func UpdateProjectBaseProjectServicePath(uid string) string {
 	return fmt.Sprintf("/projects/%v", uid)
 }
 
+// UpdateProjectStageProjectServicePath returns the URL path to the project-service service update-project-stage HTTP endpoint.
+func UpdateProjectStageProjectServicePath(uid string) string {
+	return fmt.Sprintf("/projects/%v/stage", uid)
+}
+
 // UpdateProjectSettingsProjectServicePath returns the URL path to the project-service service update-project-settings HTTP endpoint.
 func UpdateProjectSettingsProjectServicePath(uid string) string {
 	return fmt.Sprintf("/projects/%v/settings", uid)

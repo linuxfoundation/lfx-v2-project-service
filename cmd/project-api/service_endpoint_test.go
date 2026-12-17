@@ -178,7 +178,6 @@ func TestHandleError(t *testing.T) {
 	}{
 		{name: "service unavailable", err: domain.ErrServiceUnavailable, wantType: &projsvc.ServiceUnavailableError{}, wantMessage: domain.ErrServiceUnavailable.Error()},
 		{name: "forbidden", err: domain.ErrForbidden, wantType: &projsvc.ForbiddenError{}, wantMessage: domain.ErrForbidden.Error()},
-		{name: "stage change forbidden", err: domain.ErrStageChangeForbidden, wantType: &projsvc.ForbiddenError{}, wantMessage: domain.ErrStageChangeForbidden.Error()},
 		{name: "validation failed", err: domain.ErrValidationFailed, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrValidationFailed.Error()},
 		{name: "invalid parent project", err: domain.ErrInvalidParentProject, wantType: &projsvc.BadRequestError{}, wantMessage: domain.ErrInvalidParentProject.Error()},
 		{name: "project rule violation", err: domain.NewRuleViolation("charter_url must be an http or https URL"), wantType: &projsvc.BadRequestError{}, wantMessage: "charter_url must be an http or https URL"},

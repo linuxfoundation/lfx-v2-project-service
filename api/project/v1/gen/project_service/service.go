@@ -54,7 +54,7 @@ type Service interface {
 	// otherwise 400. description and parent_uid may be an empty string (parent_uid
 	// "" means no parent). name must not be blank, start with '{' or contain
 	// control characters. |
-	// | Cleared when omitted; "" is rejected | stage, category, funding,
+	// | Cleared when omitted; "" is rejected | category, funding,
 	// legal_entity_type, legal_parent_uid, charter_url,
 	// entity_formation_document_url, logo_url, website_url, repository_url,
 	// contact_email, formation_date, entity_dissolution_date | Omit (or null) to
@@ -72,32 +72,42 @@ type Service interface {
 	// | Conditionally required | entity_dissolution_date, legal_entity_type,
 	// legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated
 	// on the resulting record, so each is judged against the values you send, not
-	// the stored ones. See the per-field descriptions: Archived requires
-	// entity_dissolution_date; Formation - Engaged, Active and Archived require
-	// legal_entity_type and, by type, legal_parent_uid, parent_uid,
-	// legal_entity_name and formation_date; funding "Supported by Parent Project"
-	// requires a non-empty parent_uid. Violations return 400. |
+	// the stored ones, together with the stored stage. See the per-field
+	// descriptions: Archived requires entity_dissolution_date; Formation -
+	// Engaged, Active and Archived require legal_entity_type and, by type,
+	// legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding
+	// "Supported by Parent Project" requires a non-empty parent_uid. Violations
+	// return 400. |
 	// | Read-only / server-managed | uid (path parameter), created_at, updated_at
 	// | Not part of the request body. |
 
-	// Always send stage. Omitting it clears the stored stage, which (a) skips
-	// every stage-gated rule above for this write, and (b) changes access: a
-	// project stored as "Prospect" that is updated without stage is no longer
-	// treated as Prospect, so the global writer, auditor and marketing-ops team
-	// grants withheld for Prospect are restored and the access message is
-	// republished. There is no way to send an empty stage; stage cannot be cleared
-	// explicitly other than by omitting it. slug may change on update; a slug
-	// already used by another project returns 409. Changing parent_uid when FGA is
-	// enabled requires writer_guard on both the old and the new parent. Changing
-	// stage when FGA is enabled requires membership of the formation team
-	// (otherwise 403, naming the reason); omitting stage on a project that has one
-	// counts as a change. Writes carrying the signed v1 sync origin are exempt.
-	// Other fields keep the writer_guard rule. Concurrency: send the ETag from the
-	// matching GET in If-Match; it is required (a missing or non-numeric value
-	// returns 400), and a stale value returns 409 (this service predates the
-	// 412/428 convention). If-Match is not enforced only when the service runs
-	// with SKIP_ETAG_VALIDATION=true, which is for local development.
+	// stage is not an input of this endpoint: the stored stage is kept, and a
+	// stage property in the body is ignored. Change it with PUT
+	// /projects/{uid}/stage, which only the formation team may call. The
+	// stage-gated rules above are evaluated against the stored stage. slug may
+	// change on update; a slug already used by another project returns 409.
+	// Changing parent_uid when FGA is enabled requires writer_guard on both the
+	// old and the new parent. Other fields keep the writer_guard rule.
+	// Concurrency: send the ETag from the matching GET in If-Match; it is required
+	// (a missing or non-numeric value returns 400), and a stale value returns 409
+	// (this service predates the 412/428 convention). If-Match is not enforced
+	// only when the service runs with SKIP_ETAG_VALIDATION=true, which is for
+	// local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
+	// Change a project's stage. Only members of the formation team may call this;
+	// the gateway rejects every other caller before the request reaches the
+	// service. The new stage is evaluated against the stored record: stages
+	// Formation - Engaged, Active and Archived require the stored
+	// legal_entity_type (and, by type, the other legal-entity fields), and
+	// Archived requires the stored entity_dissolution_date. A violation returns
+	// 400 naming the rule. Moving a project to or from Prospect withholds or
+	// restores the global writer, auditor and marketing-ops team grants and
+	// republishes the access message. Concurrency: send the ETag from the matching
+	// GET of the project base in If-Match; it is required (a missing or
+	// non-numeric value returns 400), and a stale value returns 409. If-Match is
+	// not enforced only when the service runs with SKIP_ETAG_VALIDATION=true,
+	// which is for local development.
+	UpdateProjectStage(context.Context, *UpdateProjectStagePayload) (res *ProjectBase, err error)
 	// Update an existing project's settings. Update semantics: full replace (PUT),
 	// not a merge, with one exception family: mentorship_program_admins,
 	// formation_lead, formation_committee_uid and formation_mailing_list_uid keep
@@ -228,7 +238,7 @@ const ServiceName = "project-service"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [23]string{"get-projects", "create-project", "get-one-project-base", "get-one-project-settings", "update-project-base", "update-project-settings", "delete-project", "resolve-project-slug", "readyz", "livez", "create-project-link", "get-project-link", "update-project-link", "delete-project-link", "create-project-folder", "get-project-folder", "update-project-folder", "delete-project-folder", "upload-project-document", "get-project-document", "download-project-document", "update-project-document", "delete-project-document"}
+var MethodNames = [24]string{"get-projects", "create-project", "get-one-project-base", "get-one-project-settings", "update-project-base", "update-project-stage", "update-project-settings", "delete-project", "resolve-project-slug", "readyz", "livez", "create-project-link", "get-project-link", "update-project-link", "delete-project-link", "create-project-folder", "get-project-folder", "update-project-folder", "delete-project-folder", "upload-project-document", "get-project-document", "download-project-document", "update-project-document", "delete-project-document"}
 
 // Display-only user identity for audit attribution on viewer-readable
 // resources.
@@ -319,12 +329,9 @@ type CreateProjectPayload struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID string
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
@@ -692,12 +699,9 @@ type ProjectBase struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
@@ -846,12 +850,9 @@ type ProjectFull struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
@@ -1096,14 +1097,6 @@ type UpdateProjectBasePayload struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID string
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
-	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
 	Category *string
@@ -1293,6 +1286,27 @@ type UpdateProjectSettingsPayload struct {
 	// UID of the project's formation mailing list; On settings update: omit (or
 	// null) to preserve the stored value, send "" to clear. Ignored on create.
 	FormationMailingListUID *string
+}
+
+// UpdateProjectStagePayload is the payload type of the project-service service
+// update-project-stage method.
+type UpdateProjectStagePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Deprecated: accepted for backward compatibility but has no effect.
+	XSync *bool
+	// If-Match header value for conditional requests
+	IfMatch *string
+	// Version of the API
+	Version *string
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID *string
+	// The new stage of the project. Required. Stages Formation - Engaged, Active
+	// and Archived require the stored legal_entity_type; Archived requires the
+	// stored entity_dissolution_date. A project stored as Prospect has the global
+	// writer, auditor and marketing-ops team grants withheld; moving it to any
+	// other stage restores them, and moving a project to Prospect withholds them.
+	Stage string
 }
 
 // UploadProjectDocumentPayload is the payload type of the project-service

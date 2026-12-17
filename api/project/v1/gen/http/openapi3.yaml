@@ -837,15 +837,15 @@ paths:
                 | Class | Fields | What to send |
                 |---|---|---|
                 | Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid "" means no parent). name must not be blank, start with '{' or contain control characters. |
-                | Cleared when omitted; "" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
+                | Cleared when omitted; "" is rejected | category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
                 | Cleared when omitted; "" accepted | legal_entity_name | Omit or send "" to clear. |
                 | Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |
                 | Cleared when omitted (list) | funding_model | Omit or send [] to clear. |
                 | Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |
-                | Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
+                | Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones, together with the stored stage. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
                 | Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |
 
-                Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as "Prospect" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Changing stage when FGA is enabled requires membership of the formation team (otherwise 403, naming the reason); omitting stage on a project that has one counts as a change. Writes carrying the signed v1 sync origin are exempt. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
+                stage is not an input of this endpoint: the stored stage is kept, and a stage property in the body is ignored. Change it with PUT /projects/{uid}/stage, which only the formation team may call. The stage-gated rules above are evaluated against the stored stage. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
             operationId: project-service#update-project-base
             parameters:
                 - name: v
@@ -920,7 +920,6 @@ paths:
                             public: true
                             repository_url: https://example.com/project
                             slug: project-slug
-                            stage: Formation - Exploratory
                             technical_activity_type:
                                 - Sit sunt suscipit eaque sit.
                                 - Ipsum voluptatem qui repellendus dicta quia dignissimos.
@@ -2852,6 +2851,154 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{uid}/stage:
+        put:
+            tags:
+                - project-service
+            summary: update-project-stage project-service
+            description: 'Change a project''s stage. Only members of the formation team may call this; the gateway rejects every other caller before the request reaches the service. The new stage is evaluated against the stored record: stages Formation - Engaged, Active and Archived require the stored legal_entity_type (and, by type, the other legal-entity fields), and Archived requires the stored entity_dissolution_date. A violation returns 400 naming the rule. Moving a project to or from Prospect withholds or restores the global writer, auditor and marketing-ops team grants and republishes the access message. Concurrency: send the ETag from the matching GET of the project base in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.'
+            operationId: project-service#update-project-stage
+            parameters:
+                - name: v
+                  in: query
+                  description: Version of the API
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Version of the API
+                    example: "1"
+                    enum:
+                        - "1"
+                  example: "1"
+                - name: uid
+                  in: path
+                  description: Project UID -- v2 uid, not related to v1 id directly
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UID -- v2 uid, not related to v1 id directly
+                    example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                    format: uuid
+                  example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                - name: X-Sync
+                  in: header
+                  description: 'Deprecated: accepted for backward compatibility but has no effect.'
+                  allowEmptyValue: true
+                  schema:
+                    type: boolean
+                    description: 'Deprecated: accepted for backward compatibility but has no effect.'
+                    example: true
+                  example: true
+                - name: If-Match
+                  in: header
+                  description: If-Match header value for conditional requests
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: If-Match header value for conditional requests
+                    example: "123"
+                  example: "123"
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateProjectStageRequestBody'
+                        example:
+                            stage: Active
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ProjectBase'
+                            example:
+                                autojoin_enabled: false
+                                category: Active
+                                charter_url: https://example.com/charter.pdf
+                                contact_email: project-lead@example.com
+                                created_at: "2021-01-01T00:00:00Z"
+                                description: project foo is a project about bar
+                                entity_dissolution_date: "2021-12-31"
+                                entity_formation_document_url: https://example.com/formation.pdf
+                                formation_date: "2021-01-01"
+                                funding: Funded
+                                funding_model:
+                                    - Crowdfunding
+                                industry:
+                                    - Deserunt rerum nihil quo in ipsum.
+                                    - Qui non eum perspiciatis assumenda corrupti.
+                                    - Est aperiam.
+                                    - Rerum aut omnis aut fugiat.
+                                is_foundation: false
+                                legal_entity_name: Example Foundation LLC
+                                legal_entity_type: Subproject
+                                legal_parent_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                logo_url: https://example.com/logo.svg
+                                name: Foo Foundation
+                                parent_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                public: true
+                                repository_url: https://example.com/project
+                                slug: project-slug
+                                stage: Formation - Exploratory
+                                technical_activity_type:
+                                    - Sunt aut voluptatem explicabo.
+                                    - Maxime ut commodi.
+                                    - Quaerat nihil excepturi voluptatum unde quisquam nostrum.
+                                technology:
+                                    - Suscipit dolor sed consequatur rerum eius ut.
+                                    - Ratione quas nihil ipsa perspiciatis dicta quis.
+                                uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                                updated_at: "2021-01-01T00:00:00Z"
+                                website_url: https://example.com
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The resource was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: The resource already exists.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/slug-to-uid/{slug}:
         get:
             tags:
@@ -3140,13 +3287,11 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Sunt non amet.
+                        example: Fugiat reiciendis ut neque iste magni.
                     description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Veritatis magnam laudantium et ut magni.
-                        - Consequatur quisquam eius ipsa sapiente praesentium magnam.
-                        - Et est repellat quo quisquam autem maiores.
-                        - Ea sed et autem.
+                        - Totam blanditiis exercitationem veniam rerum quos quos.
+                        - Et reprehenderit aut tenetur in.
                 is_foundation:
                     type: boolean
                     description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
@@ -3235,7 +3380,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: The stage of the project. Optional on create. It cannot be changed through PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -3249,23 +3394,21 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Nihil qui unde culpa distinctio sit et.
+                        example: Magnam possimus quisquam corrupti omnis.
                     description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Nobis facere odit dolor unde.
-                        - Animi ipsam voluptatem dolores aliquid mollitia.
-                        - Quibusdam eos sunt laboriosam magnam possimus quisquam.
+                        - Ab tenetur saepe sit non labore.
+                        - Ut blanditiis esse.
                 technology:
                     type: array
                     items:
                         type: string
-                        example: Est inventore.
+                        example: Omnis nihil qui unde.
                     description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Reiciendis ut.
-                        - Iste magni in suscipit totam blanditiis.
-                        - Veniam rerum quos.
-                        - Est et reprehenderit aut tenetur in ad.
+                        - Sit et doloribus accusantium.
+                        - Facere odit dolor unde excepturi animi ipsam.
+                        - Dolores aliquid mollitia voluptas quibusdam eos sunt.
                 website_url:
                     type: string
                     description: 'The URL of the project website. On update: omit to clear (an empty string is rejected).'
@@ -3317,10 +3460,9 @@ components:
                 funding_model:
                     - Crowdfunding
                 industry:
-                    - Libero dolore.
-                    - Tenetur saepe sit non labore.
-                    - Ut blanditiis esse.
-                    - Exercitationem maiores.
+                    - Maiores est voluptatem soluta non perferendis.
+                    - Adipisci eveniet.
+                    - Ut sit.
                 is_foundation: false
                 legal_entity_name: Example Foundation LLC
                 legal_entity_type: Subproject
@@ -3358,11 +3500,11 @@ components:
                 slug: project-slug
                 stage: Formation - Exploratory
                 technical_activity_type:
+                    - Non quam commodi cum autem culpa.
+                    - Ea sequi est impedit cupiditate facere.
+                technology:
                     - Harum mollitia deserunt id.
                     - Inventore placeat aut expedita.
-                technology:
-                    - Soluta non perferendis adipisci adipisci eveniet.
-                    - Ut sit.
                 website_url: https://example.com
                 writers:
                     - avatar: https://example.com/avatar3.jpg
@@ -3401,7 +3543,7 @@ components:
                 avatar:
                     type: string
                     description: Optional Formation Lead avatar URL
-                    example: Modi esse.
+                    example: Ut dolor animi placeat.
                 email:
                     type: string
                     description: Formation Lead email
@@ -3410,12 +3552,12 @@ components:
                 name:
                     type: string
                     description: Formation Lead name
-                    example: Repudiandae dolore.
+                    example: Ullam fuga neque nemo.
             description: Formation Lead contact details from the v1 project record.
             example:
-                avatar: Nulla illum dolor exercitationem veniam laborum enim.
-                email: dk@M.uVF
-                name: Aperiam atque est officia.
+                avatar: Dolor omnis.
+                email: FR@i.Ld
+                name: Non rem labore voluptas tenetur.
         GetProjectsResponseBody:
             type: object
             properties:
@@ -3811,6 +3953,102 @@ components:
                           email: bob.wilson@example.com
                           name: Bob Wilson
                           username: bobwilson101
+                    - announcement_date: "2021-01-01"
+                      auditors:
+                        - avatar: https://example.com/avatar1.jpg
+                          email: john.doe@example.com
+                          name: John Doe
+                          username: johndoe123
+                        - avatar: https://example.com/avatar2.jpg
+                          email: jane.smith@example.com
+                          name: Jane Smith
+                          username: janesmith456
+                      autojoin_enabled: false
+                      category: Active
+                      charter_url: https://example.com/charter.pdf
+                      contact_email: project-lead@example.com
+                      created_at: "2021-01-01T00:00:00Z"
+                      description: project foo is a project about bar
+                      entity_dissolution_date: "2021-12-31"
+                      entity_formation_document_url: https://example.com/formation.pdf
+                      executive_director:
+                        avatar: https://example.com/avatar.jpg
+                        email: jane.smith@example.com
+                        name: Jane Smith
+                        username: janesmith456
+                      formation_committee_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                      formation_date: "2021-01-01"
+                      formation_lead:
+                        avatar: Et soluta itaque architecto et.
+                        email: YV@b.gV
+                        name: Corporis velit quis quo.
+                      formation_mailing_list_uid: "157996"
+                      funding: Funded
+                      funding_model:
+                        - Crowdfunding
+                      industry:
+                        - Sed iste et aut.
+                        - Blanditiis enim velit perspiciatis.
+                        - Doloremque rerum minus sunt.
+                        - Alias corporis ullam ut non.
+                      is_foundation: false
+                      legal_entity_name: Example Foundation LLC
+                      legal_entity_type: Subproject
+                      legal_parent_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                      logo_url: https://example.com/logo.svg
+                      meeting_coordinators:
+                        - avatar: https://example.com/avatar1.jpg
+                          email: john.doe@example.com
+                          name: John Doe
+                          username: johndoe123
+                        - avatar: https://example.com/avatar2.jpg
+                          email: jane.smith@example.com
+                          name: Jane Smith
+                          username: janesmith456
+                      mentorship_program_admins:
+                        - avatar: https://example.com/avatar.jpg
+                          email: jane.smith@example.com
+                          name: Jane Smith
+                          username: janesmith456
+                      mission_statement: The mission of the project is to build a sustainable ecosystem around open source projects to accelerate technology development and industry adoption.
+                      name: Foo Foundation
+                      opportunity_owner:
+                        avatar: https://example.com/avatar.jpg
+                        email: jane.smith@example.com
+                        name: Jane Smith
+                        username: janesmith456
+                      parent_uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                      program_manager:
+                        avatar: https://example.com/avatar.jpg
+                        email: jane.smith@example.com
+                        name: Jane Smith
+                        username: janesmith456
+                      public: true
+                      repository_url: https://example.com/project
+                      slug: project-slug
+                      stage: Formation - Exploratory
+                      technical_activity_type:
+                        - Nihil sit.
+                        - Autem minus itaque consequuntur at.
+                        - Adipisci quas ex et.
+                        - Omnis quia autem vel.
+                      technology:
+                        - Autem at.
+                        - Nobis rerum provident ipsum et.
+                        - Optio necessitatibus maiores corrupti non.
+                        - Exercitationem ducimus culpa ea.
+                      uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                      updated_at: "2021-01-01T00:00:00Z"
+                      website_url: https://example.com
+                      writers:
+                        - avatar: https://example.com/avatar3.jpg
+                          email: alice.johnson@example.com
+                          name: Alice Johnson
+                          username: alicejohnson789
+                        - avatar: https://example.com/avatar4.jpg
+                          email: bob.wilson@example.com
+                          name: Bob Wilson
+                          username: bobwilson101
             required:
                 - projects
         InternalServerError:
@@ -3959,13 +4197,11 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Aliquam non unde eum consectetur molestiae.
+                        example: Ipsum dolorem quam quo sit earum rerum.
                     description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Ullam officia neque error.
-                        - Soluta et officia.
-                        - Dolore quia.
-                        - Dolorem nihil.
+                        - Delectus adipisci dolorem assumenda.
+                        - Est molestiae ut ab cupiditate molestiae.
                 is_foundation:
                     type: boolean
                     description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
@@ -4020,7 +4256,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: The stage of the project. Optional on create. It cannot be changed through PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4034,22 +4270,22 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Rerum quos.
+                        example: Quibusdam vel ratione.
                     description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Adipisci dolorem.
-                        - Vel est molestiae ut ab cupiditate molestiae.
-                        - Dolore odio animi in quibusdam non ipsum.
-                        - Et veritatis inventore placeat.
+                        - Labore illo eos.
+                        - In architecto suscipit.
                 technology:
                     type: array
                     items:
                         type: string
-                        example: Maxime harum omnis et.
+                        example: Dolore odio animi in quibusdam non ipsum.
                     description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Eligendi sapiente non molestiae rerum qui.
-                        - Quia ipsum dolorem quam quo sit.
+                        - Veritatis inventore placeat.
+                        - Atque dolores.
+                        - Voluptate et ratione nemo sit voluptatum.
+                        - Qui ut molestias.
                 uid:
                     type: string
                     description: Project UID -- v2 uid, not related to v1 id directly
@@ -4080,9 +4316,9 @@ components:
                 funding_model:
                     - Crowdfunding
                 industry:
-                    - Dolores est.
-                    - Et ratione nemo sit.
-                    - Recusandae qui ut molestias consequatur quibusdam.
+                    - Magnam repellendus doloribus rerum esse odio.
+                    - Numquam soluta et ut molestiae adipisci.
+                    - Quod quaerat repellat modi quia ut.
                 is_foundation: false
                 legal_entity_name: Example Foundation LLC
                 legal_entity_type: Subproject
@@ -4095,12 +4331,14 @@ components:
                 slug: project-slug
                 stage: Formation - Exploratory
                 technical_activity_type:
-                    - Magnam repellendus doloribus rerum esse odio.
-                    - Numquam soluta et ut molestiae adipisci.
-                    - Quod quaerat repellat modi quia ut.
+                    - Nulla illum dolor exercitationem veniam laborum enim.
+                    - Nobis cupiditate velit voluptas omnis ullam.
+                    - Modi alias et animi et.
                 technology:
-                    - Architecto consequatur labore illo eos.
-                    - In architecto suscipit.
+                    - Dolore qui deserunt modi.
+                    - Blanditiis aperiam atque.
+                    - Officia vel.
+                    - Cupiditate illo sapiente distinctio earum alias mollitia.
                 uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 updated_at: "2021-01-01T00:00:00Z"
                 website_url: https://example.com
@@ -4349,12 +4587,12 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Cupiditate velit voluptas omnis ullam quo modi.
+                        example: Asperiores vitae impedit aliquid.
                     description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Animi et sint.
-                        - Fuga neque nemo sint.
-                        - Ut dolor animi placeat.
+                        - Doloremque id voluptatem.
+                        - Facere provident saepe.
+                        - Et dolores iusto maxime aut.
                 is_foundation:
                     type: boolean
                     description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
@@ -4441,7 +4679,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: The stage of the project. Optional on create. It cannot be changed through PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4455,23 +4693,22 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Dolorem doloremque id voluptatem eligendi facere.
+                        example: Delectus ducimus atque.
                     description: 'Technical activity types of the project. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Deserunt et dolores iusto maxime.
-                        - Totam nisi.
-                        - Aut exercitationem.
-                        - Voluptatem voluptate corrupti doloribus dolores et nemo.
+                        - Dolorem fugiat.
+                        - Non sed enim sequi ea commodi et.
                 technology:
                     type: array
                     items:
                         type: string
-                        example: Non rem labore voluptas tenetur.
+                        example: Nisi quia aut exercitationem.
                     description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Eius esse sequi aperiam ea eaque ut.
-                        - Dolor omnis.
-                        - Nobis asperiores vitae impedit aliquid.
+                        - Voluptate corrupti doloribus dolores.
+                        - Nemo nihil.
+                        - Non eos et asperiores.
+                        - Rerum vel ad provident et quia.
                 uid:
                     type: string
                     description: Project UID -- v2 uid, not related to v1 id directly
@@ -4537,9 +4774,8 @@ components:
                 funding_model:
                     - Crowdfunding
                 industry:
-                    - Non eos et asperiores.
-                    - Rerum vel ad provident et quia.
-                    - Delectus ducimus atque.
+                    - Dicta odit deleniti ab consequatur sunt.
+                    - Mollitia saepe dicta nulla ut incidunt accusamus.
                 is_foundation: false
                 legal_entity_name: Example Foundation LLC
                 legal_entity_type: Subproject
@@ -4577,11 +4813,13 @@ components:
                 slug: project-slug
                 stage: Formation - Exploratory
                 technical_activity_type:
-                    - Dicta odit deleniti ab consequatur sunt.
-                    - Mollitia saepe dicta nulla ut incidunt accusamus.
+                    - Vitae consequatur quisquam eius.
+                    - Sapiente praesentium magnam.
+                    - Et est repellat quo quisquam autem maiores.
+                    - Ea sed et autem.
                 technology:
-                    - Dolorem fugiat.
-                    - Non sed enim sequi ea commodi et.
+                    - Deleniti eos sunt non amet.
+                    - Rerum veritatis magnam laudantium et.
                 uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 updated_at: "2021-01-01T00:00:00Z"
                 website_url: https://example.com
@@ -4931,13 +5169,11 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Non quam commodi cum autem culpa.
+                        example: Magni possimus eius iste necessitatibus sit ipsum.
                     description: 'Industry sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
-                        - Sequi est impedit.
-                        - Facere omnis molestiae magni possimus eius.
-                        - Necessitatibus sit ipsum in voluptatem.
-                        - Quia itaque ea unde dolorum nisi atque.
+                        - Sequi quia itaque.
+                        - Unde dolorum nisi atque id eligendi.
                 is_foundation:
                     type: boolean
                     description: 'Whether the project is a foundation. On update: omitting it stores false; send the value you want.'
@@ -4992,18 +5228,6 @@ components:
                     example: project-slug
                     format: regexp
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
-                stage:
-                    type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
-                    example: Formation - Exploratory
-                    enum:
-                        - Formation - Exploratory
-                        - Formation - Engaged
-                        - Active
-                        - Archived
-                        - Formation - On Hold
-                        - Formation - Disengaged
-                        - Prospect
                 technical_activity_type:
                     type: array
                     items:
@@ -5018,7 +5242,7 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Eligendi a harum illo molestiae.
+                        example: Harum illo molestiae.
                     description: 'Technology sectors to which the project applies. On update: omit (or null) to preserve the stored list, send [] to clear.'
                     example:
                         - Modi molestiae fugit ea eum.
@@ -5056,7 +5280,6 @@ components:
                 public: true
                 repository_url: https://example.com/project
                 slug: project-slug
-                stage: Formation - Exploratory
                 technical_activity_type:
                     - Unde perspiciatis minima dolore placeat consequatur.
                     - Labore nam nostrum.
@@ -5246,6 +5469,25 @@ components:
                       email: bob.wilson@example.com
                       name: Bob Wilson
                       username: bobwilson101
+        UpdateProjectStageRequestBody:
+            type: object
+            properties:
+                stage:
+                    type: string
+                    description: The new stage of the project. Required. Stages Formation - Engaged, Active and Archived require the stored legal_entity_type; Archived requires the stored entity_dissolution_date. A project stored as Prospect has the global writer, auditor and marketing-ops team grants withheld; moving it to any other stage restores them, and moving a project to Prospect withholds them.
+                    example: Active
+                    enum:
+                        - Formation - Exploratory
+                        - Formation - Engaged
+                        - Active
+                        - Archived
+                        - Formation - On Hold
+                        - Formation - Disengaged
+                        - Prospect
+            example:
+                stage: Active
+            required:
+                - stage
         UploadProjectDocumentPayload:
             type: object
             properties:
