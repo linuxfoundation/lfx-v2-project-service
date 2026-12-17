@@ -210,17 +210,17 @@ var _ = Service("project-service", func() {
 			"| Class | Fields | What to send |\n" +
 			"|---|---|---|\n" +
 			"| Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid \"\" means no parent). name must not be blank, start with '{' or contain control characters. |\n" +
-			"| Cleared when omitted; \"\" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat \"0001-01-01\" as a cleared date. |\n" +
+			"| Cleared when omitted; \"\" is rejected | category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat \"0001-01-01\" as a cleared date. |\n" +
 			"| Cleared when omitted; \"\" accepted | legal_entity_name | Omit or send \"\" to clear. |\n" +
 			"| Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |\n" +
 			"| Cleared when omitted (list) | funding_model | Omit or send [] to clear. |\n" +
 			"| Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |\n" +
-			"| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding \"Supported by Parent Project\" requires a non-empty parent_uid. Violations return 400. |\n" +
+			"| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones, together with the stored stage. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding \"Supported by Parent Project\" requires a non-empty parent_uid. Violations return 400. |\n" +
 			"| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |\n\n" +
-			"Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as \"Prospect\" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. " +
+			"stage is not an input of this endpoint: the stored stage is kept, and a stage property in the body is ignored. Change it with PUT /projects/{uid}/stage, which only the formation team may call. The stage-gated rules above are evaluated against the stored stage. " +
 			"slug may change on update; a slug already used by another project returns 409. " +
 			"Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. " +
-			"Changing stage when FGA is enabled requires membership of the formation team (otherwise 403, naming the reason); omitting stage on a project that has one counts as a change. Writes carrying the signed v1 sync origin are exempt. Other fields keep the writer_guard rule. " +
+			"Other fields keep the writer_guard rule. " +
 			"Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
@@ -237,7 +237,6 @@ var _ = Service("project-service", func() {
 			ProjectPublicAttribute()
 			ProjectIsFoundationAttribute()
 			ProjectParentUIDAttribute()
-			ProjectStageAttribute()
 			ProjectCategoryAttribute()
 			ProjectFundingAttribute()
 			ProjectFundingModelAttribute()
@@ -278,6 +277,50 @@ var _ = Service("project-service", func() {
 			Response(StatusOK)
 			Response("BadRequest", StatusBadRequest)
 			Response("Forbidden", StatusForbidden)
+			Response("NotFound", StatusNotFound)
+			Response("Conflict", StatusConflict)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("update-project-stage", func() {
+		Description("Change a project's stage. Only members of the formation team may call this; the gateway rejects every other caller before the request reaches the service. " +
+			"The new stage is evaluated against the stored record: stages Formation - Engaged, Active and Archived require the stored legal_entity_type (and, by type, the other legal-entity fields), and Archived requires the stored entity_dissolution_date. A violation returns 400 naming the rule. " +
+			"Moving a project to or from Prospect withholds or restores the global writer, auditor and marketing-ops team grants and republishes the access message. " +
+			"Concurrency: send the ETag from the matching GET of the project base in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
+
+		Security(JWTAuth)
+
+		Payload(func() {
+			BearerTokenAttribute()
+			XSyncAttribute()
+			IfMatchAttribute()
+			VersionAttribute()
+			ProjectUIDAttribute()
+			ProjectStageChangeAttribute()
+			Required("stage")
+		})
+
+		Result(ProjectBase)
+
+		Error("BadRequest", BadRequestError, "Bad request")
+		Error("NotFound", NotFoundError, "Resource not found")
+		Error("Conflict", ConflictError, "Conflict")
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ServiceUnavailableError, "Service unavailable")
+
+		HTTP(func() {
+			PUT("/projects/{uid}/stage")
+			Params(func() {
+				Param("version:v")
+				Param("uid")
+			})
+			Header("bearer_token:Authorization")
+			Header("x_sync:X-Sync")
+			Header("if_match:If-Match")
+			Response(StatusOK)
+			Response("BadRequest", StatusBadRequest)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
 			Response("InternalServerError", StatusInternalServerError)

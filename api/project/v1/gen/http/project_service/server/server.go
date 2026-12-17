@@ -30,6 +30,7 @@ type Server struct {
 	GetOneProjectBase       http.Handler
 	GetOneProjectSettings   http.Handler
 	UpdateProjectBase       http.Handler
+	UpdateProjectStage      http.Handler
 	UpdateProjectSettings   http.Handler
 	DeleteProject           http.Handler
 	ResolveProjectSlug      http.Handler
@@ -112,6 +113,7 @@ func New(
 			{"GetOneProjectBase", "GET", "/projects/{uid}"},
 			{"GetOneProjectSettings", "GET", "/projects/{uid}/settings"},
 			{"UpdateProjectBase", "PUT", "/projects/{uid}"},
+			{"UpdateProjectStage", "PUT", "/projects/{uid}/stage"},
 			{"UpdateProjectSettings", "PUT", "/projects/{uid}/settings"},
 			{"DeleteProject", "DELETE", "/projects/{uid}"},
 			{"ResolveProjectSlug", "GET", "/projects/slug-to-uid/{slug}"},
@@ -140,6 +142,7 @@ func New(
 		GetOneProjectBase:       NewGetOneProjectBaseHandler(e.GetOneProjectBase, mux, decoder, encoder, errhandler, formatter),
 		GetOneProjectSettings:   NewGetOneProjectSettingsHandler(e.GetOneProjectSettings, mux, decoder, encoder, errhandler, formatter),
 		UpdateProjectBase:       NewUpdateProjectBaseHandler(e.UpdateProjectBase, mux, decoder, encoder, errhandler, formatter),
+		UpdateProjectStage:      NewUpdateProjectStageHandler(e.UpdateProjectStage, mux, decoder, encoder, errhandler, formatter),
 		UpdateProjectSettings:   NewUpdateProjectSettingsHandler(e.UpdateProjectSettings, mux, decoder, encoder, errhandler, formatter),
 		DeleteProject:           NewDeleteProjectHandler(e.DeleteProject, mux, decoder, encoder, errhandler, formatter),
 		ResolveProjectSlug:      NewResolveProjectSlugHandler(e.ResolveProjectSlug, mux, decoder, encoder, errhandler, formatter),
@@ -175,6 +178,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetOneProjectBase = m(s.GetOneProjectBase)
 	s.GetOneProjectSettings = m(s.GetOneProjectSettings)
 	s.UpdateProjectBase = m(s.UpdateProjectBase)
+	s.UpdateProjectStage = m(s.UpdateProjectStage)
 	s.UpdateProjectSettings = m(s.UpdateProjectSettings)
 	s.DeleteProject = m(s.DeleteProject)
 	s.ResolveProjectSlug = m(s.ResolveProjectSlug)
@@ -205,6 +209,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetOneProjectBaseHandler(mux, h.GetOneProjectBase)
 	MountGetOneProjectSettingsHandler(mux, h.GetOneProjectSettings)
 	MountUpdateProjectBaseHandler(mux, h.UpdateProjectBase)
+	MountUpdateProjectStageHandler(mux, h.UpdateProjectStage)
 	MountUpdateProjectSettingsHandler(mux, h.UpdateProjectSettings)
 	MountDeleteProjectHandler(mux, h.DeleteProject)
 	MountResolveProjectSlugHandler(mux, h.ResolveProjectSlug)
@@ -479,6 +484,60 @@ func NewUpdateProjectBaseHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "update-project-base")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "project-service")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountUpdateProjectStageHandler configures the mux to serve the
+// "project-service" service "update-project-stage" endpoint.
+func MountUpdateProjectStageHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PUT", "/projects/{uid}/stage", f)
+}
+
+// NewUpdateProjectStageHandler creates a HTTP handler which loads the HTTP
+// request and calls the "project-service" service "update-project-stage"
+// endpoint.
+func NewUpdateProjectStageHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeUpdateProjectStageRequest(mux, decoder)
+		encodeResponse = EncodeUpdateProjectStageResponse(encoder)
+		encodeError    = EncodeUpdateProjectStageError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "update-project-stage")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "project-service")
 		payload, err := decodeRequest(r)
 		if err != nil {

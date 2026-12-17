@@ -24,6 +24,7 @@ type Endpoints struct {
 	GetOneProjectBase       goa.Endpoint
 	GetOneProjectSettings   goa.Endpoint
 	UpdateProjectBase       goa.Endpoint
+	UpdateProjectStage      goa.Endpoint
 	UpdateProjectSettings   goa.Endpoint
 	DeleteProject           goa.Endpoint
 	ResolveProjectSlug      goa.Endpoint
@@ -62,6 +63,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetOneProjectBase:       NewGetOneProjectBaseEndpoint(s, a.JWTAuth),
 		GetOneProjectSettings:   NewGetOneProjectSettingsEndpoint(s, a.JWTAuth),
 		UpdateProjectBase:       NewUpdateProjectBaseEndpoint(s, a.JWTAuth),
+		UpdateProjectStage:      NewUpdateProjectStageEndpoint(s, a.JWTAuth),
 		UpdateProjectSettings:   NewUpdateProjectSettingsEndpoint(s, a.JWTAuth),
 		DeleteProject:           NewDeleteProjectEndpoint(s, a.JWTAuth),
 		ResolveProjectSlug:      NewResolveProjectSlugEndpoint(s, a.JWTAuth),
@@ -91,6 +93,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetOneProjectBase = m(e.GetOneProjectBase)
 	e.GetOneProjectSettings = m(e.GetOneProjectSettings)
 	e.UpdateProjectBase = m(e.UpdateProjectBase)
+	e.UpdateProjectStage = m(e.UpdateProjectStage)
 	e.UpdateProjectSettings = m(e.UpdateProjectSettings)
 	e.DeleteProject = m(e.DeleteProject)
 	e.ResolveProjectSlug = m(e.ResolveProjectSlug)
@@ -223,6 +226,29 @@ func NewUpdateProjectBaseEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa
 			return nil, err
 		}
 		return s.UpdateProjectBase(ctx, p)
+	}
+}
+
+// NewUpdateProjectStageEndpoint returns an endpoint function that calls the
+// method "update-project-stage" of service "project-service".
+func NewUpdateProjectStageEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateProjectStagePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = *p.BearerToken
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateProjectStage(ctx, p)
 	}
 }
 

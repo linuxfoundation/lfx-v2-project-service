@@ -38,12 +38,9 @@ type CreateProjectRequestBody struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
@@ -171,14 +168,6 @@ type UpdateProjectBaseRequestBody struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
-	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
 	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
@@ -249,6 +238,17 @@ type UpdateProjectBaseRequestBody struct {
 	// The definitive contact email address for the project. On update: omit to
 	// clear (an empty string is rejected).
 	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
+}
+
+// UpdateProjectStageRequestBody is the type of the "project-service" service
+// "update-project-stage" endpoint HTTP request body.
+type UpdateProjectStageRequestBody struct {
+	// The new stage of the project. Required. Stages Formation - Engaged, Active
+	// and Archived require the stored legal_entity_type; Archived requires the
+	// stored entity_dissolution_date. A project stored as Prospect has the global
+	// writer, auditor and marketing-ops team grants withheld; moving it to any
+	// other stage restores them, and moving a project to Prospect withholds them.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 }
 
 // UpdateProjectSettingsRequestBody is the type of the "project-service"
@@ -391,12 +391,9 @@ type CreateProjectResponseBody struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
@@ -542,12 +539,112 @@ type UpdateProjectBaseResponseBody struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
+	// entity_dissolution_date.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+	// The category of the project. On update: omit to clear (an empty string is
+	// rejected).
+	Category *string `form:"category,omitempty" json:"category,omitempty" xml:"category,omitempty"`
+	// The funding status of the project. On update: omit to clear (an empty string
+	// is rejected). "Supported by Parent Project" requires a non-empty parent_uid.
+	Funding *string `form:"funding,omitempty" json:"funding,omitempty" xml:"funding,omitempty"`
+	// A list of funding models for the project. On update: omit or send [] to
+	// clear.
+	FundingModel []string `form:"funding_model,omitempty" json:"funding_model,omitempty" xml:"funding_model,omitempty"`
+	// Industry sectors to which the project applies. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
+	Industry []string `form:"industry,omitempty" json:"industry,omitempty" xml:"industry,omitempty"`
+	// Technology sectors to which the project applies. On update: omit (or null)
+	// to preserve the stored list, send [] to clear.
+	Technology []string `form:"technology,omitempty" json:"technology,omitempty" xml:"technology,omitempty"`
+	// Technical activity types of the project. On update: omit (or null) to
+	// preserve the stored list, send [] to clear.
+	TechnicalActivityType []string `form:"technical_activity_type,omitempty" json:"technical_activity_type,omitempty" xml:"technical_activity_type,omitempty"`
+	// The URL of the project charter document. On update: omit to clear (an empty
+	// string is rejected). When set it must be an http or https URL.
+	CharterURL *string `form:"charter_url,omitempty" json:"charter_url,omitempty" xml:"charter_url,omitempty"`
+	// The legal entity type of the project. On update: omit to clear (an empty
+	// string is rejected). "None" counts as undefined. Required when the stage is
+	// Formation - Engaged, Active or Archived (a 400 names the rule). The types
+	// Subproject and Series LLC then also require legal_parent_uid and parent_uid;
+	// Series LLC requires one of the designated legal parents (LF Projects, LLC or
+	// JDF Projects LLC).
+	LegalEntityType *string `form:"legal_entity_type,omitempty" json:"legal_entity_type,omitempty" xml:"legal_entity_type,omitempty"`
+	// The legal entity name of the project. On update: omit or send "" to clear.
+	// Required when the stage is Active or Archived for every type except
+	// Unofficial Subproject, Internal Allocation and Series LLC. When the legal
+	// parent is LF Projects, LLC it must end with "a Series of LF Projects, LLC";
+	// for JDF Projects LLC it must start with "Joint Development Foundation
+	// Projects, LLC,".
+	LegalEntityName *string `form:"legal_entity_name,omitempty" json:"legal_entity_name,omitempty" xml:"legal_entity_name,omitempty"`
+	// The UID of the legal parent entity. On update: omit to clear (an empty
+	// string is rejected). Setting or changing this field requires a reference to
+	// an existing project. Required for types Subproject and Series LLC when the
+	// stage is Formation - Engaged, Active or Archived.
+	LegalParentUID *string `form:"legal_parent_uid,omitempty" json:"legal_parent_uid,omitempty" xml:"legal_parent_uid,omitempty"`
+	// The date the project entity was dissolved. Conditionally required: required
+	// when the resulting stage is "Archived" (updates always enforce it; create
+	// may skip it only while the temporary import waiver is active). Not required
+	// for any other stage. On update: omit to clear, or send "0001-01-01" (an
+	// empty string is rejected). Omitting it on a project that is being sent as
+	// Archived returns 400.
+	EntityDissolutionDate *string `form:"entity_dissolution_date,omitempty" json:"entity_dissolution_date,omitempty" xml:"entity_dissolution_date,omitempty"`
+	// The URL of the project entity formation document. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	EntityFormationDocumentURL *string `form:"entity_formation_document_url,omitempty" json:"entity_formation_document_url,omitempty" xml:"entity_formation_document_url,omitempty"`
+	// Whether autojoin is enabled for the project. On update: omitting it stores
+	// false; send the value you want.
+	AutojoinEnabled *bool `form:"autojoin_enabled,omitempty" json:"autojoin_enabled,omitempty" xml:"autojoin_enabled,omitempty"`
+	// The date the project was formed. On update: omit to clear, or send
+	// "0001-01-01" (an empty string is rejected). Required when the stage is
+	// Active or Archived for every legal_entity_type except Unofficial Subproject,
+	// Internal Allocation and Series LLC.
+	FormationDate *string `form:"formation_date,omitempty" json:"formation_date,omitempty" xml:"formation_date,omitempty"`
+	// The URL of the project logo
+	LogoURL *string `form:"logo_url,omitempty" json:"logo_url,omitempty" xml:"logo_url,omitempty"`
+	// The URL of the project repository. On update: omit to clear (an empty string
+	// is rejected).
+	RepositoryURL *string `form:"repository_url,omitempty" json:"repository_url,omitempty" xml:"repository_url,omitempty"`
+	// The URL of the project website. On update: omit to clear (an empty string is
+	// rejected).
+	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
+	// The definitive contact email address for the project. On update: omit to
+	// clear (an empty string is rejected).
+	ContactEmail *string `form:"contact_email,omitempty" json:"contact_email,omitempty" xml:"contact_email,omitempty"`
+	// The date and time the project was created
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
+	// The date and time the project was last updated
+	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
+}
+
+// UpdateProjectStageResponseBody is the type of the "project-service" service
+// "update-project-stage" endpoint HTTP response body.
+type UpdateProjectStageResponseBody struct {
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
+	// Project slug, a short slugified name of the project
+	Slug *string `form:"slug,omitempty" json:"slug,omitempty" xml:"slug,omitempty"`
+	// A description of the project. Required on create and update (an empty string
+	// is accepted).
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// The pretty name of the project
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Whether the project is public. On update: omitting it stores false (the
+	// project becomes private); send the value you want.
+	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
+	// Whether the project is a foundation. On update: omitting it stores false;
+	// send the value you want.
+	IsFoundation *bool `form:"is_foundation,omitempty" json:"is_foundation,omitempty" xml:"is_foundation,omitempty"`
+	// The UID of the parent project. Required on create and update (the property
+	// must be present). An empty string means no parent; otherwise it must be the
+	// UUID of an existing project other than this one. Changing it on update
+	// requires writer_guard on the old and the new parent when FGA is enabled.
+	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
@@ -1022,6 +1119,56 @@ type UpdateProjectBaseNotFoundResponseBody struct {
 // "project-service" service "update-project-base" endpoint HTTP response body
 // for the "ServiceUnavailable" error.
 type UpdateProjectBaseServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectStageBadRequestResponseBody is the type of the
+// "project-service" service "update-project-stage" endpoint HTTP response body
+// for the "BadRequest" error.
+type UpdateProjectStageBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectStageConflictResponseBody is the type of the "project-service"
+// service "update-project-stage" endpoint HTTP response body for the
+// "Conflict" error.
+type UpdateProjectStageConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectStageInternalServerErrorResponseBody is the type of the
+// "project-service" service "update-project-stage" endpoint HTTP response body
+// for the "InternalServerError" error.
+type UpdateProjectStageInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectStageNotFoundResponseBody is the type of the "project-service"
+// service "update-project-stage" endpoint HTTP response body for the
+// "NotFound" error.
+type UpdateProjectStageNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectStageServiceUnavailableResponseBody is the type of the
+// "project-service" service "update-project-stage" endpoint HTTP response body
+// for the "ServiceUnavailable" error.
+type UpdateProjectStageServiceUnavailableResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -1760,12 +1907,9 @@ type ProjectFullResponseBody struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
@@ -1937,12 +2081,9 @@ type ProjectBaseResponseBody struct {
 	// UUID of an existing project other than this one. Changing it on update
 	// requires writer_guard on the old and the new parent when FGA is enabled.
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
-	// The stage of the project. On update: omit to clear it (an empty string is
-	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
+	// The stage of the project. Optional on create. It cannot be changed through
+	// PUT /projects/{uid}; use PUT /projects/{uid}/stage. Stages Formation -
+	// Engaged, Active and Archived require legal_entity_type; Archived requires
 	// entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
@@ -2459,6 +2600,63 @@ func NewUpdateProjectBaseResponseBody(res *projectservice.ProjectBase) *UpdatePr
 	return body
 }
 
+// NewUpdateProjectStageResponseBody builds the HTTP response body from the
+// result of the "update-project-stage" endpoint of the "project-service"
+// service.
+func NewUpdateProjectStageResponseBody(res *projectservice.ProjectBase) *UpdateProjectStageResponseBody {
+	body := &UpdateProjectStageResponseBody{
+		UID:                        res.UID,
+		Slug:                       res.Slug,
+		Description:                res.Description,
+		Name:                       res.Name,
+		Public:                     res.Public,
+		IsFoundation:               res.IsFoundation,
+		ParentUID:                  res.ParentUID,
+		Stage:                      res.Stage,
+		Category:                   res.Category,
+		Funding:                    res.Funding,
+		CharterURL:                 res.CharterURL,
+		LegalEntityType:            res.LegalEntityType,
+		LegalEntityName:            res.LegalEntityName,
+		LegalParentUID:             res.LegalParentUID,
+		EntityDissolutionDate:      res.EntityDissolutionDate,
+		EntityFormationDocumentURL: res.EntityFormationDocumentURL,
+		AutojoinEnabled:            res.AutojoinEnabled,
+		FormationDate:              res.FormationDate,
+		LogoURL:                    res.LogoURL,
+		RepositoryURL:              res.RepositoryURL,
+		WebsiteURL:                 res.WebsiteURL,
+		ContactEmail:               res.ContactEmail,
+		CreatedAt:                  res.CreatedAt,
+		UpdatedAt:                  res.UpdatedAt,
+	}
+	if res.FundingModel != nil {
+		body.FundingModel = make([]string, len(res.FundingModel))
+		for i, val := range res.FundingModel {
+			body.FundingModel[i] = val
+		}
+	}
+	if res.Industry != nil {
+		body.Industry = make([]string, len(res.Industry))
+		for i, val := range res.Industry {
+			body.Industry[i] = val
+		}
+	}
+	if res.Technology != nil {
+		body.Technology = make([]string, len(res.Technology))
+		for i, val := range res.Technology {
+			body.Technology[i] = val
+		}
+	}
+	if res.TechnicalActivityType != nil {
+		body.TechnicalActivityType = make([]string, len(res.TechnicalActivityType))
+		for i, val := range res.TechnicalActivityType {
+			body.TechnicalActivityType[i] = val
+		}
+	}
+	return body
+}
+
 // NewUpdateProjectSettingsResponseBody builds the HTTP response body from the
 // result of the "update-project-settings" endpoint of the "project-service"
 // service.
@@ -2923,6 +3121,61 @@ func NewUpdateProjectBaseNotFoundResponseBody(res *projectservice.NotFoundError)
 // "project-service" service.
 func NewUpdateProjectBaseServiceUnavailableResponseBody(res *projectservice.ServiceUnavailableError) *UpdateProjectBaseServiceUnavailableResponseBody {
 	body := &UpdateProjectBaseServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectStageBadRequestResponseBody builds the HTTP response body
+// from the result of the "update-project-stage" endpoint of the
+// "project-service" service.
+func NewUpdateProjectStageBadRequestResponseBody(res *projectservice.BadRequestError) *UpdateProjectStageBadRequestResponseBody {
+	body := &UpdateProjectStageBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectStageConflictResponseBody builds the HTTP response body from
+// the result of the "update-project-stage" endpoint of the "project-service"
+// service.
+func NewUpdateProjectStageConflictResponseBody(res *projectservice.ConflictError) *UpdateProjectStageConflictResponseBody {
+	body := &UpdateProjectStageConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectStageInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "update-project-stage" endpoint of the
+// "project-service" service.
+func NewUpdateProjectStageInternalServerErrorResponseBody(res *projectservice.InternalServerError) *UpdateProjectStageInternalServerErrorResponseBody {
+	body := &UpdateProjectStageInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectStageNotFoundResponseBody builds the HTTP response body from
+// the result of the "update-project-stage" endpoint of the "project-service"
+// service.
+func NewUpdateProjectStageNotFoundResponseBody(res *projectservice.NotFoundError) *UpdateProjectStageNotFoundResponseBody {
+	body := &UpdateProjectStageNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectStageServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "update-project-stage" endpoint of the
+// "project-service" service.
+func NewUpdateProjectStageServiceUnavailableResponseBody(res *projectservice.ServiceUnavailableError) *UpdateProjectStageServiceUnavailableResponseBody {
+	body := &UpdateProjectStageServiceUnavailableResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -3842,7 +4095,6 @@ func NewUpdateProjectBasePayload(body *UpdateProjectBaseRequestBody, uid string,
 		Public:                     body.Public,
 		IsFoundation:               body.IsFoundation,
 		ParentUID:                  *body.ParentUID,
-		Stage:                      body.Stage,
 		Category:                   body.Category,
 		Funding:                    body.Funding,
 		CharterURL:                 body.CharterURL,
@@ -3881,6 +4133,21 @@ func NewUpdateProjectBasePayload(body *UpdateProjectBaseRequestBody, uid string,
 		for i, val := range body.TechnicalActivityType {
 			v.TechnicalActivityType[i] = val
 		}
+	}
+	v.UID = &uid
+	v.Version = version
+	v.BearerToken = bearerToken
+	v.XSync = xSync
+	v.IfMatch = ifMatch
+
+	return v
+}
+
+// NewUpdateProjectStagePayload builds a project-service service
+// update-project-stage endpoint payload.
+func NewUpdateProjectStagePayload(body *UpdateProjectStageRequestBody, uid string, version *string, bearerToken *string, xSync *bool, ifMatch *string) *projectservice.UpdateProjectStagePayload {
+	v := &projectservice.UpdateProjectStagePayload{
+		Stage: *body.Stage,
 	}
 	v.UID = &uid
 	v.Version = version
@@ -4323,11 +4590,6 @@ func ValidateUpdateProjectBaseRequestBody(body *UpdateProjectBaseRequestBody) (e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
 		}
 	}
-	if body.Stage != nil {
-		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
-		}
-	}
 	if body.Category != nil {
 		if !(*body.Category == "Active" || *body.Category == "Adopted" || *body.Category == "Archived" || *body.Category == "At-Large" || *body.Category == "Early Adoption" || *body.Category == "Emeritus" || *body.Category == "Graduated" || *body.Category == "Growth" || *body.Category == "Idle" || *body.Category == "Impact" || *body.Category == "Incubating" || *body.Category == "Kanister" || *body.Category == "Mature" || *body.Category == "Pre-LFESS" || *body.Category == "Sandbox" || *body.Category == "SIG" || *body.Category == "Standards" || *body.Category == "TAC" || *body.Category == "Working Group" || *body.Category == "TAG" || *body.Category == "NONE") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.category", *body.Category, []any{"Active", "Adopted", "Archived", "At-Large", "Early Adoption", "Emeritus", "Graduated", "Growth", "Idle", "Impact", "Incubating", "Kanister", "Mature", "Pre-LFESS", "Sandbox", "SIG", "Standards", "TAC", "Working Group", "TAG", "NONE"}))
@@ -4377,6 +4639,20 @@ func ValidateUpdateProjectBaseRequestBody(body *UpdateProjectBaseRequestBody) (e
 	}
 	if body.ContactEmail != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.contact_email", *body.ContactEmail, goa.FormatEmail))
+	}
+	return
+}
+
+// ValidateUpdateProjectStageRequestBody runs the validations defined on
+// Update-Project-StageRequestBody
+func ValidateUpdateProjectStageRequestBody(body *UpdateProjectStageRequestBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		}
 	}
 	return
 }

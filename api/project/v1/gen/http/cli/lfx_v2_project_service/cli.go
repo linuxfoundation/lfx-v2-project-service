@@ -25,7 +25,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"project-service (get-projects|create-project|get-one-project-base|get-one-project-settings|update-project-base|update-project-settings|delete-project|resolve-project-slug|readyz|livez|create-project-link|get-project-link|update-project-link|delete-project-link|create-project-folder|get-project-folder|update-project-folder|delete-project-folder|upload-project-document|get-project-document|download-project-document|update-project-document|delete-project-document)",
+		"project-service (get-projects|create-project|get-one-project-base|get-one-project-settings|update-project-base|update-project-stage|update-project-settings|delete-project|resolve-project-slug|readyz|livez|create-project-link|get-project-link|update-project-link|delete-project-link|create-project-folder|get-project-folder|update-project-folder|delete-project-folder|upload-project-document|get-project-document|download-project-document|update-project-document|delete-project-document)",
 	}
 }
 
@@ -75,6 +75,14 @@ func ParseEndpoint(
 		projectServiceUpdateProjectBaseBearerTokenFlag = projectServiceUpdateProjectBaseFlags.String("bearer-token", "", "")
 		projectServiceUpdateProjectBaseXSyncFlag       = projectServiceUpdateProjectBaseFlags.String("x-sync", "", "")
 		projectServiceUpdateProjectBaseIfMatchFlag     = projectServiceUpdateProjectBaseFlags.String("if-match", "", "")
+
+		projectServiceUpdateProjectStageFlags           = flag.NewFlagSet("update-project-stage", flag.ExitOnError)
+		projectServiceUpdateProjectStageBodyFlag        = projectServiceUpdateProjectStageFlags.String("body", "REQUIRED", "")
+		projectServiceUpdateProjectStageUIDFlag         = projectServiceUpdateProjectStageFlags.String("uid", "REQUIRED", "Project UID -- v2 uid, not related to v1 id directly")
+		projectServiceUpdateProjectStageVersionFlag     = projectServiceUpdateProjectStageFlags.String("version", "", "")
+		projectServiceUpdateProjectStageBearerTokenFlag = projectServiceUpdateProjectStageFlags.String("bearer-token", "", "")
+		projectServiceUpdateProjectStageXSyncFlag       = projectServiceUpdateProjectStageFlags.String("x-sync", "", "")
+		projectServiceUpdateProjectStageIfMatchFlag     = projectServiceUpdateProjectStageFlags.String("if-match", "", "")
 
 		projectServiceUpdateProjectSettingsFlags           = flag.NewFlagSet("update-project-settings", flag.ExitOnError)
 		projectServiceUpdateProjectSettingsBodyFlag        = projectServiceUpdateProjectSettingsFlags.String("body", "REQUIRED", "")
@@ -202,6 +210,7 @@ func ParseEndpoint(
 	projectServiceGetOneProjectBaseFlags.Usage = projectServiceGetOneProjectBaseUsage
 	projectServiceGetOneProjectSettingsFlags.Usage = projectServiceGetOneProjectSettingsUsage
 	projectServiceUpdateProjectBaseFlags.Usage = projectServiceUpdateProjectBaseUsage
+	projectServiceUpdateProjectStageFlags.Usage = projectServiceUpdateProjectStageUsage
 	projectServiceUpdateProjectSettingsFlags.Usage = projectServiceUpdateProjectSettingsUsage
 	projectServiceDeleteProjectFlags.Usage = projectServiceDeleteProjectUsage
 	projectServiceResolveProjectSlugFlags.Usage = projectServiceResolveProjectSlugUsage
@@ -269,6 +278,9 @@ func ParseEndpoint(
 
 			case "update-project-base":
 				epf = projectServiceUpdateProjectBaseFlags
+
+			case "update-project-stage":
+				epf = projectServiceUpdateProjectStageFlags
 
 			case "update-project-settings":
 				epf = projectServiceUpdateProjectSettingsFlags
@@ -364,6 +376,9 @@ func ParseEndpoint(
 			case "update-project-base":
 				endpoint = c.UpdateProjectBase()
 				data, err = projectservicec.BuildUpdateProjectBasePayload(*projectServiceUpdateProjectBaseBodyFlag, *projectServiceUpdateProjectBaseUIDFlag, *projectServiceUpdateProjectBaseVersionFlag, *projectServiceUpdateProjectBaseBearerTokenFlag, *projectServiceUpdateProjectBaseXSyncFlag, *projectServiceUpdateProjectBaseIfMatchFlag)
+			case "update-project-stage":
+				endpoint = c.UpdateProjectStage()
+				data, err = projectservicec.BuildUpdateProjectStagePayload(*projectServiceUpdateProjectStageBodyFlag, *projectServiceUpdateProjectStageUIDFlag, *projectServiceUpdateProjectStageVersionFlag, *projectServiceUpdateProjectStageBearerTokenFlag, *projectServiceUpdateProjectStageXSyncFlag, *projectServiceUpdateProjectStageIfMatchFlag)
 			case "update-project-settings":
 				endpoint = c.UpdateProjectSettings()
 				data, err = projectservicec.BuildUpdateProjectSettingsPayload(*projectServiceUpdateProjectSettingsBodyFlag, *projectServiceUpdateProjectSettingsUIDFlag, *projectServiceUpdateProjectSettingsVersionFlag, *projectServiceUpdateProjectSettingsBearerTokenFlag, *projectServiceUpdateProjectSettingsXSyncFlag, *projectServiceUpdateProjectSettingsIfMatchFlag)
@@ -441,15 +456,16 @@ func projectServiceUsage() {
 	| Class | Fields | What to send |
 	|---|---|---|
 	| Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid "" means no parent). name must not be blank, start with '{' or contain control characters. |
-	| Cleared when omitted; "" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
+	| Cleared when omitted; "" is rejected | category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
 	| Cleared when omitted; "" accepted | legal_entity_name | Omit or send "" to clear. |
 	| Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |
 	| Cleared when omitted (list) | funding_model | Omit or send [] to clear. |
 	| Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |
-	| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
+	| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones, together with the stored stage. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
 	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |
 	
-	Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as "Prospect" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Changing stage when FGA is enabled requires membership of the formation team (otherwise 403, naming the reason); omitting stage on a project that has one counts as a change. Writes carrying the signed v1 sync origin are exempt. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
+	stage is not an input of this endpoint: the stored stage is kept, and a stage property in the body is ignored. Change it with PUT /projects/{uid}/stage, which only the formation team may call. The stage-gated rules above are evaluated against the stored stage. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
+	fmt.Fprintln(os.Stderr, `    update-project-stage: Change a project's stage. Only members of the formation team may call this; the gateway rejects every other caller before the request reaches the service. The new stage is evaluated against the stored record: stages Formation - Engaged, Active and Archived require the stored legal_entity_type (and, by type, the other legal-entity fields), and Archived requires the stored entity_dissolution_date. A violation returns 400 naming the rule. Moving a project to or from Prospect withholds or restores the global writer, auditor and marketing-ops team grants and republishes the access message. Concurrency: send the ETag from the matching GET of the project base in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    update-project-settings: Update an existing project's settings. Update semantics: full replace (PUT), not a merge, with one exception family: mentorship_program_admins, formation_lead, formation_committee_uid and formation_mailing_list_uid keep the stored value when omitted. Every other writable field that is omitted is cleared (stored as its zero value). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. JSON null is decoded exactly like an omitted property for every field: a null clearable field clears and a null preserved field preserves. Field semantics on update (no field is required):
 	
 	| Class | Fields | What to send |
@@ -592,15 +608,15 @@ func projectServiceUpdateProjectBaseUsage() {
 	| Class | Fields | What to send |
 	|---|---|---|
 	| Required | slug, description, name, parent_uid | Must be present, otherwise 400. description and parent_uid may be an empty string (parent_uid "" means no parent). name must not be blank, start with '{' or contain control characters. |
-	| Cleared when omitted; "" is rejected | stage, category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
+	| Cleared when omitted; "" is rejected | category, funding, legal_entity_type, legal_parent_uid, charter_url, entity_formation_document_url, logo_url, website_url, repository_url, contact_email, formation_date, entity_dissolution_date | Omit (or null) to clear. An empty string is rejected with 400 because these carry an enum, UUID, URI, email or date format. formation_date and entity_dissolution_date also treat "0001-01-01" as a cleared date. |
 	| Cleared when omitted; "" accepted | legal_entity_name | Omit or send "" to clear. |
 	| Cleared when omitted (booleans) | public, is_foundation, autojoin_enabled | Omitted is stored as false (omitting public on a public project makes it private). Send the value you want. |
 	| Cleared when omitted (list) | funding_model | Omit or send [] to clear. |
 	| Preserved when omitted | industry, technology, technical_activity_type | Omit (or null) to keep the stored list; send [] to clear. |
-	| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
+	| Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones, together with the stored stage. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
 	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |
 	
-	Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as "Prospect" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Changing stage when FGA is enabled requires membership of the formation team (otherwise 403, naming the reason); omitting stage on a project that has one counts as a change. Writes carrying the signed v1 sync origin are exempt. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
+	stage is not an input of this endpoint: the stored stage is kept, and a stage property in the body is ignored. Change it with PUT /projects/{uid}/stage, which only the formation team may call. The stage-gated rules above are evaluated against the stored stage. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -612,7 +628,35 @@ func projectServiceUpdateProjectBaseUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project-service update-project-base --body '{\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"description\": \"project foo is a project about bar\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"formation_date\": \"2021-01-01\",\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"industry\": [\n         \"Ex beatae laudantium.\",\n         \"Dicta unde illum.\",\n         \"Ea voluptatibus.\",\n         \"Eligendi officiis quasi omnis dolor.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"name\": \"Foo Foundation\",\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"stage\": \"Formation - Exploratory\",\n      \"technical_activity_type\": [\n         \"Sit sunt suscipit eaque sit.\",\n         \"Ipsum voluptatem qui repellendus dicta quia dignissimos.\",\n         \"Sunt et nam autem et.\"\n      ],\n      \"technology\": [\n         \"Quae quia voluptatem commodi voluptas.\",\n         \"Sint et in dicta esse.\",\n         \"Ducimus dolore dolorem omnis.\"\n      ],\n      \"website_url\": \"https://example.com\"\n   }' --uid \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\" --version \"1\" --bearer-token \"eyJhbGci...\" --x-sync true --if-match \"123\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project-service update-project-base --body '{\n      \"autojoin_enabled\": false,\n      \"category\": \"Active\",\n      \"charter_url\": \"https://example.com/charter.pdf\",\n      \"contact_email\": \"project-lead@example.com\",\n      \"description\": \"project foo is a project about bar\",\n      \"entity_dissolution_date\": \"2021-12-31\",\n      \"entity_formation_document_url\": \"https://example.com/formation.pdf\",\n      \"formation_date\": \"2021-01-01\",\n      \"funding\": \"Funded\",\n      \"funding_model\": [\n         \"Crowdfunding\"\n      ],\n      \"industry\": [\n         \"Ex beatae laudantium.\",\n         \"Dicta unde illum.\",\n         \"Ea voluptatibus.\",\n         \"Eligendi officiis quasi omnis dolor.\"\n      ],\n      \"is_foundation\": false,\n      \"legal_entity_name\": \"Example Foundation LLC\",\n      \"legal_entity_type\": \"Subproject\",\n      \"legal_parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"logo_url\": \"https://example.com/logo.svg\",\n      \"name\": \"Foo Foundation\",\n      \"parent_uid\": \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\",\n      \"public\": true,\n      \"repository_url\": \"https://example.com/project\",\n      \"slug\": \"project-slug\",\n      \"technical_activity_type\": [\n         \"Sit sunt suscipit eaque sit.\",\n         \"Ipsum voluptatem qui repellendus dicta quia dignissimos.\",\n         \"Sunt et nam autem et.\"\n      ],\n      \"technology\": [\n         \"Quae quia voluptatem commodi voluptas.\",\n         \"Sint et in dicta esse.\",\n         \"Ducimus dolore dolorem omnis.\"\n      ],\n      \"website_url\": \"https://example.com\"\n   }' --uid \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\" --version \"1\" --bearer-token \"eyJhbGci...\" --x-sync true --if-match \"123\"")
+}
+
+func projectServiceUpdateProjectStageUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] project-service update-project-stage", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -uid STRING")
+	fmt.Fprint(os.Stderr, " -version STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
+	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Change a project's stage. Only members of the formation team may call this; the gateway rejects every other caller before the request reaches the service. The new stage is evaluated against the stored record: stages Formation - Engaged, Active and Archived require the stored legal_entity_type (and, by type, the other legal-entity fields), and Archived requires the stored entity_dissolution_date. A violation returns 400 naming the rule. Moving a project to or from Prospect withholds or restores the global writer, auditor and marketing-ops team grants and republishes the access message. Concurrency: send the ETag from the matching GET of the project base in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -uid STRING: Project UID -- v2 uid, not related to v1 id directly`)
+	fmt.Fprintln(os.Stderr, `    -version STRING: `)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
+	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project-service update-project-stage --body '{\n      \"stage\": \"Active\"\n   }' --uid \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\" --version \"1\" --bearer-token \"eyJhbGci...\" --x-sync true --if-match \"123\"")
 }
 
 func projectServiceUpdateProjectSettingsUsage() {

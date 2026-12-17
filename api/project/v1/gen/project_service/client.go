@@ -23,6 +23,7 @@ type Client struct {
 	GetOneProjectBaseEndpoint       goa.Endpoint
 	GetOneProjectSettingsEndpoint   goa.Endpoint
 	UpdateProjectBaseEndpoint       goa.Endpoint
+	UpdateProjectStageEndpoint      goa.Endpoint
 	UpdateProjectSettingsEndpoint   goa.Endpoint
 	DeleteProjectEndpoint           goa.Endpoint
 	ResolveProjectSlugEndpoint      goa.Endpoint
@@ -44,13 +45,14 @@ type Client struct {
 }
 
 // NewClient initializes a "project-service" service client given the endpoints.
-func NewClient(getProjects, createProject, getOneProjectBase, getOneProjectSettings, updateProjectBase, updateProjectSettings, deleteProject, resolveProjectSlug, readyz, livez, createProjectLink, getProjectLink, updateProjectLink, deleteProjectLink, createProjectFolder, getProjectFolder, updateProjectFolder, deleteProjectFolder, uploadProjectDocument, getProjectDocument, downloadProjectDocument, updateProjectDocument, deleteProjectDocument goa.Endpoint) *Client {
+func NewClient(getProjects, createProject, getOneProjectBase, getOneProjectSettings, updateProjectBase, updateProjectStage, updateProjectSettings, deleteProject, resolveProjectSlug, readyz, livez, createProjectLink, getProjectLink, updateProjectLink, deleteProjectLink, createProjectFolder, getProjectFolder, updateProjectFolder, deleteProjectFolder, uploadProjectDocument, getProjectDocument, downloadProjectDocument, updateProjectDocument, deleteProjectDocument goa.Endpoint) *Client {
 	return &Client{
 		GetProjectsEndpoint:             getProjects,
 		CreateProjectEndpoint:           createProject,
 		GetOneProjectBaseEndpoint:       getOneProjectBase,
 		GetOneProjectSettingsEndpoint:   getOneProjectSettings,
 		UpdateProjectBaseEndpoint:       updateProjectBase,
+		UpdateProjectStageEndpoint:      updateProjectStage,
 		UpdateProjectSettingsEndpoint:   updateProjectSettings,
 		DeleteProjectEndpoint:           deleteProject,
 		ResolveProjectSlugEndpoint:      resolveProjectSlug,
@@ -150,6 +152,24 @@ func (c *Client) GetOneProjectSettings(ctx context.Context, p *GetOneProjectSett
 func (c *Client) UpdateProjectBase(ctx context.Context, p *UpdateProjectBasePayload) (res *ProjectBase, err error) {
 	var ires any
 	ires, err = c.UpdateProjectBaseEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ProjectBase), nil
+}
+
+// UpdateProjectStage calls the "update-project-stage" endpoint of the
+// "project-service" service.
+// UpdateProjectStage may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ServiceUnavailableError): Service unavailable
+//   - error: internal error
+func (c *Client) UpdateProjectStage(ctx context.Context, p *UpdateProjectStagePayload) (res *ProjectBase, err error) {
+	var ires any
+	ires, err = c.UpdateProjectStageEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

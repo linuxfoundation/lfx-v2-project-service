@@ -21,9 +21,6 @@ func handleError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, domain.ErrServiceUnavailable):
 		return createResponse(http.StatusServiceUnavailable, domain.ErrServiceUnavailable)
-	case errors.Is(err, domain.ErrStageChangeForbidden):
-		slog.WarnContext(ctx, "forbidden", constants.ErrKey, err)
-		return createResponse(http.StatusForbidden, domain.ErrStageChangeForbidden)
 	case errors.Is(err, domain.ErrForbidden):
 		slog.WarnContext(ctx, "forbidden", constants.ErrKey, err)
 		return createResponse(http.StatusForbidden, domain.ErrForbidden)

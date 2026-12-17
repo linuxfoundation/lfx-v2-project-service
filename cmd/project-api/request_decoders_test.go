@@ -409,7 +409,12 @@ func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 		pn := projsvchttpserver.NewUpdateProjectBasePayload(&nulls, "u", nil, nil, nil, nil)
 		po := projsvchttpserver.NewUpdateProjectBasePayload(&omitted, "u", nil, nil, nil, nil)
 		assert.True(t, reflect.DeepEqual(pn, po), "null payload differs from omitted payload:\n null=%+v\n omit=%+v", pn, po)
-		assert.Nil(t, pn.Stage, "null stage must decode as nil (cleared)")
+		// stage is not an input of the base update: a client still sending it is tolerated, and
+		// the value never reaches the payload.
+		var withStage projsvchttpserver.UpdateProjectBaseRequestBody
+		decode(t, "/projects/x", `{`+required+`,"stage":"Active"}`, &withStage)
+		require.NoError(t, projsvchttpserver.ValidateUpdateProjectBaseRequestBody(&withStage), "a stage property must be ignored, not rejected")
+		assert.True(t, reflect.DeepEqual(projsvchttpserver.NewUpdateProjectBasePayload(&withStage, "u", nil, nil, nil, nil), po), "a stage property must not change the payload")
 		assert.Nil(t, pn.Industry, "null industry must decode as nil (preserved)")
 
 		for _, field := range []string{"slug", "description", "name", "parent_uid"} {
@@ -424,13 +429,27 @@ func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 			})
 		}
 
-		for _, field := range []string{`"stage":""`, `"category":""`, `"funding":""`, `"legal_entity_type":""`, `"legal_parent_uid":""`, `"formation_date":""`, `"entity_dissolution_date":""`, `"website_url":""`, `"contact_email":""`} {
+		for _, field := range []string{`"category":""`, `"funding":""`, `"legal_entity_type":""`, `"legal_parent_uid":""`, `"formation_date":""`, `"entity_dissolution_date":""`, `"website_url":""`, `"contact_email":""`} {
 			t.Run("empty string rejected "+field, func(t *testing.T) {
 				var b projsvchttpserver.UpdateProjectBaseRequestBody
 				decode(t, "/projects/x", `{`+required+`,`+field+`}`, &b)
 				assert.Error(t, projsvchttpserver.ValidateUpdateProjectBaseRequestBody(&b), "%s must be rejected", field)
 			})
 		}
+
+		// The stage endpoint takes a required, non-empty stage from the enum.
+		for _, body := range []string{`{}`, `{"stage":null}`, `{"stage":""}`, `{"stage":"Not a stage"}`} {
+			t.Run("stage endpoint rejects "+body, func(t *testing.T) {
+				var b projsvchttpserver.UpdateProjectStageRequestBody
+				decode(t, "/projects/x/stage", body, &b)
+				assert.Error(t, projsvchttpserver.ValidateUpdateProjectStageRequestBody(&b))
+			})
+		}
+		t.Run("stage endpoint accepts a valid stage", func(t *testing.T) {
+			var b projsvchttpserver.UpdateProjectStageRequestBody
+			decode(t, "/projects/x/stage", `{"stage":"Active"}`, &b)
+			assert.NoError(t, projsvchttpserver.ValidateUpdateProjectStageRequestBody(&b))
+		})
 
 		var empty projsvchttpserver.UpdateProjectBaseRequestBody
 		decode(t, "/projects/x", `{`+required+`,"industry":[],"technology":[],"technical_activity_type":[]}`, &empty)

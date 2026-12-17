@@ -80,23 +80,6 @@ func (s *ProjectsService) requireParentWriter(ctx context.Context, user, parentU
 	return nil
 }
 
-// requireFormationTeam checks that the calling user is a member of the formation
-// team via fga-sync. It guards changes to a project's stage, which only the team
-// may make. It returns ErrStageChangeForbidden on denial and ErrInternal on a
-// fga-sync or NATS failure.
-func (s *ProjectsService) requireFormationTeam(ctx context.Context, user string) error {
-	allowed, err := s.FGAChecker.Check(ctx, user, relationTeamMember, fgaconstants.ObjectTypeTeam+teamFormation)
-	if err != nil {
-		slog.ErrorContext(ctx, "fga formation team membership check failed", constants.ErrKey, err)
-		return domain.ErrInternal
-	}
-	if !allowed {
-		slog.WarnContext(ctx, "caller is not a member of the formation team, stage change rejected")
-		return domain.ErrStageChangeForbidden
-	}
-	return nil
-}
-
 // GetProjects fetches all projects
 func (s *ProjectsService) GetProjects(ctx context.Context) ([]*projsvc.ProjectFull, error) {
 	if !s.ServiceReady() {
@@ -438,7 +421,8 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 
 	// Validated before any repository access so invalid payloads are rejected cheaply,
 	// including when SkipEtagValidation is true (which would otherwise trigger a DB read first).
-	if err := s.validateProjectFields(ctx, payload.Slug, payload.Stage, payload.EntityDissolutionDate, payload.Name, false); err != nil {
+	// The stage-gated dissolution-date rule needs the stored stage, so it runs after the read below.
+	if err := s.validateProjectFields(ctx, payload.Slug, nil, nil, payload.Name, false); err != nil {
 		return nil, err
 	}
 
@@ -463,8 +447,8 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 
 	// Check if the project exists and use some of the existing project data for the update.
 	// The record is read with its revision, which must match the one the write replaces. The
-	// stage check below compares the payload against this record, so a stale or concurrently
-	// changed read must fail here and not let a caller skip the formation-team check.
+	// stage-gated rules below are evaluated against this record's stage, so a stale or
+	// concurrently changed read must fail here.
 	existingProjectDB, existingRevision, err := s.ProjectRepository.GetProjectBaseWithRevision(ctx, *payload.UID)
 	if err != nil {
 		if errors.Is(err, domain.ErrProjectNotFound) {
@@ -478,6 +462,17 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		slog.WarnContext(ctx, "stored project revision differs from the revision being replaced",
 			"stored_revision", existingRevision, "requested_revision", revision)
 		return nil, domain.ErrRevisionMismatch
+	}
+
+	// The stage is not an input of this endpoint: the stored stage is kept and the stage-gated
+	// rules are evaluated against it. PUT /projects/{uid}/stage is the only way to change it.
+	var storedStage *string
+	if existingProjectDB.Stage != "" {
+		storedStage = &existingProjectDB.Stage
+	}
+	if err := validateArchivedRequiresDissolutionDate(storedStage, payload.EntityDissolutionDate); err != nil {
+		slog.WarnContext(ctx, "archived project missing dissolution date", constants.ErrKey, err)
+		return nil, err
 	}
 
 	// Check if the new slug is already taken
@@ -530,21 +525,6 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		}
 	}
 
-	// Only the formation team may change a project's stage. This is a full replace, so
-	// omitting stage on a project that has one clears it and counts as a change. Writes
-	// carrying the signed v1 sync origin are exempt, so a stage set in PCC still lands.
-	// Skipped when FGAChecker is nil (FGA_ENABLED=false, local dev). Authorization runs
-	// before any further reads so unauthorized requests are rejected cheaply.
-	if s.FGAChecker != nil && misc.ValueOrZero(payload.Stage) != existingProjectDB.Stage {
-		origin, _ := ctx.Value(constants.OriginContextID).(string)
-		if origin != events.OriginV1SyncHelper {
-			principal, _ := ctx.Value(constants.PrincipalContextID).(string)
-			if err := s.requireFormationTeam(ctx, fgaconstants.ObjectTypeUser+principal); err != nil {
-				return nil, err
-			}
-		}
-	}
-
 	// Validate that the parent UID references an existing project.
 	if payload.ParentUID != "" {
 		exists, err := s.ProjectRepository.ProjectExists(ctx, payload.ParentUID)
@@ -568,7 +548,7 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	}
 
 	if err := s.validateLegalRules(ctx, legalRuleInput{
-		Stage:                misc.ValueOrZero(payload.Stage),
+		Stage:                existingProjectDB.Stage,
 		EntityType:           misc.ValueOrZero(payload.LegalEntityType),
 		EntityName:           misc.ValueOrZero(payload.LegalEntityName),
 		LegalParentUID:       misc.ValueOrZero(payload.LegalParentUID),
@@ -591,7 +571,7 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		Public:                     payload.Public,
 		IsFoundation:               payload.IsFoundation,
 		ParentUID:                  &payload.ParentUID,
-		Stage:                      payload.Stage,
+		Stage:                      storedStage,
 		Category:                   payload.Category,
 		LegalEntityType:            payload.LegalEntityType,
 		LegalEntityName:            payload.LegalEntityName,
@@ -694,6 +674,125 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	slog.DebugContext(ctx, "returning updated project", "project", project)
 
 	return ConvertToServiceProjectBase(projectDB), nil
+}
+
+// UpdateProjectStage changes a project's stage. Who may call it is decided at the gateway
+// (only formation team members reach this handler), so the service performs no caller check.
+// The new stage is validated against the stored record, because the stage-gated legal-entity
+// and dissolution-date rules depend on it, and the write is made against the revision the
+// caller read.
+func (s *ProjectsService) UpdateProjectStage(ctx context.Context, payload *projsvc.UpdateProjectStagePayload) (*projsvc.ProjectBase, error) {
+	if !s.ServiceReady() {
+		slog.ErrorContext(ctx, "NATS connection or store not initialized")
+		return nil, domain.ErrServiceUnavailable
+	}
+
+	if payload == nil || payload.UID == nil || payload.Stage == "" {
+		slog.WarnContext(ctx, "project UID and stage are required")
+		return nil, domain.ErrValidationFailed
+	}
+
+	revision, err := s.resolveRevision(ctx, payload.IfMatch, func() (uint64, error) {
+		_, rev, fetchErr := s.ProjectRepository.GetProjectBaseWithRevision(ctx, *payload.UID)
+		if fetchErr != nil {
+			if errors.Is(fetchErr, domain.ErrProjectNotFound) {
+				slog.WarnContext(ctx, "project not found", constants.ErrKey, fetchErr)
+				return 0, domain.ErrProjectNotFound
+			}
+			slog.ErrorContext(ctx, "error getting project from store", constants.ErrKey, fetchErr)
+			return 0, domain.ErrInternal
+		}
+		return rev, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	ctx = log.AppendCtx(ctx, slog.String("project_uid", *payload.UID))
+	ctx = log.AppendCtx(ctx, slog.String("etag", strconv.FormatUint(revision, 10)))
+
+	existingProjectDB, existingRevision, err := s.ProjectRepository.GetProjectBaseWithRevision(ctx, *payload.UID)
+	if err != nil {
+		if errors.Is(err, domain.ErrProjectNotFound) {
+			slog.WarnContext(ctx, "project not found", constants.ErrKey, err)
+			return nil, domain.ErrProjectNotFound
+		}
+		slog.ErrorContext(ctx, "error getting project from store", constants.ErrKey, err)
+		return nil, domain.ErrInternal
+	}
+	if existingRevision != revision {
+		slog.WarnContext(ctx, "stored project revision differs from the revision being replaced",
+			"stored_revision", existingRevision, "requested_revision", revision)
+		return nil, domain.ErrRevisionMismatch
+	}
+
+	// The rules are evaluated on the resulting record: the stored fields with the new stage.
+	existing := ConvertToServiceProjectBase(existingProjectDB)
+	if err := validateArchivedRequiresDissolutionDate(&payload.Stage, existing.EntityDissolutionDate); err != nil {
+		slog.WarnContext(ctx, "archived project missing dissolution date", constants.ErrKey, err)
+		return nil, err
+	}
+	if err := s.validateLegalRules(ctx, legalRuleInput{
+		Stage:                payload.Stage,
+		EntityType:           misc.ValueOrZero(existing.LegalEntityType),
+		EntityName:           misc.ValueOrZero(existing.LegalEntityName),
+		LegalParentUID:       misc.ValueOrZero(existing.LegalParentUID),
+		ParentUID:            misc.ValueOrZero(existing.ParentUID),
+		Funding:              misc.ValueOrZero(existing.Funding),
+		FormationDate:        misc.ValueOrZero(existing.FormationDate),
+		CharterURL:           misc.ValueOrZero(existing.CharterURL),
+		FormationDocumentURL: misc.ValueOrZero(existing.EntityFormationDocumentURL),
+	}); err != nil {
+		return nil, err
+	}
+
+	projectDB := *existingProjectDB
+	projectDB.Stage = payload.Stage
+	now := time.Now().UTC()
+	projectDB.UpdatedAt = &now
+
+	if err := s.ProjectRepository.UpdateProjectBase(ctx, &projectDB, revision); err != nil {
+		if errors.Is(err, domain.ErrRevisionMismatch) {
+			slog.WarnContext(ctx, "etag header is invalid", constants.ErrKey, err)
+			return nil, domain.ErrRevisionMismatch
+		}
+		slog.ErrorContext(ctx, "error updating project in store", constants.ErrKey, err)
+		return nil, domain.ErrInternal
+	}
+
+	// Only a stage that moves a project into or out of the grant-withholding stages changes
+	// FGA state; the settings read is done before the goroutines start so a failure cannot
+	// orphan the indexer message.
+	var fgaProj *ProjectProjection
+	if withholdsGlobalGrants(projectDB.Stage) != withholdsGlobalGrants(existingProjectDB.Stage) {
+		projectSettingsDB, err := s.ProjectRepository.GetProjectSettings(ctx, *payload.UID)
+		if err != nil {
+			slog.ErrorContext(ctx, "error getting project settings from store", constants.ErrKey, err)
+			return nil, domain.ErrInternal
+		}
+		proj := NewProjectProjection(&projectDB, projectSettingsDB)
+		fgaProj = &proj
+	}
+
+	g := new(errgroup.Group)
+	g.Go(func() error {
+		msg := indexerTypes.IndexerMessageEnvelope{
+			Action:         indexerConstants.ActionUpdated,
+			Data:           projectDB,
+			IndexingConfig: projectDB.IndexingConfig(),
+		}
+		return s.Publisher.SendIndexerMessage(ctx, constants.IndexProjectSubject, msg)
+	})
+	if fgaProj != nil {
+		g.Go(func() error {
+			return s.Publisher.PublishAccessMessage(ctx, fgaconstants.GenericUpdateAccessSubject, fgaProj.ToFGAMessage())
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, domain.ErrInternal
+	}
+
+	return ConvertToServiceProjectBase(&projectDB), nil
 }
 
 // Update a project's settings.

@@ -58,6 +58,15 @@ func (s *ProjectsAPI) UpdateProjectBase(ctx context.Context, payload *projsvc.Up
 	return updatedProject, nil
 }
 
+// UpdateProjectStage changes a project's stage. The formation-team restriction is enforced at the gateway.
+func (s *ProjectsAPI) UpdateProjectStage(ctx context.Context, payload *projsvc.UpdateProjectStagePayload) (*projsvc.ProjectBase, error) {
+	updatedProject, err := s.service.UpdateProjectStage(ctx, payload)
+	if err != nil {
+		return nil, handleError(ctx, err)
+	}
+	return updatedProject, nil
+}
+
 // UpdateProjectSettings updates a project's settings.
 func (s *ProjectsAPI) UpdateProjectSettings(ctx context.Context, payload *projsvc.UpdateProjectSettingsPayload) (*projsvc.ProjectSettings, error) {
 	updatedProjectSettings, err := s.service.UpdateProjectSettings(ctx, payload)

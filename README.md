@@ -17,7 +17,8 @@ For what the service manages (projects and their settings, links, folders and do
 | `GET` | `/projects` | List all projects | Will be removed in favour of the query service. Anonymous callers do not receive the [restricted project fields](#restricted-project-fields) |
 | `POST` | `/projects` | Create a project | |
 | `GET` | `/projects/:id` | Get project base info | Anonymous callers do not receive the [restricted project fields](#restricted-project-fields) |
-| `PUT` | `/projects/:id` | Update project base info | See OpenAPI spec for updatable fields |
+| `PUT` | `/projects/:id` | Update project base info | See OpenAPI spec for updatable fields. The stage is not updatable here; the stored stage is kept |
+| `PUT` | `/projects/:id/stage` | Change a project's stage | Requires `If-Match: <etag>`. Only formation team members reach it (enforced by the gateway) |
 | `DELETE` | `/projects/:id` | Delete a project | |
 | `GET` | `/projects/:id/settings` | Get project settings | |
 | `PUT` | `/projects/:id/settings` | Update project settings | |

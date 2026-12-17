@@ -555,10 +555,12 @@ func TestUpdateProjectBase(t *testing.T) {
 			wantErr:    &projsvc.BadRequestError{},
 		},
 		{
-			name:       "archived project without a dissolution date is a bad request",
-			payload:    &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr(uid), Name: "Test Project", Stage: misc.StringPtr("Archived"), IfMatch: misc.StringPtr("1")},
-			setupMocks: func(*domainmocks.MockProjectRepository) {},
-			wantErr:    &projsvc.BadRequestError{},
+			name:    "archived project without a dissolution date is a bad request",
+			payload: &projsvc.UpdateProjectBasePayload{UID: misc.StringPtr(uid), Name: "Test Project", IfMatch: misc.StringPtr("1")},
+			setupMocks: func(r *domainmocks.MockProjectRepository) {
+				r.On("GetProjectBaseWithRevision", mock.Anything, uid).Return(&models.ProjectBase{UID: uid, Name: "Test Project", Stage: "Archived"}, uint64(1), nil)
+			},
+			wantErr: &projsvc.BadRequestError{},
 		},
 		{
 			name:       "missing If-Match is a bad request",
@@ -660,6 +662,87 @@ func TestDeleteProject(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			mockRepo.AssertExpectations(t)
+			mockMsg.AssertExpectations(t)
+		})
+	}
+}
+
+// TestUpdateProjectStage covers the adapter's request validation and error
+// mapping. Who may call the endpoint is decided at the gateway, so the adapter
+// itself performs no caller check.
+func TestUpdateProjectStage(t *testing.T) {
+	const uid = "00000000-0000-0000-0000-000000000001"
+	formationDate := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	stored := func(stage string) *models.ProjectBase {
+		return &models.ProjectBase{
+			UID: uid, Slug: "test-project", Name: "Test Project", Stage: stage,
+			LegalEntityType: "Incorporated Entity", LegalEntityName: "Example Entity", FormationDate: &formationDate,
+		}
+	}
+
+	tests := []struct {
+		name       string
+		payload    *projsvc.UpdateProjectStagePayload
+		setupMocks func(*domainmocks.MockProjectRepository, *domainmocks.MockMessageBuilder)
+		wantErr    any
+	}{
+		{
+			name:    "success",
+			payload: &projsvc.UpdateProjectStagePayload{UID: misc.StringPtr(uid), IfMatch: misc.StringPtr("1"), Stage: "Active"},
+			setupMocks: func(r *domainmocks.MockProjectRepository, msg *domainmocks.MockMessageBuilder) {
+				r.On("GetProjectBaseWithRevision", mock.Anything, uid).Return(stored("Formation - Engaged"), uint64(1), nil)
+				r.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
+				msg.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.Anything).Return(nil)
+			},
+		},
+		{
+			name:       "missing If-Match is a bad request",
+			payload:    &projsvc.UpdateProjectStagePayload{UID: misc.StringPtr(uid), Stage: "Active"},
+			setupMocks: func(*domainmocks.MockProjectRepository, *domainmocks.MockMessageBuilder) {},
+			wantErr:    &projsvc.BadRequestError{},
+		},
+		{
+			name:    "project not found",
+			payload: &projsvc.UpdateProjectStagePayload{UID: misc.StringPtr(uid), IfMatch: misc.StringPtr("1"), Stage: "Active"},
+			setupMocks: func(r *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				r.On("GetProjectBaseWithRevision", mock.Anything, uid).Return(nil, uint64(0), domain.ErrProjectNotFound)
+			},
+			wantErr: &projsvc.NotFoundError{},
+		},
+		{
+			name:    "stale revision is a conflict",
+			payload: &projsvc.UpdateProjectStagePayload{UID: misc.StringPtr(uid), IfMatch: misc.StringPtr("2"), Stage: "Active"},
+			setupMocks: func(r *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				r.On("GetProjectBaseWithRevision", mock.Anything, uid).Return(stored("Prospect"), uint64(1), nil)
+			},
+			wantErr: &projsvc.ConflictError{},
+		},
+		{
+			name:    "a stage that breaks a legal rule is a bad request",
+			payload: &projsvc.UpdateProjectStagePayload{UID: misc.StringPtr(uid), IfMatch: misc.StringPtr("1"), Stage: "Archived"},
+			setupMocks: func(r *domainmocks.MockProjectRepository, _ *domainmocks.MockMessageBuilder) {
+				r.On("GetProjectBaseWithRevision", mock.Anything, uid).Return(stored("Active"), uint64(1), nil)
+			},
+			wantErr: &projsvc.BadRequestError{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			api, mockRepo, mockMsg := setupAPI()
+			tt.setupMocks(mockRepo, mockMsg)
+
+			got, err := api.UpdateProjectStage(context.Background(), tt.payload)
+
+			if tt.wantErr != nil {
+				require.IsType(t, tt.wantErr, err)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, "Active", *got.Stage)
 			mockRepo.AssertExpectations(t)
 			mockMsg.AssertExpectations(t)
 		})

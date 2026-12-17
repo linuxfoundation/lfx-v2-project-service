@@ -576,6 +576,7 @@ When deployed, the service uses OpenFGA for authorization:
 - **GET /projects/:id/settings** - Requires `auditor_guard` on project
 - **PUT /projects/:id** - Requires `writer_guard` on project; when `parent_uid` changes, also requires `writer_guard` on both the old parent (detach) and new parent (attach)
 - **PUT /projects/:id/settings** - Requires `writer_guard` on project
+- **PUT /projects/:id/stage** - Requires `member` on `team:formation`, enforced by the Heimdall RuleSet; the service has no caller check. `PUT /projects/:id` keeps the stored stage
 - **DELETE /projects/:id** - Requires `owner` on project
 
 ## Local Development Setup

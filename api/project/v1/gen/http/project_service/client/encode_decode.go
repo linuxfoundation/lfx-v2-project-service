@@ -800,6 +800,189 @@ func DecodeUpdateProjectBaseResponse(decoder func(*http.Response) goahttp.Decode
 	}
 }
 
+// BuildUpdateProjectStageRequest instantiates a HTTP request object with
+// method and path set to call the "project-service" service
+// "update-project-stage" endpoint
+func (c *Client) BuildUpdateProjectStageRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		uid string
+	)
+	{
+		p, ok := v.(*projectservice.UpdateProjectStagePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("project-service", "update-project-stage", "*projectservice.UpdateProjectStagePayload", v)
+		}
+		if p.UID != nil {
+			uid = *p.UID
+		}
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateProjectStageProjectServicePath(uid)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("project-service", "update-project-stage", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateProjectStageRequest returns an encoder for requests sent to the
+// project-service update-project-stage server.
+func EncodeUpdateProjectStageRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*projectservice.UpdateProjectStagePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("project-service", "update-project-stage", "*projectservice.UpdateProjectStagePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.XSync != nil {
+			head := *p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		values := req.URL.Query()
+		if p.Version != nil {
+			values.Add("v", *p.Version)
+		}
+		req.URL.RawQuery = values.Encode()
+		body := NewUpdateProjectStageRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("project-service", "update-project-stage", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateProjectStageResponse returns a decoder for responses returned by
+// the project-service update-project-stage endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeUpdateProjectStageResponse may return the following errors:
+//   - "BadRequest" (type *projectservice.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *projectservice.ConflictError): http.StatusConflict
+//   - "InternalServerError" (type *projectservice.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *projectservice.NotFoundError): http.StatusNotFound
+//   - "ServiceUnavailable" (type *projectservice.ServiceUnavailableError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeUpdateProjectStageResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (any, error) {
+		if restoreBody {
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer resp.Body.Close()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateProjectStageResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-stage", err)
+			}
+			err = ValidateUpdateProjectStageResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-stage", err)
+			}
+			res := NewUpdateProjectStageProjectBaseOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateProjectStageBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-stage", err)
+			}
+			err = ValidateUpdateProjectStageBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-stage", err)
+			}
+			return nil, NewUpdateProjectStageBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateProjectStageConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-stage", err)
+			}
+			err = ValidateUpdateProjectStageConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-stage", err)
+			}
+			return nil, NewUpdateProjectStageConflict(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateProjectStageInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-stage", err)
+			}
+			err = ValidateUpdateProjectStageInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-stage", err)
+			}
+			return nil, NewUpdateProjectStageInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateProjectStageNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-stage", err)
+			}
+			err = ValidateUpdateProjectStageNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-stage", err)
+			}
+			return nil, NewUpdateProjectStageNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateProjectStageServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-stage", err)
+			}
+			err = ValidateUpdateProjectStageServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-stage", err)
+			}
+			return nil, NewUpdateProjectStageServiceUnavailable(&body)
+		default:
+			body, _ := io.ReadAll(resp.Body)
+			return nil, goahttp.ErrInvalidResponse("project-service", "update-project-stage", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildUpdateProjectSettingsRequest instantiates a HTTP request object with
 // method and path set to call the "project-service" service
 // "update-project-settings" endpoint
