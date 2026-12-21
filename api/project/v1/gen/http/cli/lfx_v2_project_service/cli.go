@@ -460,12 +460,12 @@ func projectServiceUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] project-service COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    get-project-formation: Get a single project's formation record. A project that has no formation record yet returns an empty record (only uid set) with ETag 0; send that ETag in If-Match to create it.`)
-	fmt.Fprintln(os.Stderr, `    update-project-formation: Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (a null value is also accepted and clears the field, but a body that is entirely null is rejected). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+	fmt.Fprintln(os.Stderr, `    update-project-formation: Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
 	
 	| Class | Fields | What to send |
 	|---|---|---|
-	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear (the server also accepts null); otherwise one of the listed values. |
-	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear (the server also accepts null); otherwise an http or https URL. |
+	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear; otherwise one of the listed values. |
+	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear; otherwise an http or https URL. |
 	| Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |
 	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |
 	
@@ -559,12 +559,12 @@ func projectServiceUpdateProjectFormationUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (a null value is also accepted and clears the field, but a body that is entirely null is rejected). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+	fmt.Fprintln(os.Stderr, `Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
 	
 	| Class | Fields | What to send |
 	|---|---|---|
-	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear (the server also accepts null); otherwise one of the listed values. |
-	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear (the server also accepts null); otherwise an http or https URL. |
+	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear; otherwise one of the listed values. |
+	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear; otherwise an http or https URL. |
 	| Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |
 	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |
 	

@@ -269,8 +269,12 @@ func run() int {
 	ctx = context.WithValue(ctx, constants.AuthorizationContextID, "Bearer admin-delete-script")
 
 	exitCode := 0
-	for _, rec := range auditRecords {
-		if err := executeDelete(ctx, buckets, mb, rec, cfg.cascadeChildren); err != nil {
+	for i, rec := range auditRecords {
+		saveFormation := func(entry auditedKVEntry) error {
+			auditRecords[i].Formation = entry
+			return writeAudit(cfg.auditPath, auditRecords)
+		}
+		if err := executeDelete(ctx, buckets, mb, rec, cfg.cascadeChildren, saveFormation); err != nil {
 			slog.With(constants.ErrKey, err, "uid", rec.UID).Error("delete failed for UID")
 			exitCode = 1
 			continue
@@ -326,8 +330,13 @@ func openBuckets(ctx context.Context, js jetstream.JetStream, needChildBuckets b
 	}
 
 	// Formation records are per project, not children, so the bucket is opened whenever it exists.
+	// Only a bucket that does not exist is skipped: any other error could hide a stored record.
 	if kv.ProjectFormation, err = js.KeyValue(ctx, constants.KVStoreNameProjectFormation); err != nil {
-		slog.With(constants.ErrKey, err, "bucket", constants.KVStoreNameProjectFormation).Warn("optional KV bucket not present; formation records will not be audited or deleted")
+		if !errors.Is(err, jetstream.ErrBucketNotFound) {
+			return kv, fmt.Errorf("open bucket %s: %w", constants.KVStoreNameProjectFormation, err)
+		}
+		slog.WarnContext(ctx, "optional KV bucket not present; formation records will not be audited or deleted",
+			constants.ErrKey, err, "bucket", constants.KVStoreNameProjectFormation)
 		kv.ProjectFormation = nil
 	}
 
@@ -689,11 +698,11 @@ func printPlan(records []projectAudit, cascade bool) {
 //  2. KV CAS delete of the base record — this is the authoritative ownership check.
 //     If a concurrent update has bumped the revision, we abort here before touching anything else.
 //  3. Indexer deletes for project + settings (after KV ownership is confirmed).
-//  4. Slug reverse-lookup key and settings KV cleanup.
+//  4. Slug reverse-lookup key and settings KV cleanup, then the formation record and its index delete.
 //
 // Doing the CAS first eliminates the consistency window where the project is removed from
 // OpenSearch but still live in NATS KV (the window that exists when indexer is published first).
-func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, rec projectAudit, cascade bool) error {
+func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, rec projectAudit, cascade bool, saveFormation func(auditedKVEntry) error) error {
 	uid := rec.UID
 
 	// 0. Cascade children first, so that if the parent delete later fails we have
@@ -727,15 +736,6 @@ func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, 
 		return fmt.Errorf("publish %s deleted: %w", constants.IndexProjectSettingsSubject, err)
 	}
 	slog.With("uid", uid, "subject", constants.IndexProjectSettingsSubject).Info("published indexer delete")
-
-	// Formation records exist only for projects that were written to, so the index delete is
-	// published only when a record was found, as the production delete does.
-	if rec.Formation.Found {
-		if err := mb.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, uid); err != nil {
-			return fmt.Errorf("publish %s deleted: %w", constants.IndexProjectFormationSubject, err)
-		}
-		slog.With("uid", uid, "subject", constants.IndexProjectFormationSubject).Info("published indexer delete")
-	}
 
 	// Revoke all OpenFGA authorization tuples for this project, mirroring the
 	// production DeleteProject path. This must run even when --cascade-children
@@ -801,16 +801,47 @@ func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, 
 		}
 	}
 
-	var formationErr error
-	if rec.Formation.Found && kv.ProjectFormation != nil {
-		if err := kv.ProjectFormation.Delete(ctx, uid); err != nil {
-			formationErr = fmt.Errorf("delete project-formation/%s: %w", uid, err)
-		} else {
-			slog.InfoContext(ctx, "deleted project-formation/<uid>", "uid", uid)
-		}
-	}
+	formationErr := deleteFormation(ctx, kv, mb, rec, saveFormation)
 
 	return errors.Join(fgaErr, slugErr, settingsErr, formationErr)
+}
+
+// deleteFormation removes a deleted project's formation record and its search document. The
+// record is read again here, after the base record is gone, because one can be written between
+// the audit and the delete without changing the base revision. The snapshot is saved for rollback
+// before the revision-checked delete.
+func deleteFormation(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, rec projectAudit, save func(auditedKVEntry) error) error {
+	if kv.ProjectFormation == nil {
+		return nil
+	}
+	uid := rec.UID
+
+	entry, err := kv.ProjectFormation.Get(ctx, uid)
+	switch {
+	case errors.Is(err, jetstream.ErrKeyNotFound):
+		// Nothing was ever written, unless the audit saw a record that has since been removed:
+		// its search document may still be there.
+		if !rec.Formation.Found {
+			return nil
+		}
+	case err != nil:
+		return fmt.Errorf("read project-formation/%s: %w", uid, err)
+	default:
+		snapshot := auditedKVEntry{Key: uid, Found: true, Revision: entry.Revision(), Value: entry.Value()}
+		if err := save(snapshot); err != nil {
+			return fmt.Errorf("save project-formation/%s to the audit file: %w", uid, err)
+		}
+		if err := kv.ProjectFormation.Delete(ctx, uid, jetstream.LastRevision(entry.Revision())); err != nil {
+			return fmt.Errorf("delete project-formation/%s (rev %d): %w", uid, entry.Revision(), err)
+		}
+		slog.InfoContext(ctx, "deleted project-formation/<uid>", "uid", uid)
+	}
+
+	if err := mb.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, uid); err != nil {
+		return fmt.Errorf("publish %s deleted: %w", constants.IndexProjectFormationSubject, err)
+	}
+	slog.InfoContext(ctx, "published indexer delete", "uid", uid, "subject", constants.IndexProjectFormationSubject)
+	return nil
 }
 
 // cascadeDeleteChildren deletes all child links, folders, and documents for the

@@ -68,7 +68,10 @@ func TestExecuteDelete(t *testing.T) {
 		// formationFound adds an audited project-formation record, which is removed with its index document.
 		formationFound bool
 		formationErr   error
-		wantErrs       []error
+		// formationLate writes the record after the audit, so the audit did not see it.
+		formationLate       bool
+		formationPublishErr error
+		wantErrs            []error
 	}{
 		{name: "owned slug is deleted with audited revision", indexedUID: uid, slugFound: true},
 		{name: "deleting a duplicate preserves the canonical slug index", indexedUID: canonicalUID, slugFound: true},
@@ -81,6 +84,8 @@ func TestExecuteDelete(t *testing.T) {
 		{name: "FGA and settings failures are both returned", indexedUID: uid, slugFound: true, fgaErr: fgaFailure, settingsErr: settingsFailure, wantErrs: []error{fgaFailure, settingsFailure}},
 		{name: "an audited formation record is deleted and its index document removed", indexedUID: uid, slugFound: true, formationFound: true},
 		{name: "a formation delete failure is returned with the other cleanup failures", indexedUID: uid, slugFound: true, formationFound: true, formationErr: settingsFailure, fgaErr: fgaFailure, wantErrs: []error{settingsFailure, fgaFailure}},
+		{name: "a formation record written after the audit is still saved and deleted", indexedUID: uid, slugFound: true, formationLate: true},
+		{name: "a formation publish failure does not stop access revocation or KV cleanup", indexedUID: uid, slugFound: true, formationFound: true, formationPublishErr: readFailure, wantErrs: []error{readFailure}},
 		{name: "all cleanup failures are preserved", indexedUID: uid, slugFound: true, slugErr: jetstream.ErrKeyExists, fgaErr: fgaFailure, settingsErr: settingsFailure, wantErrs: []error{jetstream.ErrKeyExists, fgaFailure, settingsFailure}},
 	}
 	for _, tt := range tests {
@@ -102,14 +107,23 @@ func TestExecuteDelete(t *testing.T) {
 			settings.On("Delete", mock.Anything, uid).Return(tt.settingsErr).Once()
 			formation := &pnats.MockKeyValue{}
 			subjects := []string{constants.IndexProjectSubject, constants.IndexProjectSettingsSubject, fgaconstants.GenericDeleteAccessSubject}
-			if tt.formationFound {
-				formation.On("Delete", mock.Anything, uid).Return(tt.formationErr).Once()
-				subjects = append(subjects, constants.IndexProjectFormationSubject)
+			if tt.formationFound || tt.formationLate {
+				var entry jetstream.KeyValueEntry = pnats.NewMockKeyValueEntry([]byte(`{}`), 21)
+				formation.On("Get", mock.Anything, uid).Return(entry, nil).Once()
+				formation.On("Delete", mock.Anything, uid, deleteRevision(21)).Return(tt.formationErr).Once()
+				if tt.formationErr == nil {
+					subjects = append(subjects, constants.IndexProjectFormationSubject)
+				}
+			} else {
+				formation.On("Get", mock.Anything, uid).Return(nil, jetstream.ErrKeyNotFound).Once()
 			}
 			for _, subject := range subjects {
 				var publishErr error
 				if subject == fgaconstants.GenericDeleteAccessSubject {
 					publishErr = tt.fgaErr
+				}
+				if subject == constants.IndexProjectFormationSubject {
+					publishErr = tt.formationPublishErr
 				}
 				conn.On("PublishMsg", mock.MatchedBy(func(msg *natsio.Msg) bool {
 					if msg.Subject != subject {
@@ -139,10 +153,18 @@ func TestExecuteDelete(t *testing.T) {
 				Settings:  auditedKVEntry{Found: true},
 				Formation: auditedKVEntry{Found: tt.formationFound},
 			}
+			var saved []auditedKVEntry
 			err := executeDelete(t.Context(), kvBuckets{
 				Projects: &deleteKeyValue{deletes: projects}, ProjectSettings: &deleteKeyValue{deletes: settings},
 				ProjectFormation: &deleteKeyValue{deletes: formation},
-			}, &pnats.MessageBuilder{NatsConn: conn}, rec, false)
+			}, &pnats.MessageBuilder{NatsConn: conn}, rec, false, func(entry auditedKVEntry) error {
+				saved = append(saved, entry)
+				return nil
+			})
+			if tt.formationFound || tt.formationLate {
+				require.Len(t, saved, 1)
+				assert.Equal(t, uint64(21), saved[0].Revision)
+			}
 			if len(tt.wantErrs) != 0 {
 				for _, wantErr := range tt.wantErrs {
 					require.ErrorIs(t, err, wantErr)

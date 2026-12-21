@@ -403,13 +403,13 @@ func TestProjectRequestDecoderFormationRejectsNullBody(t *testing.T) {
 		return projectRequestDecoder(r).Decode(v)
 	}
 
-	for _, body := range []string{`null`, ` null `, "\nnull\n"} {
+	for _, body := range []string{`null`, ` null `, "\nnull\n", `null {}`, `{} {}`, `{} null`, `{}x`, `[]`, `"x"`} {
 		var b projsvchttpserver.UpdateProjectFormationRequestBody
 		assert.Error(t, decode(body, &b), "body %q must be rejected", body)
 	}
 
 	var empty projsvchttpserver.UpdateProjectFormationRequestBody
-	require.NoError(t, decode(`{}`, &empty), "an empty object is a valid full replace")
+	require.NoError(t, decode("{}\n", &empty), "an empty object, trailing whitespace included, is a valid full replace")
 
 	var nulls projsvchttpserver.UpdateProjectFormationRequestBody
 	require.NoError(t, decode(`{"software_license":null,"has_repositories":null}`, &nulls), "null fields inside an object are accepted")

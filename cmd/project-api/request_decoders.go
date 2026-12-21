@@ -51,15 +51,28 @@ func projectRequestDecoder(r *http.Request) goahttp.Decoder {
 		if readErr != nil {
 			return &projectJSONDecoder{validationErr: readErr}
 		}
-		// A top-level null decodes into an empty payload, which with a matching If-Match would
-		// clear the whole record. Fields inside an object may still be null.
-		var validationErr error
-		if bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
-			validationErr = fmt.Errorf("formation payload must be a JSON object")
-		}
-		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: validationErr}
+		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: requireSingleJSONObject(body)}
 	}
 	return goahttp.RequestDecoder(r)
+}
+
+// requireSingleJSONObject checks that body is one JSON object with nothing after it. Decode reads
+// only the first value and accepts null, so without this a body such as `null` or `null {}` would
+// become an empty full-replace payload and, with a matching If-Match, clear the whole record.
+// An empty body returns io.EOF unchanged, which Goa reports as a missing payload.
+func requireSingleJSONObject(body []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	var value json.RawMessage
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	if len(value) == 0 || value[0] != '{' {
+		return fmt.Errorf("formation payload must be a JSON object")
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return fmt.Errorf("formation payload must contain a single JSON object")
+	}
+	return nil
 }
 
 // isFormationPath reports whether path is /projects/{uid}/formation.
