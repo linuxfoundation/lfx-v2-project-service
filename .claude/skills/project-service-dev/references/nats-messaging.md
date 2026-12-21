@@ -24,6 +24,7 @@ All six live as `Project*Subject` constants in `pkg/constants/nats.go`.
 ```go
 "lfx.index.project"
 "lfx.index.project_settings"
+"lfx.index.project_formation"
 "lfx.index.project_link"
 "lfx.index.project_folder"
 "lfx.index.project_document"
@@ -58,6 +59,7 @@ Full project-settings scans inside those handlers use `settingsScanTimeout` (2 m
 | --- | --- | --- |
 | `projects` | Base project info | enabled |
 | `project-settings` | Sensitive settings, stricter access | enabled |
+| `project-formation` | Formation-team record, created lazily | enabled |
 | `project-links` | Project link records | enabled |
 | `project-folders` | Project folder records | enabled |
 | `project-documents-metadata` | Document metadata | enabled |

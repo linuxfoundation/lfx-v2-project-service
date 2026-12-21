@@ -708,10 +708,11 @@ go run main.go -bearer-token "your-token" -num-projects 10
 
 ### 1. Project Data Split
 
-Projects are split into two parts for access control:
+Projects are split into three parts for access control:
 
 - **Base**: Core project info (stored in `projects` KV)
 - **Settings**: Sensitive settings (stored in `project-settings` KV)
+- **Formation**: Formation-team data, created lazily on first write (stored in `project-formation` KV, indexed as `project_formation`)
 
 ### 2. Message Publishing
 

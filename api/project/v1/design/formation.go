@@ -141,7 +141,7 @@ var _ = Service("project-service", func() {
 			"| Cleared when omitted; \"\" is rejected | contribution_agreement_url, governance_document_url | Omit (or null) to clear; otherwise an http or https URL. |\n" +
 			"| Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |\n" +
 			"| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |\n\n" +
-			"Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
+			"Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (kept consistent with this service's other PUT endpoints and their clients, which expect 409 and 400). A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
 

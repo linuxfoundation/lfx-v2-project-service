@@ -45,9 +45,10 @@ type Service interface {
 
 	// Concurrency: send the ETag from the matching GET in If-Match; it is required
 	// (a missing or non-numeric value returns 400), and a stale value returns 409
-	// (this service predates the 412/428 convention). A project with no formation
-	// record yet has ETag 0: send If-Match: 0 to create the record, and a second
-	// create returns 409. If-Match is not enforced only when the service runs with
+	// (kept consistent with this service's other PUT endpoints and their clients,
+	// which expect 409 and 400). A project with no formation record yet has ETag
+	// 0: send If-Match: 0 to create the record, and a second create returns 409.
+	// If-Match is not enforced only when the service runs with
 	// SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectFormation(context.Context, *UpdateProjectFormationPayload) (res *ProjectFormation, err error)
 	// Get all projects.

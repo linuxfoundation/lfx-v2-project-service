@@ -164,7 +164,7 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 		IndexingConfig: formation.IndexingConfig(payload.UID),
 	}
 	if err := s.Publisher.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, msg); err != nil {
-		// The record is stored; the next write or a reindex repairs the search document.
+		// The record is stored; the next write to it repairs the search document.
 		slog.ErrorContext(ctx, "error sending project formation indexer message", constants.ErrKey, err)
 		return nil, domain.ErrInternal
 	}
