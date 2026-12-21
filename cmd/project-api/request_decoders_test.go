@@ -416,6 +416,16 @@ func TestProjectRequestDecoderFormationRejectsNullBody(t *testing.T) {
 	assert.Nil(t, nulls.HasRepositories)
 }
 
+// Other content types would be decoded without the object check and could clear the record.
+func TestProjectRequestDecoderFormationRejectsNonJSON(t *testing.T) {
+	for _, contentType := range []string{"application/xml", "application/gob", "application/vnd.api+json", "text/plain", "///"} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation", strings.NewReader(`<a></a>`))
+		r.Header.Set("Content-Type", contentType)
+		var b projsvchttpserver.UpdateProjectFormationRequestBody
+		assert.Error(t, projectRequestDecoder(r).Decode(&b), "content type %q must be rejected", contentType)
+	}
+}
+
 func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 	decode := func(t *testing.T, path, body string, v any) {
 		t.Helper()

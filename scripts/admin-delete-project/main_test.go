@@ -107,13 +107,14 @@ func TestExecuteDelete(t *testing.T) {
 			settings.On("Delete", mock.Anything, uid).Return(tt.settingsErr).Once()
 			formation := &pnats.MockKeyValue{}
 			subjects := []string{constants.IndexProjectSubject, constants.IndexProjectSettingsSubject, fgaconstants.GenericDeleteAccessSubject}
+			// Published even with no record, so a rerun repairs an earlier failed publish.
+			if tt.formationErr == nil {
+				subjects = append(subjects, constants.IndexProjectFormationSubject)
+			}
 			if tt.formationFound || tt.formationLate {
 				var entry jetstream.KeyValueEntry = pnats.NewMockKeyValueEntry([]byte(`{}`), 21)
 				formation.On("Get", mock.Anything, uid).Return(entry, nil).Once()
 				formation.On("Delete", mock.Anything, uid, deleteRevision(21)).Return(tt.formationErr).Once()
-				if tt.formationErr == nil {
-					subjects = append(subjects, constants.IndexProjectFormationSubject)
-				}
 			} else {
 				formation.On("Get", mock.Anything, uid).Return(nil, jetstream.ErrKeyNotFound).Once()
 			}

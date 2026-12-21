@@ -46,7 +46,12 @@ func projectRequestDecoder(r *http.Request) goahttp.Decoder {
 		validationErr := rejectDuplicateParentUIDKeys(json.NewDecoder(bytes.NewReader(body)))
 		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: validationErr}
 	}
-	if isJSON && r.Method == http.MethodPut && isFormationPath(r.URL.Path) {
+	if r.Method == http.MethodPut && isFormationPath(r.URL.Path) {
+		// Goa would decode XML, gob and +json types with other decoders, which skip the check
+		// below and can yield an empty full-replace payload.
+		if !isJSON {
+			return &projectJSONDecoder{validationErr: fmt.Errorf("formation payload must be application/json")}
+		}
 		body, readErr := io.ReadAll(r.Body)
 		if readErr != nil {
 			return &projectJSONDecoder{validationErr: readErr}

@@ -39,6 +39,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -661,16 +662,33 @@ func scanDocuments(ctx context.Context, kv jetstream.KeyValue, uid string) ([]mo
 	return docs, nil
 }
 
-func writeAudit(path string, records []projectAudit) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+// writeAudit replaces the audit file atomically. It is rewritten after deletes have started, so
+// an interrupted or failed write must leave the previous rollback data in place.
+func writeAudit(path string, records []projectAudit) (err error) {
+	// CreateTemp creates the file with mode 0600, in the same directory so the rename is atomic.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
+	defer func() {
+		if err != nil {
+			_ = f.Close()
+			_ = os.Remove(f.Name())
+		}
+	}()
 
 	enc := json.NewEncoder(f)
 	enc.SetIndent("", "  ")
-	return enc.Encode(records)
+	if err = enc.Encode(records); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 // ─── Plan / Execute ──────────────────────────────────────────────────────────
@@ -819,11 +837,8 @@ func deleteFormation(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder
 	entry, err := kv.ProjectFormation.Get(ctx, uid)
 	switch {
 	case errors.Is(err, jetstream.ErrKeyNotFound):
-		// Nothing was ever written, unless the audit saw a record that has since been removed:
-		// its search document may still be there.
-		if !rec.Formation.Found {
-			return nil
-		}
+		// The index delete is still published: an earlier run may have deleted the record and
+		// then failed to publish.
 	case err != nil:
 		return fmt.Errorf("read project-formation/%s: %w", uid, err)
 	default:

@@ -92,6 +92,22 @@ func TestNewHTTPHandler(t *testing.T) {
 		assert.Equal(t, http.StatusServiceUnavailable, res.Code)
 	})
 
+	t.Run("formation PUT with a non-JSON or non-object body is a bad request", func(t *testing.T) {
+		api, _, _ := setupAPI()
+		handler := newHTTPHandler(api)
+
+		for contentType, body := range map[string]string{"application/xml": "<a></a>", "application/json": "null {}"} {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation?v=1", strings.NewReader(body))
+			req.Header.Set("Content-Type", contentType)
+			req.Header.Set("Authorization", "Bearer token")
+			req.Header.Set("If-Match", "1")
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+
+			assert.Equal(t, http.StatusBadRequest, res.Code, "%s %q", contentType, body)
+		}
+	})
+
 	t.Run("unknown paths are not found", func(t *testing.T) {
 		api, _, _ := setupAPI()
 		handler := newHTTPHandler(api)

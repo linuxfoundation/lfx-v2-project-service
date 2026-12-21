@@ -25,7 +25,7 @@ they are orphaned / no longer visible in the UI / created in error).
    *after* the CAS succeeds:
    - `lfx.index.project` with `{"action":"deleted","data":"<uid>"}`
    - `lfx.index.project_settings` with the same shape
-   - `lfx.index.project_formation` with the same shape, only when a `project-formation/<uid>` record exists (most projects have none)
+   - `lfx.index.project_formation` with the same shape, whenever the `project-formation` bucket exists, so a rerun republishes it if an earlier publish failed
 
    Publishing after the KV delete avoids the inconsistency window where the
    project is absent from OpenSearch but still live in NATS. If the indexer
