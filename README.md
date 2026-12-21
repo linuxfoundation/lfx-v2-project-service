@@ -21,6 +21,8 @@ For what the service manages (projects and their settings, links, folders and do
 | `DELETE` | `/projects/:id` | Delete a project | |
 | `GET` | `/projects/:id/settings` | Get project settings | |
 | `PUT` | `/projects/:id/settings` | Update project settings | |
+| `GET` | `/projects/:id/formation` | Get the project formation record | Returns `ETag` header; a project with no record yet returns an empty record with ETag `0`. Requires `auditor_guard` |
+| `PUT` | `/projects/:id/formation` | Replace the project formation record | Requires `If-Match: <etag>` (`0` creates the record); every omitted field is cleared. Requires `owner` |
 | `POST` | `/projects/:id/links` | Create a link | |
 | `GET` | `/projects/:id/links/:link_uid` | Get a link | Returns `ETag` header |
 | `PUT` | `/projects/:id/links/:link_uid` | Update a link's name, URL, description and folder | Requires `If-Match: <etag>`; omitting `description` clears it; omitting `folder_uid` moves the link to the project root |
@@ -149,11 +151,12 @@ This service indexes project data into the indexer service, making it searchable
 
 - `lfx.index.project`: Published when a project is created, updated, or deleted. Contains the project base data and tags for indexing.
 - `lfx.index.project_settings`: Published when project settings are created or updated, and when the project is deleted. Contains the project settings data and tags for indexing.
+- `lfx.index.project_formation`: Published when a project formation record is created or updated, and when the project is deleted and had one. Contains the formation record data and tags for indexing.
 - `lfx.index.project_link`: Published when a project link is created, updated or deleted.
 - `lfx.index.project_folder`: Published when a project folder is created or deleted.
 - `lfx.index.project_document`: Published when a project document is uploaded or deleted.
 
-Create and update indexer messages include an `IndexingConfig` that provides the metadata controlling how the document is stored, searched, and access-checked in the index. Project and project-settings delete messages send the bare UID; link, folder, and document delete messages include `IndexingConfig` with the parent project access metadata. For the full field reference and message format details, see the [indexer service client guide](https://github.com/linuxfoundation/lfx-v2-indexer-service/blob/main/docs/client-guide.md).
+Create and update indexer messages include an `IndexingConfig` that provides the metadata controlling how the document is stored, searched, and access-checked in the index. Project, project-settings and project-formation delete messages send the bare UID; link, folder, and document delete messages include `IndexingConfig` with the parent project access metadata. For the full field reference and message format details, see the [indexer service client guide](https://github.com/linuxfoundation/lfx-v2-indexer-service/blob/main/docs/client-guide.md).
 
 For the data schemas, tags, access control values, parent references, and fulltext fields for all resource types — see [`docs/indexer-contract.md`](docs/indexer-contract.md).
 

@@ -23,6 +23,333 @@ import (
 	goahttp "goa.design/goa/v3/http"
 )
 
+// BuildGetProjectFormationRequest instantiates a HTTP request object with
+// method and path set to call the "project-service" service
+// "get-project-formation" endpoint
+func (c *Client) BuildGetProjectFormationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		uid string
+	)
+	{
+		p, ok := v.(*projectservice.GetProjectFormationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("project-service", "get-project-formation", "*projectservice.GetProjectFormationPayload", v)
+		}
+		uid = p.UID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetProjectFormationProjectServicePath(uid)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("project-service", "get-project-formation", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetProjectFormationRequest returns an encoder for requests sent to the
+// project-service get-project-formation server.
+func EncodeGetProjectFormationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*projectservice.GetProjectFormationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("project-service", "get-project-formation", "*projectservice.GetProjectFormationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Version != nil {
+			values.Add("v", *p.Version)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetProjectFormationResponse returns a decoder for responses returned
+// by the project-service get-project-formation endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeGetProjectFormationResponse may return the following errors:
+//   - "InternalServerError" (type *projectservice.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *projectservice.NotFoundError): http.StatusNotFound
+//   - "ServiceUnavailable" (type *projectservice.ServiceUnavailableError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeGetProjectFormationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (any, error) {
+		if restoreBody {
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer resp.Body.Close()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetProjectFormationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "get-project-formation", err)
+			}
+			err = ValidateGetProjectFormationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "get-project-formation", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewGetProjectFormationResultOK(&body, etag)
+			return res, nil
+		case http.StatusInternalServerError:
+			var (
+				body GetProjectFormationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "get-project-formation", err)
+			}
+			err = ValidateGetProjectFormationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "get-project-formation", err)
+			}
+			return nil, NewGetProjectFormationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetProjectFormationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "get-project-formation", err)
+			}
+			err = ValidateGetProjectFormationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "get-project-formation", err)
+			}
+			return nil, NewGetProjectFormationNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetProjectFormationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "get-project-formation", err)
+			}
+			err = ValidateGetProjectFormationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "get-project-formation", err)
+			}
+			return nil, NewGetProjectFormationServiceUnavailable(&body)
+		default:
+			body, _ := io.ReadAll(resp.Body)
+			return nil, goahttp.ErrInvalidResponse("project-service", "get-project-formation", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateProjectFormationRequest instantiates a HTTP request object with
+// method and path set to call the "project-service" service
+// "update-project-formation" endpoint
+func (c *Client) BuildUpdateProjectFormationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		uid string
+	)
+	{
+		p, ok := v.(*projectservice.UpdateProjectFormationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("project-service", "update-project-formation", "*projectservice.UpdateProjectFormationPayload", v)
+		}
+		uid = p.UID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateProjectFormationProjectServicePath(uid)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("project-service", "update-project-formation", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateProjectFormationRequest returns an encoder for requests sent to
+// the project-service update-project-formation server.
+func EncodeUpdateProjectFormationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*projectservice.UpdateProjectFormationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("project-service", "update-project-formation", "*projectservice.UpdateProjectFormationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.XSync != nil {
+			head := *p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		values := req.URL.Query()
+		if p.Version != nil {
+			values.Add("v", *p.Version)
+		}
+		req.URL.RawQuery = values.Encode()
+		body := NewUpdateProjectFormationRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("project-service", "update-project-formation", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateProjectFormationResponse returns a decoder for responses
+// returned by the project-service update-project-formation endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeUpdateProjectFormationResponse may return the following errors:
+//   - "BadRequest" (type *projectservice.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *projectservice.ConflictError): http.StatusConflict
+//   - "InternalServerError" (type *projectservice.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *projectservice.NotFoundError): http.StatusNotFound
+//   - "ServiceUnavailable" (type *projectservice.ServiceUnavailableError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeUpdateProjectFormationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (any, error) {
+		if restoreBody {
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer resp.Body.Close()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateProjectFormationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			res := NewUpdateProjectFormationProjectFormationOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateProjectFormationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateProjectFormationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationConflict(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateProjectFormationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateProjectFormationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateProjectFormationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationServiceUnavailable(&body)
+		default:
+			body, _ := io.ReadAll(resp.Body)
+			return nil, goahttp.ErrInvalidResponse("project-service", "update-project-formation", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetProjectsRequest instantiates a HTTP request object with method and
 // path set to call the "project-service" service "get-projects" endpoint
 func (c *Client) BuildGetProjectsRequest(ctx context.Context, v any) (*http.Request, error) {

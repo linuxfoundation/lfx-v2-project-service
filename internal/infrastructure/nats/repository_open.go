@@ -27,6 +27,12 @@ func OpenRepository(ctx context.Context, js jetstream.JetStream) (*NatsRepositor
 	}
 	repo.ProjectSettings = projectSettingsKV
 
+	projectFormationKV, err := js.KeyValue(ctx, constants.KVStoreNameProjectFormation)
+	if err != nil {
+		return nil, fmt.Errorf("open KV store %q: %w", constants.KVStoreNameProjectFormation, err)
+	}
+	repo.ProjectFormation = projectFormationKV
+
 	linksKV, err := js.KeyValue(ctx, constants.KVStoreNameProjectLinks)
 	if err != nil {
 		return nil, fmt.Errorf("open KV store %q: %w", constants.KVStoreNameProjectLinks, err)

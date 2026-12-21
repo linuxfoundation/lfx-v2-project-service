@@ -25,11 +25,14 @@ The service is the system of record for projects in the LFX platform and for the
 | --- | --- | --- |
 | Project base | Identity and descriptive fields: slug, name, stage, category, parent, legal entity, funding, URLs, contact email | `projects` KV |
 | Project settings | The people and sensitive fields: roster of writers, auditors, meeting coordinators, mentorship program admins, plus executive director, program manager, opportunity owner, formation committee and mailing list UIDs, mission statement, announcement date | `project-settings` KV |
+| Project formation | The license, contribution agreement and governance details the formation team maintains: software, specification, documentation and data licenses, contribution agreement requirement and URL, governance document URL, whether the project has repositories | `project-formation` KV |
 | Link | A named URL attached to a project, optionally inside a folder | `project-links` KV |
 | Folder | A named container, unique by name within a project, for links and documents | `project-folders` KV |
 | Document | A file attached to a project, optionally inside a folder. Metadata and file are stored separately | `project-documents-metadata` KV and `project-documents` object store |
 
-Base and settings are separate records on purpose: access to settings is more restricted than access to the base (reading settings needs `auditor_guard`, writing needs `writer_guard`), and the two are indexed and authorized independently.
+Base, settings and formation are separate records on purpose: access to settings is more restricted than access to the base (reading settings needs `auditor_guard`, writing needs `writer_guard`), and formation is writable only by `owner` (the formation and product support teams) and readable with `auditor_guard`. Each is indexed and authorized independently, with its own routes guarded at the gateway.
+
+The formation record is created on its first write: a project with no record yet reads as an empty record with ETag `0`, and `PUT /projects/{uid}/formation` with `If-Match: 0` creates it (a second create is a `409`). Unlike settings, every omitted field on that PUT is cleared. The record is removed, with its search document, when the project is deleted.
 
 Domain types are in `internal/domain/models/`. Types that other services receive over NATS are in `pkg/events/`.
 
@@ -63,6 +66,7 @@ Records are JSON, keyed by UID. Several buckets also hold index keys next to the
 | `projects` | `<projectUID>` | project base JSON | The record |
 | `projects` | `slug/<slug>` | project UID | Slug to UID lookup. Reserved with a conditional create, so two concurrent creates for one slug have exactly one winner |
 | `project-settings` | `<projectUID>` | settings JSON | The record |
+| `project-formation` | `<projectUID>` | formation JSON | The record. Absent until the first formation write |
 | `project-links` | `<linkUID>` | link JSON | The record |
 | `project-links` | `lookup/project-links/<projectUID>/<linkUID>` | link UID | Per-project index, so a project's links can be listed |
 | `project-folders` | `<folderUID>` | folder JSON | The record |

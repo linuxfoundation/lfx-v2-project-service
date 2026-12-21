@@ -12,6 +12,8 @@ import (
 var (
 	// ErrProjectNotFound is returned when a project is not found.
 	ErrProjectNotFound = errors.New("project not found")
+	// ErrProjectFormationNotFound is returned when a project has no formation record yet.
+	ErrProjectFormationNotFound = errors.New("project formation record not found")
 	// ErrInvalidParentProject is returned when a parent project is invalid.
 	ErrInvalidParentProject = errors.New("invalid parent project")
 	// ErrProjectRuleViolation is returned when a project write breaks a business rule; the message names the rule.

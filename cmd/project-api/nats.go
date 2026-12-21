@@ -83,16 +83,17 @@ func setupNATS(ctx context.Context, env environment, gracefulCloseWG *sync.WaitG
 	}
 
 	return natsConn, service.ServiceDeps{
-		ProjectRepository:  repo,
-		DocumentRepository: repo,
-		LinkRepository:     repo,
-		FolderRepository:   repo,
-		Publisher:          msgBuilder,
-		Sender:             msgBuilder,
-		UserReader:         userReader,
-		Resolver:           resolver,
-		Dispatcher:         dispatcher,
-		FGAChecker:         fgaChecker,
+		ProjectRepository:   repo,
+		FormationRepository: repo,
+		DocumentRepository:  repo,
+		LinkRepository:      repo,
+		FolderRepository:    repo,
+		Publisher:           msgBuilder,
+		Sender:              msgBuilder,
+		UserReader:          userReader,
+		Resolver:            resolver,
+		Dispatcher:          dispatcher,
+		FGAChecker:          fgaChecker,
 	}, nil
 }
 

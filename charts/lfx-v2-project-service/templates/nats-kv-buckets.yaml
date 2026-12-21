@@ -45,6 +45,28 @@ spec:
   compression: {{ .Values.nats.kv_bucket_project_settings.compression }}
 {{- end }}
 ---
+{{- if .Values.nats.kv_bucket_project_formation.creation }}
+apiVersion: jetstream.nats.io/v1beta2
+kind: KeyValue
+metadata:
+  name: {{ .Values.nats.kv_bucket_project_formation.name }}
+  namespace: lfx
+  {{- if .Values.nats.kv_bucket_project_formation.keep }}
+  annotations:
+    "helm.sh/resource-policy": keep
+  {{- end }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+spec:
+  bucket: {{ .Values.nats.kv_bucket_project_formation.name }}
+  replicas: {{ .Values.nats.kv_bucket_project_formation.replicas }}
+  history: {{ .Values.nats.kv_bucket_project_formation.history }}
+  storage: {{ .Values.nats.kv_bucket_project_formation.storage }}
+  maxValueSize: {{ .Values.nats.kv_bucket_project_formation.maxValueSize }}
+  maxBytes: {{ .Values.nats.kv_bucket_project_formation.maxBytes }}
+  compression: {{ .Values.nats.kv_bucket_project_formation.compression }}
+{{- end }}
+---
 {{- if .Values.nats.kv_bucket_project_links.creation }}
 apiVersion: jetstream.nats.io/v1beta2
 kind: KeyValue

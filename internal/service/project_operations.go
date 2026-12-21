@@ -963,6 +963,10 @@ func (s *ProjectsService) DeleteProject(ctx context.Context, payload *projsvc.De
 	})
 
 	g.Go(func() error {
+		return s.deleteProjectFormation(ctx, *payload.UID)
+	})
+
+	g.Go(func() error {
 		msg := fgatypes.GenericFGAMessage{
 			ObjectType: "project",
 			Operation:  "delete_access",

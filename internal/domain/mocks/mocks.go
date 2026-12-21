@@ -178,6 +178,29 @@ func (m *MockDocumentRepository) DeleteUniqueDocumentName(ctx context.Context, u
 	return args.Error(0)
 }
 
+// MockFormationRepository implements domain.FormationRepository for testing.
+type MockFormationRepository struct {
+	mock.Mock
+}
+
+func (m *MockFormationRepository) GetProjectFormation(ctx context.Context, projectUID string) (*models.ProjectFormation, uint64, error) {
+	args := m.Called(ctx, projectUID)
+	if args.Get(0) == nil {
+		return nil, 0, args.Error(2)
+	}
+	return args.Get(0).(*models.ProjectFormation), args.Get(1).(uint64), args.Error(2)
+}
+
+func (m *MockFormationRepository) PutProjectFormation(ctx context.Context, formation *models.ProjectFormation, revision uint64) error {
+	args := m.Called(ctx, formation, revision)
+	return args.Error(0)
+}
+
+func (m *MockFormationRepository) DeleteProjectFormation(ctx context.Context, projectUID string) (bool, error) {
+	args := m.Called(ctx, projectUID)
+	return args.Bool(0), args.Error(1)
+}
+
 // MockLinkRepository implements domain.LinkRepository for testing.
 type MockLinkRepository struct {
 	mock.Mock

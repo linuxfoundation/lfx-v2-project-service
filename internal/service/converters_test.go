@@ -1375,3 +1375,84 @@ func TestConvertToServiceFolder(t *testing.T) {
 		assert.Equal(t, "2026-02-03T04:05:06Z", *got.UpdatedAt)
 	})
 }
+
+func TestConvertToServiceProjectFormation(t *testing.T) {
+	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	updated := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
+
+	t.Run("nil record converts to nil", func(t *testing.T) {
+		assert.Nil(t, ConvertToServiceProjectFormation(nil))
+	})
+
+	t.Run("empty strings are unset and timestamps are RFC3339", func(t *testing.T) {
+		got := ConvertToServiceProjectFormation(&models.ProjectFormation{
+			UID:                         "proj-1",
+			SoftwareLicense:             "MIT",
+			ContributionAgreementNeeded: "Yes",
+			GovernanceDocumentURL:       "https://example.com/governance.pdf",
+			HasRepositories:             misc.BoolPtr(false),
+			CreatedAt:                   &created,
+			UpdatedAt:                   &updated,
+		})
+
+		require.NotNil(t, got)
+		assert.Equal(t, "proj-1", *got.UID)
+		assert.Equal(t, "MIT", *got.SoftwareLicense)
+		assert.Nil(t, got.SpecificationLicense)
+		assert.Nil(t, got.DocumentationLicense)
+		assert.Nil(t, got.DataLicense)
+		assert.Equal(t, "Yes", *got.ContributionAgreementNeeded)
+		assert.Nil(t, got.ContributionAgreementURL)
+		assert.Equal(t, "https://example.com/governance.pdf", *got.GovernanceDocumentURL)
+		assert.Equal(t, false, *got.HasRepositories)
+		assert.Equal(t, "2026-01-02T03:04:05Z", *got.CreatedAt)
+		assert.Equal(t, "2026-02-03T04:05:06Z", *got.UpdatedAt)
+	})
+
+	t.Run("a record without timestamps leaves them unset", func(t *testing.T) {
+		got := ConvertToServiceProjectFormation(&models.ProjectFormation{UID: "proj-1"})
+
+		assert.Nil(t, got.CreatedAt)
+		assert.Nil(t, got.UpdatedAt)
+		assert.Nil(t, got.HasRepositories)
+	})
+}
+
+func TestConvertToDBProjectFormation(t *testing.T) {
+	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	now := time.Date(2026, 6, 7, 8, 9, 10, 0, time.UTC)
+
+	t.Run("a new record takes the payload and now for both timestamps", func(t *testing.T) {
+		got := ConvertToDBProjectFormation(&projsvc.UpdateProjectFormationPayload{
+			UID:                      "proj-1",
+			SoftwareLicense:          misc.StringPtr("Apache-2.0"),
+			ContributionAgreementURL: misc.StringPtr("https://example.com/cla.pdf"),
+			HasRepositories:          misc.BoolPtr(true),
+		}, nil, now)
+
+		assert.Equal(t, "proj-1", got.UID)
+		assert.Equal(t, "Apache-2.0", got.SoftwareLicense)
+		assert.Equal(t, "https://example.com/cla.pdf", got.ContributionAgreementURL)
+		assert.Equal(t, true, *got.HasRepositories)
+		assert.True(t, got.CreatedAt.Equal(now))
+		assert.True(t, got.UpdatedAt.Equal(now))
+	})
+
+	t.Run("an existing record keeps its creation time and omitted fields are cleared", func(t *testing.T) {
+		got := ConvertToDBProjectFormation(&projsvc.UpdateProjectFormationPayload{UID: "proj-1"}, &models.ProjectFormation{
+			UID: "proj-1", SoftwareLicense: "MIT", DataLicense: "CC0-1.0", HasRepositories: misc.BoolPtr(false), CreatedAt: &created,
+		}, now)
+
+		assert.Empty(t, got.SoftwareLicense)
+		assert.Empty(t, got.DataLicense)
+		assert.Nil(t, got.HasRepositories)
+		assert.True(t, got.CreatedAt.Equal(created))
+		assert.True(t, got.UpdatedAt.Equal(now))
+	})
+
+	t.Run("an existing record without a creation time gets now", func(t *testing.T) {
+		got := ConvertToDBProjectFormation(&projsvc.UpdateProjectFormationPayload{UID: "proj-1"}, &models.ProjectFormation{UID: "proj-1"}, now)
+
+		assert.True(t, got.CreatedAt.Equal(now))
+	})
+}

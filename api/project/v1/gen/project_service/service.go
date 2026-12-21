@@ -18,6 +18,38 @@ import (
 
 // The project service provides LFX Project resources.
 type Service interface {
+	// Get a single project's formation record. A project that has no formation
+	// record yet returns an empty record (only uid set) with ETag 0; send that
+	// ETag in If-Match to create it.
+	GetProjectFormation(context.Context, *GetProjectFormationPayload) (res *GetProjectFormationResult, err error)
+	// Update a project's formation record. Update semantics: full replace (PUT),
+	// not a merge: every writable field that is omitted (or null) is cleared.
+	// created_at is kept from the stored record and updated_at is set by the
+	// server; neither is accepted as input. For fields with an enum or URI format
+	// an empty string is rejected with 400, so omitting is the only way to clear
+	// them. Field semantics on update (no field is required):
+
+	// | Class | Fields | What to send |
+	// |---|---|---|
+	// | Cleared when omitted; "" is rejected | software_license,
+	// specification_license, documentation_license, data_license,
+	// contribution_agreement_needed | Omit (or null) to clear; otherwise one of
+	// the listed values. |
+	// | Cleared when omitted; "" is rejected | contribution_agreement_url,
+	// governance_document_url | Omit (or null) to clear; otherwise an http or
+	// https URL. |
+	// | Cleared when omitted | has_repositories | Omit (or null) to clear (unset
+	// means true); otherwise true or false. |
+	// | Read-only / server-managed | uid (path parameter), created_at, updated_at
+	// | Not accepted as input. |
+
+	// Concurrency: send the ETag from the matching GET in If-Match; it is required
+	// (a missing or non-numeric value returns 400), and a stale value returns 409
+	// (this service predates the 412/428 convention). A project with no formation
+	// record yet has ETag 0: send If-Match: 0 to create the record, and a second
+	// create returns 409. If-Match is not enforced only when the service runs with
+	// SKIP_ETAG_VALIDATION=true, which is for local development.
+	UpdateProjectFormation(context.Context, *UpdateProjectFormationPayload) (res *ProjectFormation, err error)
 	// Get all projects.
 	GetProjects(context.Context, *GetProjectsPayload) (res *GetProjectsResult, err error)
 	// Create a new project. slug, description, name and parent_uid are required;
@@ -228,7 +260,7 @@ const ServiceName = "project-service"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [23]string{"get-projects", "create-project", "get-one-project-base", "get-one-project-settings", "update-project-base", "update-project-settings", "delete-project", "resolve-project-slug", "readyz", "livez", "create-project-link", "get-project-link", "update-project-link", "delete-project-link", "create-project-folder", "get-project-folder", "update-project-folder", "delete-project-folder", "upload-project-document", "get-project-document", "download-project-document", "update-project-document", "delete-project-document"}
+var MethodNames = [25]string{"get-project-formation", "update-project-formation", "get-projects", "create-project", "get-one-project-base", "get-one-project-settings", "update-project-base", "update-project-settings", "delete-project", "resolve-project-slug", "readyz", "livez", "create-project-link", "get-project-link", "update-project-link", "delete-project-link", "create-project-folder", "get-project-folder", "update-project-folder", "delete-project-folder", "upload-project-document", "get-project-document", "download-project-document", "update-project-document", "delete-project-document"}
 
 // Display-only user identity for audit attribution on viewer-readable
 // resources.
@@ -606,6 +638,25 @@ type GetProjectFolderResult struct {
 	Etag *string
 }
 
+// GetProjectFormationPayload is the payload type of the project-service
+// service get-project-formation method.
+type GetProjectFormationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Version of the API
+	Version *string
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID string
+}
+
+// GetProjectFormationResult is the result type of the project-service service
+// get-project-formation method.
+type GetProjectFormationResult struct {
+	ProjectFormation *ProjectFormation
+	// ETag header value
+	Etag *string
+}
+
 // GetProjectLinkPayload is the payload type of the project-service service
 // get-project-link method.
 type GetProjectLinkPayload struct {
@@ -820,6 +871,43 @@ type ProjectFolder struct {
 	// RFC3339 timestamp
 	CreatedAt *string
 	// RFC3339 timestamp
+	UpdatedAt *string
+}
+
+// ProjectFormation is the result type of the project-service service
+// update-project-formation method.
+type ProjectFormation struct {
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID *string
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string
+	// The project's documentation license. On update: omit to clear (an empty
+	// string is rejected).
+	DocumentationLicense *string
+	// The project's data license. On update: omit to clear (an empty string is
+	// rejected).
+	DataLicense *string
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit to clear.
+	HasRepositories *bool
+	// The date and time the project was created
+	CreatedAt *string
+	// The date and time the project was last updated
 	UpdatedAt *string
 }
 
@@ -1216,6 +1304,47 @@ type UpdateProjectFolderPayload struct {
 	FolderUID string
 	// Folder display name; unique within the project
 	Name string
+}
+
+// UpdateProjectFormationPayload is the payload type of the project-service
+// service update-project-formation method.
+type UpdateProjectFormationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Deprecated: accepted for backward compatibility but has no effect.
+	XSync *bool
+	// If-Match header value for conditional requests
+	IfMatch *string
+	// Version of the API
+	Version *string
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID string
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string
+	// The project's documentation license. On update: omit to clear (an empty
+	// string is rejected).
+	DocumentationLicense *string
+	// The project's data license. On update: omit to clear (an empty string is
+	// rejected).
+	DataLicense *string
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit to clear.
+	HasRepositories *bool
 }
 
 // UpdateProjectLinkPayload is the payload type of the project-service service

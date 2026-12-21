@@ -954,6 +954,44 @@ func TestProjectsService_GetOneProjectSettings(t *testing.T) {
 	}
 }
 
+func TestProjectsService_DeleteProject_RemovesFormationRecord(t *testing.T) {
+	setup := func(deleted bool) (*ProjectsService, *domainmocks.MockFormationRepository, *domainmocks.MockMessageBuilder) {
+		svc, mockRepo, mockBuilder := setupServiceForTesting()
+		formationRepo := &domainmocks.MockFormationRepository{}
+		svc.FormationRepository = formationRepo
+		mockRepo.On("GetProjectBase", mock.Anything, "test-project-uid").Return(
+			&models.ProjectBase{UID: "test-project-uid", FundingModel: []string{"Crowdfunding"}}, nil)
+		mockRepo.On("DeleteProject", mock.Anything, "test-project-uid", uint64(123)).Return(nil)
+		mockBuilder.On("PublishAccessMessage", mock.Anything, "lfx.fga-sync.delete_access", mock.Anything).Return(nil)
+		mockBuilder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, "test-project-uid").Return(nil)
+		mockBuilder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSettingsSubject, "test-project-uid").Return(nil)
+		formationRepo.On("DeleteProjectFormation", mock.Anything, "test-project-uid").Return(deleted, nil)
+		return svc, formationRepo, mockBuilder
+	}
+	payload := &projsvc.DeleteProjectPayload{UID: misc.StringPtr("test-project-uid"), IfMatch: misc.StringPtr("123")}
+
+	t.Run("a project with a formation record has its search document removed", func(t *testing.T) {
+		svc, formationRepo, mockBuilder := setup(true)
+		mockBuilder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectFormationSubject, "test-project-uid").Return(nil)
+
+		err := svc.DeleteProject(context.Background(), payload)
+
+		assert.NoError(t, err)
+		formationRepo.AssertExpectations(t)
+		mockBuilder.AssertExpectations(t)
+	})
+
+	t.Run("a project without a formation record sends no formation index message", func(t *testing.T) {
+		svc, formationRepo, mockBuilder := setup(false)
+
+		err := svc.DeleteProject(context.Background(), payload)
+
+		assert.NoError(t, err)
+		formationRepo.AssertExpectations(t)
+		mockBuilder.AssertNotCalled(t, "SendIndexerMessage", mock.Anything, constants.IndexProjectFormationSubject, mock.Anything)
+	})
+}
+
 func TestProjectsService_DeleteProject(t *testing.T) {
 	tests := []struct {
 		name               string

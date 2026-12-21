@@ -37,6 +37,19 @@ type ProjectRepository interface {
 	ListAllProjectsSettings(ctx context.Context) ([]*models.ProjectSettings, error)
 }
 
+// FormationRepository defines the interface for project formation record storage operations.
+// A project has at most one formation record, keyed by the project UID; a project that has
+// none yet reads as ErrProjectFormationNotFound.
+type FormationRepository interface {
+	GetProjectFormation(ctx context.Context, projectUID string) (*models.ProjectFormation, uint64, error)
+	// PutProjectFormation writes the record. A zero revision creates it and fails with
+	// ErrRevisionMismatch when one already exists; a non-zero revision replaces the stored
+	// record and fails with ErrRevisionMismatch when it is no longer current.
+	PutProjectFormation(ctx context.Context, formation *models.ProjectFormation, revision uint64) error
+	// DeleteProjectFormation removes the record and reports whether there was one.
+	DeleteProjectFormation(ctx context.Context, projectUID string) (bool, error)
+}
+
 // DocumentRepository defines the interface for project document storage operations.
 type DocumentRepository interface {
 	GetDocumentMetadata(ctx context.Context, projectUID, documentUID string) (*models.ProjectDocument, uint64, error)

@@ -19,6 +19,161 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// BuildGetProjectFormationPayload builds the payload for the project-service
+// get-project-formation endpoint from CLI flags.
+func BuildGetProjectFormationPayload(projectServiceGetProjectFormationUID string, projectServiceGetProjectFormationVersion string, projectServiceGetProjectFormationBearerToken string) (*projectservice.GetProjectFormationPayload, error) {
+	var err error
+	var uid string
+	{
+		uid = projectServiceGetProjectFormationUID
+		err = goa.MergeErrors(err, goa.ValidateFormat("uid", uid, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var version *string
+	{
+		if projectServiceGetProjectFormationVersion != "" {
+			version = &projectServiceGetProjectFormationVersion
+			if !(*version == "1") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1"}))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if projectServiceGetProjectFormationBearerToken != "" {
+			bearerToken = &projectServiceGetProjectFormationBearerToken
+		}
+	}
+	v := &projectservice.GetProjectFormationPayload{}
+	v.UID = uid
+	v.Version = version
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateProjectFormationPayload builds the payload for the
+// project-service update-project-formation endpoint from CLI flags.
+func BuildUpdateProjectFormationPayload(projectServiceUpdateProjectFormationBody string, projectServiceUpdateProjectFormationUID string, projectServiceUpdateProjectFormationVersion string, projectServiceUpdateProjectFormationBearerToken string, projectServiceUpdateProjectFormationXSync string, projectServiceUpdateProjectFormationIfMatch string) (*projectservice.UpdateProjectFormationPayload, error) {
+	var err error
+	var body UpdateProjectFormationRequestBody
+	{
+		err = json.Unmarshal([]byte(projectServiceUpdateProjectFormationBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"contribution_agreement_needed\": \"Yes\",\n      \"contribution_agreement_url\": \"https://example.com/contribution-agreement.pdf\",\n      \"data_license\": \"CDLA-Permissive-2.0\",\n      \"documentation_license\": \"CC-BY-4.0\",\n      \"governance_document_url\": \"https://example.com/governance.pdf\",\n      \"has_repositories\": true,\n      \"software_license\": \"Apache-2.0\",\n      \"specification_license\": \"Community Specification License 1.0\"\n   }'")
+		}
+		if body.SoftwareLicense != nil {
+			if !(*body.SoftwareLicense == "Apache-2.0" || *body.SoftwareLicense == "MIT" || *body.SoftwareLicense == "BSD-3-Clause" || *body.SoftwareLicense == "BSD-2-Clause" || *body.SoftwareLicense == "GPL-2.0-only" || *body.SoftwareLicense == "GPL-2.0-or-later" || *body.SoftwareLicense == "GPL-3.0-or-later" || *body.SoftwareLicense == "LGPL-2.1-or-later" || *body.SoftwareLicense == "MPL-2.0" || *body.SoftwareLicense == "ISC" || *body.SoftwareLicense == "EPL-2.0" || *body.SoftwareLicense == "GPL-2.0" || *body.SoftwareLicense == "GPL-3.0" || *body.SoftwareLicense == "LGPL-2.1" || *body.SoftwareLicense == "LGPL-3.0" || *body.SoftwareLicense == "Community Specification License 1.0" || *body.SoftwareLicense == "Other" || *body.SoftwareLicense == "TBD / NA") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.software_license", *body.SoftwareLicense, []any{"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "MPL-2.0", "ISC", "EPL-2.0", "GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA"}))
+			}
+		}
+		if body.SpecificationLicense != nil {
+			if !(*body.SpecificationLicense == "Community Specification License 1.0" || *body.SpecificationLicense == "Joint Development Foundation Final Specification Agreement (FSA)" || *body.SpecificationLicense == "OWFa 1.0 (Patent and Copyright Grants)" || *body.SpecificationLicense == "OWFa 0.9 (Patent Only)" || *body.SpecificationLicense == "CC-BY-4.0" || *body.SpecificationLicense == "CC-BY-SA-4.0" || *body.SpecificationLicense == "CC0-1.0" || *body.SpecificationLicense == "Apache-2.0" || *body.SpecificationLicense == "Community Specification License" || *body.SpecificationLicense == "RAND-RF" || *body.SpecificationLicense == "RAND" || *body.SpecificationLicense == "International Mode" || *body.SpecificationLicense == "W3C Mode" || *body.SpecificationLicense == "Open Web Foundation Agreement 1.0 Mode" || *body.SpecificationLicense == "No Patent License" || *body.SpecificationLicense == "Not Applicable") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.specification_license", *body.SpecificationLicense, []any{"Community Specification License 1.0", "Joint Development Foundation Final Specification Agreement (FSA)", "OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode", "Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable"}))
+			}
+		}
+		if body.DocumentationLicense != nil {
+			if !(*body.DocumentationLicense == "CC-BY-4.0" || *body.DocumentationLicense == "CC-BY-SA-4.0" || *body.DocumentationLicense == "CC0-1.0" || *body.DocumentationLicense == "Apache-2.0" || *body.DocumentationLicense == "MIT") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.documentation_license", *body.DocumentationLicense, []any{"CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}))
+			}
+		}
+		if body.DataLicense != nil {
+			if !(*body.DataLicense == "CDLA-Permissive-2.0" || *body.DataLicense == "CDLA-Permissive-1.0" || *body.DataLicense == "CDLA-Sharing-1.0" || *body.DataLicense == "OpenMDW-1.0" || *body.DataLicense == "ODbL-1.0" || *body.DataLicense == "CC-BY-4.0" || *body.DataLicense == "CC0-1.0") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.data_license", *body.DataLicense, []any{"CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0"}))
+			}
+		}
+		if body.ContributionAgreementNeeded != nil {
+			if !(*body.ContributionAgreementNeeded == "Yes" || *body.ContributionAgreementNeeded == "No" || *body.ContributionAgreementNeeded == "Not Defined") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.contribution_agreement_needed", *body.ContributionAgreementNeeded, []any{"Yes", "No", "Not Defined"}))
+			}
+		}
+		if body.ContributionAgreementURL != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.contribution_agreement_url", *body.ContributionAgreementURL, goa.FormatURI))
+		}
+		if body.ContributionAgreementURL != nil {
+			if utf8.RuneCountInString(*body.ContributionAgreementURL) > 2048 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.contribution_agreement_url", *body.ContributionAgreementURL, utf8.RuneCountInString(*body.ContributionAgreementURL), 2048, false))
+			}
+		}
+		if body.GovernanceDocumentURL != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.governance_document_url", *body.GovernanceDocumentURL, goa.FormatURI))
+		}
+		if body.GovernanceDocumentURL != nil {
+			if utf8.RuneCountInString(*body.GovernanceDocumentURL) > 2048 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.governance_document_url", *body.GovernanceDocumentURL, utf8.RuneCountInString(*body.GovernanceDocumentURL), 2048, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var uid string
+	{
+		uid = projectServiceUpdateProjectFormationUID
+		err = goa.MergeErrors(err, goa.ValidateFormat("uid", uid, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var version *string
+	{
+		if projectServiceUpdateProjectFormationVersion != "" {
+			version = &projectServiceUpdateProjectFormationVersion
+			if !(*version == "1") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("version", *version, []any{"1"}))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if projectServiceUpdateProjectFormationBearerToken != "" {
+			bearerToken = &projectServiceUpdateProjectFormationBearerToken
+		}
+	}
+	var xSync *bool
+	{
+		if projectServiceUpdateProjectFormationXSync != "" {
+			var val bool
+			val, err = strconv.ParseBool(projectServiceUpdateProjectFormationXSync)
+			xSync = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+			}
+		}
+	}
+	var ifMatch *string
+	{
+		if projectServiceUpdateProjectFormationIfMatch != "" {
+			ifMatch = &projectServiceUpdateProjectFormationIfMatch
+		}
+	}
+	v := &projectservice.UpdateProjectFormationPayload{
+		SoftwareLicense:             body.SoftwareLicense,
+		SpecificationLicense:        body.SpecificationLicense,
+		DocumentationLicense:        body.DocumentationLicense,
+		DataLicense:                 body.DataLicense,
+		ContributionAgreementNeeded: body.ContributionAgreementNeeded,
+		ContributionAgreementURL:    body.ContributionAgreementURL,
+		GovernanceDocumentURL:       body.GovernanceDocumentURL,
+		HasRepositories:             body.HasRepositories,
+	}
+	v.UID = uid
+	v.Version = version
+	v.BearerToken = bearerToken
+	v.XSync = xSync
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildGetProjectsPayload builds the payload for the project-service
 // get-projects endpoint from CLI flags.
 func BuildGetProjectsPayload(projectServiceGetProjectsVersion string, projectServiceGetProjectsBearerToken string) (*projectservice.GetProjectsPayload, error) {

@@ -1098,6 +1098,160 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{uid}/formation:
+        get:
+            tags:
+                - project-service
+            summary: get-project-formation project-service
+            description: Get a single project's formation record. A project that has no formation record yet returns an empty record (only uid set) with ETag 0; send that ETag in If-Match to create it.
+            operationId: project-service#get-project-formation
+            parameters:
+                - name: v
+                  in: query
+                  description: Version of the API
+                  required: false
+                  type: string
+                  enum:
+                    - "1"
+                - name: uid
+                  in: path
+                  description: Project UID -- v2 uid, not related to v1 id directly
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Authorization
+                  in: header
+                  description: JWT token issued by Heimdall
+                  required: false
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ProjectServiceGetProjectFormationResponseBody'
+                    headers:
+                        ETag:
+                            description: ETag header value
+                            type: string
+                "404":
+                    description: Not Found response.
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: Internal Server Error response.
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: Service Unavailable response.
+                    schema:
+                        $ref: '#/definitions/ServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+        put:
+            tags:
+                - project-service
+            summary: update-project-formation project-service
+            description: |-
+                Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted (or null) is cleared. created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+
+                | Class | Fields | What to send |
+                |---|---|---|
+                | Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit (or null) to clear; otherwise one of the listed values. |
+                | Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit (or null) to clear; otherwise an http or https URL. |
+                | Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |
+                | Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |
+
+                Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
+            operationId: project-service#update-project-formation
+            parameters:
+                - name: v
+                  in: query
+                  description: Version of the API
+                  required: false
+                  type: string
+                  enum:
+                    - "1"
+                - name: uid
+                  in: path
+                  description: Project UID -- v2 uid, not related to v1 id directly
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Authorization
+                  in: header
+                  description: JWT token issued by Heimdall
+                  required: false
+                  type: string
+                - name: X-Sync
+                  in: header
+                  description: 'Deprecated: accepted for backward compatibility but has no effect.'
+                  required: false
+                  type: boolean
+                - name: If-Match
+                  in: header
+                  description: If-Match header value for conditional requests
+                  required: false
+                  type: string
+                - name: Update-Project-FormationRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/ProjectServiceUpdateProjectFormationRequestBody'
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/ProjectFormation'
+                "400":
+                    description: Bad Request response.
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "404":
+                    description: Not Found response.
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: Conflict response.
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: Internal Server Error response.
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: Service Unavailable response.
+                    schema:
+                        $ref: '#/definitions/ServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{uid}/links:
         post:
             tags:
@@ -1695,7 +1849,7 @@ definitions:
                 type: string
                 description: Error message
                 example: The resource already exists.
-        description: Conflict
+        description: Revision mismatch
         example:
             code: "409"
             message: The resource already exists.
@@ -2161,6 +2315,128 @@ definitions:
                 avatar: https://example.com/avatar.jpg
                 name: John Doe
                 username: johndoe
+    ProjectFormation:
+        title: ProjectFormation
+        type: object
+        properties:
+            contribution_agreement_needed:
+                type: string
+                description: 'Whether contributors must sign a contribution agreement: Yes, No or Not Defined. On update: omit to clear (an empty string is rejected).'
+                example: "Yes"
+                enum:
+                    - "Yes"
+                    - "No"
+                    - Not Defined
+            contribution_agreement_url:
+                type: string
+                description: 'The URL of the project''s contribution agreement. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
+                example: https://example.com/contribution-agreement.pdf
+                format: uri
+                maxLength: 2048
+            created_at:
+                type: string
+                description: The date and time the project was created
+                example: "2021-01-01T00:00:00Z"
+                format: date-time
+            data_license:
+                type: string
+                description: 'The project''s data license. On update: omit to clear (an empty string is rejected).'
+                example: CDLA-Permissive-2.0
+                enum:
+                    - CDLA-Permissive-2.0
+                    - CDLA-Permissive-1.0
+                    - CDLA-Sharing-1.0
+                    - OpenMDW-1.0
+                    - ODbL-1.0
+                    - CC-BY-4.0
+                    - CC0-1.0
+            documentation_license:
+                type: string
+                description: 'The project''s documentation license. On update: omit to clear (an empty string is rejected).'
+                example: CC-BY-4.0
+                enum:
+                    - CC-BY-4.0
+                    - CC-BY-SA-4.0
+                    - CC0-1.0
+                    - Apache-2.0
+                    - MIT
+            governance_document_url:
+                type: string
+                description: 'The URL of the project''s governance document. The v1 platform and PCC call this the formation instruction. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
+                example: https://example.com/governance.pdf
+                format: uri
+                maxLength: 2048
+            has_repositories:
+                type: boolean
+                description: 'Whether the project has source repositories. Unset means true. A project marked false is exempt from requiring a source repository before Active. On update: omit to clear.'
+                example: true
+            software_license:
+                type: string
+                description: 'The project''s software license. On update: omit to clear (an empty string is rejected).'
+                example: Apache-2.0
+                enum:
+                    - Apache-2.0
+                    - MIT
+                    - BSD-3-Clause
+                    - BSD-2-Clause
+                    - GPL-2.0-only
+                    - GPL-2.0-or-later
+                    - GPL-3.0-or-later
+                    - LGPL-2.1-or-later
+                    - MPL-2.0
+                    - ISC
+                    - EPL-2.0
+                    - GPL-2.0
+                    - GPL-3.0
+                    - LGPL-2.1
+                    - LGPL-3.0
+                    - Community Specification License 1.0
+                    - Other
+                    - TBD / NA
+            specification_license:
+                type: string
+                description: 'The project''s specification (patent) license. On update: omit to clear (an empty string is rejected).'
+                example: Community Specification License 1.0
+                enum:
+                    - Community Specification License 1.0
+                    - Joint Development Foundation Final Specification Agreement (FSA)
+                    - OWFa 1.0 (Patent and Copyright Grants)
+                    - OWFa 0.9 (Patent Only)
+                    - CC-BY-4.0
+                    - CC-BY-SA-4.0
+                    - CC0-1.0
+                    - Apache-2.0
+                    - Community Specification License
+                    - RAND-RF
+                    - RAND
+                    - International Mode
+                    - W3C Mode
+                    - Open Web Foundation Agreement 1.0 Mode
+                    - No Patent License
+                    - Not Applicable
+            uid:
+                type: string
+                description: Project UID -- v2 uid, not related to v1 id directly
+                example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+                format: uuid
+            updated_at:
+                type: string
+                description: The date and time the project was last updated
+                example: "2021-01-01T00:00:00Z"
+                format: date-time
+        description: 'A representation of a project''s formation record: the license, contribution agreement and governance details the formation team maintains.'
+        example:
+            contribution_agreement_needed: "Yes"
+            contribution_agreement_url: https://example.com/contribution-agreement.pdf
+            created_at: "2021-01-01T00:00:00Z"
+            data_license: CDLA-Permissive-2.0
+            documentation_license: CC-BY-4.0
+            governance_document_url: https://example.com/governance.pdf
+            has_repositories: true
+            software_license: Apache-2.0
+            specification_license: Community Specification License 1.0
+            uid: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
+            updated_at: "2021-01-01T00:00:00Z"
     ProjectFull:
         title: ProjectFull
         type: object
@@ -2999,6 +3275,9 @@ definitions:
     ProjectServiceGetProjectFolderResponseBody:
         title: ProjectServiceGetProjectFolderResponseBody
         $ref: '#/definitions/ProjectFolder'
+    ProjectServiceGetProjectFormationResponseBody:
+        title: ProjectServiceGetProjectFormationResponseBody
+        $ref: '#/definitions/ProjectFormation'
     ProjectServiceGetProjectLinkResponseBody:
         title: ProjectServiceGetProjectLinkResponseBody
         $ref: '#/definitions/ProjectLink'
@@ -3952,6 +4231,109 @@ definitions:
             name: My Resource
         required:
             - name
+    ProjectServiceUpdateProjectFormationRequestBody:
+        title: ProjectServiceUpdateProjectFormationRequestBody
+        type: object
+        properties:
+            contribution_agreement_needed:
+                type: string
+                description: 'Whether contributors must sign a contribution agreement: Yes, No or Not Defined. On update: omit to clear (an empty string is rejected).'
+                example: "Yes"
+                enum:
+                    - "Yes"
+                    - "No"
+                    - Not Defined
+            contribution_agreement_url:
+                type: string
+                description: 'The URL of the project''s contribution agreement. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
+                example: https://example.com/contribution-agreement.pdf
+                format: uri
+                maxLength: 2048
+            data_license:
+                type: string
+                description: 'The project''s data license. On update: omit to clear (an empty string is rejected).'
+                example: CDLA-Permissive-2.0
+                enum:
+                    - CDLA-Permissive-2.0
+                    - CDLA-Permissive-1.0
+                    - CDLA-Sharing-1.0
+                    - OpenMDW-1.0
+                    - ODbL-1.0
+                    - CC-BY-4.0
+                    - CC0-1.0
+            documentation_license:
+                type: string
+                description: 'The project''s documentation license. On update: omit to clear (an empty string is rejected).'
+                example: CC-BY-4.0
+                enum:
+                    - CC-BY-4.0
+                    - CC-BY-SA-4.0
+                    - CC0-1.0
+                    - Apache-2.0
+                    - MIT
+            governance_document_url:
+                type: string
+                description: 'The URL of the project''s governance document. The v1 platform and PCC call this the formation instruction. On update: omit to clear (an empty string is rejected). When set it must be an http or https URL.'
+                example: https://example.com/governance.pdf
+                format: uri
+                maxLength: 2048
+            has_repositories:
+                type: boolean
+                description: 'Whether the project has source repositories. Unset means true. A project marked false is exempt from requiring a source repository before Active. On update: omit to clear.'
+                example: true
+            software_license:
+                type: string
+                description: 'The project''s software license. On update: omit to clear (an empty string is rejected).'
+                example: Apache-2.0
+                enum:
+                    - Apache-2.0
+                    - MIT
+                    - BSD-3-Clause
+                    - BSD-2-Clause
+                    - GPL-2.0-only
+                    - GPL-2.0-or-later
+                    - GPL-3.0-or-later
+                    - LGPL-2.1-or-later
+                    - MPL-2.0
+                    - ISC
+                    - EPL-2.0
+                    - GPL-2.0
+                    - GPL-3.0
+                    - LGPL-2.1
+                    - LGPL-3.0
+                    - Community Specification License 1.0
+                    - Other
+                    - TBD / NA
+            specification_license:
+                type: string
+                description: 'The project''s specification (patent) license. On update: omit to clear (an empty string is rejected).'
+                example: Community Specification License 1.0
+                enum:
+                    - Community Specification License 1.0
+                    - Joint Development Foundation Final Specification Agreement (FSA)
+                    - OWFa 1.0 (Patent and Copyright Grants)
+                    - OWFa 0.9 (Patent Only)
+                    - CC-BY-4.0
+                    - CC-BY-SA-4.0
+                    - CC0-1.0
+                    - Apache-2.0
+                    - Community Specification License
+                    - RAND-RF
+                    - RAND
+                    - International Mode
+                    - W3C Mode
+                    - Open Web Foundation Agreement 1.0 Mode
+                    - No Patent License
+                    - Not Applicable
+        example:
+            contribution_agreement_needed: "Yes"
+            contribution_agreement_url: https://example.com/contribution-agreement.pdf
+            data_license: CDLA-Permissive-2.0
+            documentation_license: CC-BY-4.0
+            governance_document_url: https://example.com/governance.pdf
+            has_repositories: true
+            software_license: Apache-2.0
+            specification_license: Community Specification License 1.0
     ProjectServiceUpdateProjectLinkRequestBody:
         title: ProjectServiceUpdateProjectLinkRequestBody
         type: object

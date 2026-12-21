@@ -26,8 +26,10 @@ func isJetStreamCASConflict(err error) bool {
 type NatsRepository struct {
 	Projects        INatsKeyValue
 	ProjectSettings INatsKeyValue
-	Links           INatsKeyValue
-	Folders         INatsKeyValue
-	Documents       INatsKeyValue
-	DocumentFiles   INatsObjectStore
+	// ProjectFormation holds one formation record per project, keyed by project UID.
+	ProjectFormation INatsKeyValue
+	Links            INatsKeyValue
+	Folders          INatsKeyValue
+	Documents        INatsKeyValue
+	DocumentFiles    INatsObjectStore
 }

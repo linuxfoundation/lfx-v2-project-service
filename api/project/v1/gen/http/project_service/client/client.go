@@ -21,6 +21,14 @@ import (
 
 // Client lists the project-service service endpoint HTTP clients.
 type Client struct {
+	// GetProjectFormation Doer is the HTTP client used to make requests to the
+	// get-project-formation endpoint.
+	GetProjectFormationDoer goahttp.Doer
+
+	// UpdateProjectFormation Doer is the HTTP client used to make requests to the
+	// update-project-formation endpoint.
+	UpdateProjectFormationDoer goahttp.Doer
+
 	// GetProjects Doer is the HTTP client used to make requests to the
 	// get-projects endpoint.
 	GetProjectsDoer goahttp.Doer
@@ -137,6 +145,8 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
+		GetProjectFormationDoer:     doer,
+		UpdateProjectFormationDoer:  doer,
 		GetProjectsDoer:             doer,
 		CreateProjectDoer:           doer,
 		GetOneProjectBaseDoer:       doer,
@@ -165,6 +175,54 @@ func NewClient(
 		host:                        host,
 		decoder:                     dec,
 		encoder:                     enc,
+	}
+}
+
+// GetProjectFormation returns an endpoint that makes HTTP requests to the
+// project-service service get-project-formation server.
+func (c *Client) GetProjectFormation() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetProjectFormationRequest(c.encoder)
+		decodeResponse = DecodeGetProjectFormationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetProjectFormationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetProjectFormationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("project-service", "get-project-formation", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateProjectFormation returns an endpoint that makes HTTP requests to the
+// project-service service update-project-formation server.
+func (c *Client) UpdateProjectFormation() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateProjectFormationRequest(c.encoder)
+		decodeResponse = DecodeUpdateProjectFormationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateProjectFormationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateProjectFormationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("project-service", "update-project-formation", err)
+		}
+		return decodeResponse(resp)
 	}
 }
 
