@@ -25,6 +25,7 @@ they are orphaned / no longer visible in the UI / created in error).
    *after* the CAS succeeds:
    - `lfx.index.project` with `{"action":"deleted","data":"<uid>"}`
    - `lfx.index.project_settings` with the same shape
+   - `lfx.index.project_formation` with the same shape, only when a `project-formation/<uid>` record was audited (most projects have none)
 
    Publishing after the KV delete avoids the inconsistency window where the
    project is absent from OpenSearch but still live in NATS. If the indexer
@@ -41,6 +42,7 @@ they are orphaned / no longer visible in the UI / created in error).
 6. **Deletes remaining KV entries**:
    - `projects/slug/<slug>` only when the audited value equals the deleted UID, using `LastRevision` CAS on the audited revision. An index owned by a different project is preserved; a changed revision reports a cleanup failure rather than deleting the new owner's entry. Settings cleanup is still attempted, and any FGA, slug and settings failures are returned together.
    - `project-settings/<uid>`
+   - `project-formation/<uid>`, when the bucket exists and a record was audited
 
 ### What it does **not** do
 

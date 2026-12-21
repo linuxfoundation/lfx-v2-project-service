@@ -97,7 +97,8 @@ func (c *Client) GetProjectFormation(ctx context.Context, p *GetProjectFormation
 // UpdateProjectFormation may return the following errors:
 //   - "BadRequest" (type *BadRequestError): Bad request
 //   - "NotFound" (type *NotFoundError): Resource not found
-//   - "Conflict" (type *ConflictError): Revision mismatch
+//   - "PreconditionFailed" (type *PreconditionFailedError): If-Match does not match the current revision
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header is required
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ServiceUnavailableError): Service unavailable
 //   - error: internal error

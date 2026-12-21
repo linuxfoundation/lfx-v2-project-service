@@ -46,7 +46,26 @@ func projectRequestDecoder(r *http.Request) goahttp.Decoder {
 		validationErr := rejectDuplicateParentUIDKeys(json.NewDecoder(bytes.NewReader(body)))
 		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: validationErr}
 	}
+	if isJSON && r.Method == http.MethodPut && isFormationPath(r.URL.Path) {
+		body, readErr := io.ReadAll(r.Body)
+		if readErr != nil {
+			return &projectJSONDecoder{validationErr: readErr}
+		}
+		// A top-level null decodes into an empty payload, which with a matching If-Match would
+		// clear the whole record. Fields inside an object may still be null.
+		var validationErr error
+		if bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
+			validationErr = fmt.Errorf("formation payload must be a JSON object")
+		}
+		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: validationErr}
+	}
 	return goahttp.RequestDecoder(r)
+}
+
+// isFormationPath reports whether path is /projects/{uid}/formation.
+func isFormationPath(path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	return len(parts) == 3 && parts[0] == "projects" && parts[1] != "" && parts[2] == "formation"
 }
 
 func rejectDuplicateParentUIDKeys(decoder *json.Decoder) error {

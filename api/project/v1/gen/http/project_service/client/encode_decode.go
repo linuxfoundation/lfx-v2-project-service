@@ -238,9 +238,10 @@ func EncodeUpdateProjectFormationRequest(encoder func(*http.Request) goahttp.Enc
 // having been read.
 // DecodeUpdateProjectFormationResponse may return the following errors:
 //   - "BadRequest" (type *projectservice.BadRequestError): http.StatusBadRequest
-//   - "Conflict" (type *projectservice.ConflictError): http.StatusConflict
 //   - "InternalServerError" (type *projectservice.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *projectservice.NotFoundError): http.StatusNotFound
+//   - "PreconditionFailed" (type *projectservice.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *projectservice.PreconditionRequiredError): http.StatusPreconditionRequired
 //   - "ServiceUnavailable" (type *projectservice.ServiceUnavailableError): http.StatusServiceUnavailable
 //   - error: internal error
 func DecodeUpdateProjectFormationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -287,20 +288,6 @@ func DecodeUpdateProjectFormationResponse(decoder func(*http.Response) goahttp.D
 				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
 			}
 			return nil, NewUpdateProjectFormationBadRequest(&body)
-		case http.StatusConflict:
-			var (
-				body UpdateProjectFormationConflictResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
-			}
-			err = ValidateUpdateProjectFormationConflictResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
-			}
-			return nil, NewUpdateProjectFormationConflict(&body)
 		case http.StatusInternalServerError:
 			var (
 				body UpdateProjectFormationInternalServerErrorResponseBody
@@ -329,6 +316,34 @@ func DecodeUpdateProjectFormationResponse(decoder func(*http.Response) goahttp.D
 				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
 			}
 			return nil, NewUpdateProjectFormationNotFound(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body UpdateProjectFormationPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body UpdateProjectFormationPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project-service", "update-project-formation", err)
+			}
+			err = ValidateUpdateProjectFormationPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project-service", "update-project-formation", err)
+			}
+			return nil, NewUpdateProjectFormationPreconditionRequired(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body UpdateProjectFormationServiceUnavailableResponseBody

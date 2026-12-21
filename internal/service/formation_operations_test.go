@@ -150,12 +150,12 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 		})
 	}
 
-	t.Run("missing If-Match is a validation error", func(t *testing.T) {
+	t.Run("missing If-Match is precondition required", func(t *testing.T) {
 		svc, _, formationRepo, _ := newFormationTestService()
 
 		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1"})
 
-		assert.Equal(t, domain.ErrValidationFailed, err)
+		assert.Equal(t, domain.ErrPreconditionRequired, err)
 		formationRepo.AssertNotCalled(t, "PutProjectFormation", mock.Anything, mock.Anything, mock.Anything)
 	})
 
@@ -199,6 +199,71 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 		builder.AssertExpectations(t)
 	})
 
+	t.Run("unset has_repositories is indexed as true while the stored record keeps it unset", func(t *testing.T) {
+		svc, projectRepo, formationRepo, builder := newFormationTestService()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(nil, uint64(0), domain.ErrProjectFormationNotFound)
+		formationRepo.On("PutProjectFormation", mock.Anything, mock.MatchedBy(func(f *models.ProjectFormation) bool {
+			return f.HasRepositories == nil
+		}), uint64(0)).Return(nil)
+		builder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectFormationSubject, mock.MatchedBy(func(m indexerTypes.IndexerMessageEnvelope) bool {
+			data, ok := m.Data.(models.ProjectFormation)
+			return ok && data.HasRepositories != nil && *data.HasRepositories
+		})).Return(nil)
+
+		got, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("0")})
+
+		require.NoError(t, err)
+		assert.Nil(t, got.HasRepositories)
+		builder.AssertExpectations(t)
+	})
+
+	t.Run("an explicit false has_repositories is indexed as false", func(t *testing.T) {
+		svc, projectRepo, formationRepo, builder := newFormationTestService()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(nil, uint64(0), domain.ErrProjectFormationNotFound)
+		formationRepo.On("PutProjectFormation", mock.Anything, mock.Anything, uint64(0)).Return(nil)
+		builder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectFormationSubject, mock.MatchedBy(func(m indexerTypes.IndexerMessageEnvelope) bool {
+			data, ok := m.Data.(models.ProjectFormation)
+			return ok && data.HasRepositories != nil && !*data.HasRepositories
+		})).Return(nil)
+
+		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{
+			UID: "proj-1", IfMatch: misc.StringPtr("0"), HasRepositories: misc.BoolPtr(false),
+		})
+
+		require.NoError(t, err)
+		builder.AssertExpectations(t)
+	})
+
+	t.Run("a project deleted during the first write has its new record removed and is not indexed", func(t *testing.T) {
+		svc, projectRepo, formationRepo, builder := newFormationTestService()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil).Once()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(false, nil).Once()
+		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(nil, uint64(0), domain.ErrProjectFormationNotFound)
+		formationRepo.On("PutProjectFormation", mock.Anything, mock.Anything, uint64(0)).Return(nil)
+		formationRepo.On("DeleteProjectFormation", mock.Anything, "proj-1").Return(true, nil)
+
+		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("0")})
+
+		assert.Equal(t, domain.ErrProjectNotFound, err)
+		formationRepo.AssertCalled(t, "DeleteProjectFormation", mock.Anything, "proj-1")
+		builder.AssertNotCalled(t, "SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("a failed cleanup of a record created for a deleted project is internal", func(t *testing.T) {
+		svc, projectRepo, formationRepo, _ := newFormationTestService()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil).Once()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(false, nil).Once()
+		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(nil, uint64(0), domain.ErrProjectFormationNotFound)
+		formationRepo.On("PutProjectFormation", mock.Anything, mock.Anything, uint64(0)).Return(nil)
+		formationRepo.On("DeleteProjectFormation", mock.Anything, "proj-1").Return(false, errors.New("kv unavailable"))
+
+		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("0")})
+
+		assert.Equal(t, domain.ErrInternal, err)
+	})
+
 	t.Run("update replaces the record: omitted fields are cleared and the creation time is kept", func(t *testing.T) {
 		svc, projectRepo, formationRepo, builder := newFormationTestService()
 		svc.now = func() time.Time { return now }
@@ -225,28 +290,28 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 		formationRepo.AssertExpectations(t)
 	})
 
-	t.Run("If-Match that is not the stored revision is a conflict without writing", func(t *testing.T) {
+	t.Run("If-Match that is not the stored revision is precondition failed without writing", func(t *testing.T) {
 		svc, projectRepo, formationRepo, _ := newFormationTestService()
 		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
 		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(&models.ProjectFormation{UID: "proj-1"}, uint64(9), nil)
 
 		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("4")})
 
-		assert.Equal(t, domain.ErrRevisionMismatch, err)
+		assert.Equal(t, domain.ErrPreconditionFailed, err)
 		formationRepo.AssertNotCalled(t, "PutProjectFormation", mock.Anything, mock.Anything, mock.Anything)
 	})
 
-	t.Run("a second create with If-Match 0 is a conflict", func(t *testing.T) {
+	t.Run("a second create with If-Match 0 is precondition failed", func(t *testing.T) {
 		svc, projectRepo, formationRepo, _ := newFormationTestService()
 		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
 		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(&models.ProjectFormation{UID: "proj-1"}, uint64(3), nil)
 
 		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("0")})
 
-		assert.Equal(t, domain.ErrRevisionMismatch, err)
+		assert.Equal(t, domain.ErrPreconditionFailed, err)
 	})
 
-	t.Run("revision conflict at write time is returned as a conflict", func(t *testing.T) {
+	t.Run("revision conflict at write time is precondition failed", func(t *testing.T) {
 		svc, projectRepo, formationRepo, _ := newFormationTestService()
 		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
 		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(&models.ProjectFormation{UID: "proj-1"}, uint64(4), nil)
@@ -254,7 +319,7 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 
 		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("4")})
 
-		assert.Equal(t, domain.ErrRevisionMismatch, err)
+		assert.Equal(t, domain.ErrPreconditionFailed, err)
 	})
 
 	t.Run("store failure while reading the stored record is internal", func(t *testing.T) {

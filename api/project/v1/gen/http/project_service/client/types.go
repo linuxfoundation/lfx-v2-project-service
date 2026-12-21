@@ -950,16 +950,6 @@ type UpdateProjectFormationBadRequestResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
-// UpdateProjectFormationConflictResponseBody is the type of the
-// "project-service" service "update-project-formation" endpoint HTTP response
-// body for the "Conflict" error.
-type UpdateProjectFormationConflictResponseBody struct {
-	// HTTP status code
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Error message
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
 // UpdateProjectFormationInternalServerErrorResponseBody is the type of the
 // "project-service" service "update-project-formation" endpoint HTTP response
 // body for the "InternalServerError" error.
@@ -974,6 +964,26 @@ type UpdateProjectFormationInternalServerErrorResponseBody struct {
 // "project-service" service "update-project-formation" endpoint HTTP response
 // body for the "NotFound" error.
 type UpdateProjectFormationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationPreconditionFailedResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "PreconditionFailed" error.
+type UpdateProjectFormationPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationPreconditionRequiredResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "PreconditionRequired" error.
+type UpdateProjectFormationPreconditionRequiredResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -2742,17 +2752,6 @@ func NewUpdateProjectFormationBadRequest(body *UpdateProjectFormationBadRequestR
 	return v
 }
 
-// NewUpdateProjectFormationConflict builds a project-service service
-// update-project-formation endpoint Conflict error.
-func NewUpdateProjectFormationConflict(body *UpdateProjectFormationConflictResponseBody) *projectservice.ConflictError {
-	v := &projectservice.ConflictError{
-		Code:    *body.Code,
-		Message: *body.Message,
-	}
-
-	return v
-}
-
 // NewUpdateProjectFormationInternalServerError builds a project-service
 // service update-project-formation endpoint InternalServerError error.
 func NewUpdateProjectFormationInternalServerError(body *UpdateProjectFormationInternalServerErrorResponseBody) *projectservice.InternalServerError {
@@ -2768,6 +2767,28 @@ func NewUpdateProjectFormationInternalServerError(body *UpdateProjectFormationIn
 // update-project-formation endpoint NotFound error.
 func NewUpdateProjectFormationNotFound(body *UpdateProjectFormationNotFoundResponseBody) *projectservice.NotFoundError {
 	v := &projectservice.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationPreconditionFailed builds a project-service service
+// update-project-formation endpoint PreconditionFailed error.
+func NewUpdateProjectFormationPreconditionFailed(body *UpdateProjectFormationPreconditionFailedResponseBody) *projectservice.PreconditionFailedError {
+	v := &projectservice.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationPreconditionRequired builds a project-service
+// service update-project-formation endpoint PreconditionRequired error.
+func NewUpdateProjectFormationPreconditionRequired(body *UpdateProjectFormationPreconditionRequiredResponseBody) *projectservice.PreconditionRequiredError {
+	v := &projectservice.PreconditionRequiredError{
 		Code:    *body.Code,
 		Message: *body.Message,
 	}
@@ -5273,18 +5294,6 @@ func ValidateUpdateProjectFormationBadRequestResponseBody(body *UpdateProjectFor
 	return
 }
 
-// ValidateUpdateProjectFormationConflictResponseBody runs the validations
-// defined on update-project-formation_Conflict_response_body
-func ValidateUpdateProjectFormationConflictResponseBody(body *UpdateProjectFormationConflictResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	return
-}
-
 // ValidateUpdateProjectFormationInternalServerErrorResponseBody runs the
 // validations defined on
 // update-project-formation_InternalServerError_response_body
@@ -5301,6 +5310,32 @@ func ValidateUpdateProjectFormationInternalServerErrorResponseBody(body *UpdateP
 // ValidateUpdateProjectFormationNotFoundResponseBody runs the validations
 // defined on update-project-formation_NotFound_response_body
 func ValidateUpdateProjectFormationNotFoundResponseBody(body *UpdateProjectFormationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationPreconditionFailedResponseBody runs the
+// validations defined on
+// update-project-formation_PreconditionFailed_response_body
+func ValidateUpdateProjectFormationPreconditionFailedResponseBody(body *UpdateProjectFormationPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationPreconditionRequiredResponseBody runs the
+// validations defined on
+// update-project-formation_PreconditionRequired_response_body
+func ValidateUpdateProjectFormationPreconditionRequiredResponseBody(body *UpdateProjectFormationPreconditionRequiredResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

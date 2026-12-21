@@ -32,6 +32,10 @@ func handleError(ctx context.Context, err error) error {
 		return createResponse(http.StatusBadRequest, domain.ErrValidationFailed)
 	case errors.Is(err, domain.ErrRevisionMismatch):
 		return createResponse(http.StatusConflict, domain.ErrRevisionMismatch)
+	case errors.Is(err, domain.ErrPreconditionFailed):
+		return createResponse(http.StatusPreconditionFailed, domain.ErrPreconditionFailed)
+	case errors.Is(err, domain.ErrPreconditionRequired):
+		return createResponse(http.StatusPreconditionRequired, domain.ErrPreconditionRequired)
 	case errors.Is(err, domain.ErrInvalidParentProject):
 		slog.WarnContext(ctx, "bad request", constants.ErrKey, err)
 		return createResponse(http.StatusBadRequest, domain.ErrInvalidParentProject)
@@ -92,6 +96,16 @@ func createResponse(code int, err error) error {
 		}
 	case http.StatusConflict:
 		return &projsvc.ConflictError{
+			Code:    strconv.Itoa(code),
+			Message: err.Error(),
+		}
+	case http.StatusPreconditionFailed:
+		return &projsvc.PreconditionFailedError{
+			Code:    strconv.Itoa(code),
+			Message: err.Error(),
+		}
+	case http.StatusPreconditionRequired:
+		return &projsvc.PreconditionRequiredError{
 			Code:    strconv.Itoa(code),
 			Message: err.Error(),
 		}

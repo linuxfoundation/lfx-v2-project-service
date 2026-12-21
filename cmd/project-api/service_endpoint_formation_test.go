@@ -107,19 +107,19 @@ func TestUpdateProjectFormation(t *testing.T) {
 			wantErr:    &projsvc.BadRequestError{},
 		},
 		{
-			name:       "missing If-Match is a bad request",
+			name:       "missing If-Match is precondition required",
 			payload:    &projsvc.UpdateProjectFormationPayload{UID: testProjectUID},
 			setupMocks: func(*resourceMocks, *domainmocks.MockFormationRepository) {},
-			wantErr:    &projsvc.BadRequestError{},
+			wantErr:    &projsvc.PreconditionRequiredError{},
 		},
 		{
-			name:    "stale If-Match is a conflict",
+			name:    "stale If-Match is precondition failed",
 			payload: &projsvc.UpdateProjectFormationPayload{UID: testProjectUID, IfMatch: misc.StringPtr("2")},
 			setupMocks: func(m *resourceMocks, f *domainmocks.MockFormationRepository) {
 				m.project.On("ProjectExists", mock.Anything, testProjectUID).Return(true, nil)
 				f.On("GetProjectFormation", mock.Anything, testProjectUID).Return(&models.ProjectFormation{UID: testProjectUID}, uint64(5), nil)
 			},
-			wantErr: &projsvc.ConflictError{},
+			wantErr: &projsvc.PreconditionFailedError{},
 		},
 		{
 			name:    "unknown project is not found",

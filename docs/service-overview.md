@@ -32,7 +32,7 @@ The service is the system of record for projects in the LFX platform and for the
 
 Base, settings and formation are separate records on purpose: access to settings is more restricted than access to the base (reading settings needs `auditor_guard`, writing needs `writer_guard`), and formation is writable only by `owner` (the formation and product support teams) and readable with `auditor_guard`. Each is indexed and authorized independently, with its own routes guarded at the gateway.
 
-The formation record is created on its first write: a project with no record yet reads as an empty record with ETag `0`, and `PUT /projects/{uid}/formation` with `If-Match: 0` creates it (a second create is a `409`). Unlike settings, every omitted field on that PUT is cleared. The record is removed, with its search document, when the project is deleted.
+The formation record is created on its first write: a project with no record yet reads as an empty record with ETag `0`, and `PUT /projects/{uid}/formation` with `If-Match: 0` creates it (a second create is a `412`; a missing `If-Match` is a `428`). Unlike settings, every omitted field on that PUT is cleared. The record is removed, with its search document, when the project is deleted. The project is deleted first, so if that cleanup fails the call returns an error, a retry returns `404`, and the formation record and its search document are left behind; the failure is logged with the project UID so an operator can remove them.
 
 Domain types are in `internal/domain/models/`. Types that other services receive over NATS are in `pkg/events/`.
 

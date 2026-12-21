@@ -6,7 +6,7 @@
 // projects that are no longer visible in the UI).
 //
 // For each --uid:
-//  1. Reads projects/<uid>, project-settings/<uid>, and the slug-reverse-lookup
+//  1. Reads projects/<uid>, project-settings/<uid>, project-formation/<uid> (when present), and the slug-reverse-lookup
 //     key from NATS KV and captures them to a JSON audit file (rollback record).
 //  2. Reports any child links / folders / documents for visibility. By default
 //     they are NOT deleted (left in place; access is revoked by step 5 below).
@@ -301,10 +301,12 @@ func run() int {
 type kvBuckets struct {
 	Projects        jetstream.KeyValue
 	ProjectSettings jetstream.KeyValue
-	Links           jetstream.KeyValue    // optional
-	Folders         jetstream.KeyValue    // optional
-	Documents       jetstream.KeyValue    // optional
-	DocumentFiles   jetstream.ObjectStore // optional (document file blobs)
+	// ProjectFormation is optional: environments that predate the formation set lack the bucket.
+	ProjectFormation jetstream.KeyValue
+	Links            jetstream.KeyValue    // optional
+	Folders          jetstream.KeyValue    // optional
+	Documents        jetstream.KeyValue    // optional
+	DocumentFiles    jetstream.ObjectStore // optional (document file blobs)
 }
 
 // openBuckets opens the required project KV buckets. Child buckets
@@ -321,6 +323,12 @@ func openBuckets(ctx context.Context, js jetstream.JetStream, needChildBuckets b
 	}
 	if kv.ProjectSettings, err = js.KeyValue(ctx, constants.KVStoreNameProjectSettings); err != nil {
 		return kv, fmt.Errorf("open bucket %s: %w", constants.KVStoreNameProjectSettings, err)
+	}
+
+	// Formation records are per project, not children, so the bucket is opened whenever it exists.
+	if kv.ProjectFormation, err = js.KeyValue(ctx, constants.KVStoreNameProjectFormation); err != nil {
+		slog.With(constants.ErrKey, err, "bucket", constants.KVStoreNameProjectFormation).Warn("optional KV bucket not present; formation records will not be audited or deleted")
+		kv.ProjectFormation = nil
 	}
 
 	if !needChildBuckets {
@@ -353,15 +361,16 @@ func openBuckets(ctx context.Context, js jetstream.JetStream, needChildBuckets b
 // projectAudit captures everything we read about a project before any write.
 // Written to the audit JSON file so the operator has a rollback reference.
 type projectAudit struct {
-	UID      string           `json:"uid"`
-	Base     auditedKVEntry   `json:"base"`           // projects/<uid>
-	BaseObj  map[string]any   `json:"base_object"`    // parsed JSON for readability
-	Slug     string           `json:"slug,omitempty"` // derived from base
-	SlugKV   auditedKVEntry   `json:"slug_kv"`        // projects/slug/<slug>
-	Settings auditedKVEntry   `json:"settings"`       // project-settings/<uid>
-	Children childAuditResult `json:"children"`
-	AuditAt  time.Time        `json:"audited_at"`
-	Errors   []string         `json:"errors,omitempty"`
+	UID       string           `json:"uid"`
+	Base      auditedKVEntry   `json:"base"`           // projects/<uid>
+	BaseObj   map[string]any   `json:"base_object"`    // parsed JSON for readability
+	Slug      string           `json:"slug,omitempty"` // derived from base
+	SlugKV    auditedKVEntry   `json:"slug_kv"`        // projects/slug/<slug>
+	Settings  auditedKVEntry   `json:"settings"`       // project-settings/<uid>
+	Formation auditedKVEntry   `json:"formation"`      // project-formation/<uid>
+	Children  childAuditResult `json:"children"`
+	AuditAt   time.Time        `json:"audited_at"`
+	Errors    []string         `json:"errors,omitempty"`
 }
 
 type auditedKVEntry struct {
@@ -449,6 +458,21 @@ func auditProject(ctx context.Context, kv kvBuckets, uid string, skipChildScan b
 		slog.With("uid", uid).Warn("project settings not found")
 	default:
 		return rec, fmt.Errorf("read project-settings/%s: %w", uid, err)
+	}
+
+	// project-formation/<uid> — absent for most projects; the record is created on first write.
+	rec.Formation.Key = uid
+	if kv.ProjectFormation != nil {
+		formationEntry, err := kv.ProjectFormation.Get(ctx, uid)
+		switch {
+		case err == nil:
+			rec.Formation.Found = true
+			rec.Formation.Revision = formationEntry.Revision()
+			rec.Formation.Value = formationEntry.Value()
+		case errors.Is(err, jetstream.ErrKeyNotFound):
+		default:
+			return rec, fmt.Errorf("read project-formation/%s: %w", uid, err)
+		}
 	}
 
 	// Children — skipped when --skip-child-scan is set.
@@ -651,6 +675,7 @@ func printPlan(records []projectAudit, cascade bool) {
 			"base_revision", rec.Base.Revision,
 			"slug_kv_found", rec.SlugKV.Found,
 			"settings_found", rec.Settings.Found,
+			"formation_found", rec.Formation.Found,
 			"cascade_children", cascade,
 			"child_links", len(rec.Children.Links),
 			"child_folders", len(rec.Children.Folders),
@@ -702,6 +727,15 @@ func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, 
 		return fmt.Errorf("publish %s deleted: %w", constants.IndexProjectSettingsSubject, err)
 	}
 	slog.With("uid", uid, "subject", constants.IndexProjectSettingsSubject).Info("published indexer delete")
+
+	// Formation records exist only for projects that were written to, so the index delete is
+	// published only when a record was found, as the production delete does.
+	if rec.Formation.Found {
+		if err := mb.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, uid); err != nil {
+			return fmt.Errorf("publish %s deleted: %w", constants.IndexProjectFormationSubject, err)
+		}
+		slog.With("uid", uid, "subject", constants.IndexProjectFormationSubject).Info("published indexer delete")
+	}
 
 	// Revoke all OpenFGA authorization tuples for this project, mirroring the
 	// production DeleteProject path. This must run even when --cascade-children
@@ -767,7 +801,16 @@ func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, 
 		}
 	}
 
-	return errors.Join(fgaErr, slugErr, settingsErr)
+	var formationErr error
+	if rec.Formation.Found && kv.ProjectFormation != nil {
+		if err := kv.ProjectFormation.Delete(ctx, uid); err != nil {
+			formationErr = fmt.Errorf("delete project-formation/%s: %w", uid, err)
+		} else {
+			slog.InfoContext(ctx, "deleted project-formation/<uid>", "uid", uid)
+		}
+	}
+
+	return errors.Join(fgaErr, slugErr, settingsErr, formationErr)
 }
 
 // cascadeDeleteChildren deletes all child links, folders, and documents for the

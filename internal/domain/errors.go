@@ -26,6 +26,10 @@ var (
 	ErrInternal = errors.New("internal error")
 	// ErrRevisionMismatch is returned when a revision mismatch occurs.
 	ErrRevisionMismatch = errors.New("revision mismatch")
+	// ErrPreconditionFailed is returned when an If-Match value is stale, on endpoints that follow the 412/428 update-semantics convention.
+	ErrPreconditionFailed = errors.New("precondition failed")
+	// ErrPreconditionRequired is returned when a required If-Match header is missing, on endpoints that follow the 412/428 convention.
+	ErrPreconditionRequired = errors.New("precondition required")
 	// ErrUnmarshal is returned when an unmarshal error occurs.
 	ErrUnmarshal = errors.New("unmarshal error")
 	// ErrServiceUnavailable is returned when a service is unavailable.

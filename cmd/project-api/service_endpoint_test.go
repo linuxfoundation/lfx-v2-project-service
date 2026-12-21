@@ -192,6 +192,8 @@ func TestHandleError(t *testing.T) {
 		{name: "link not found", err: domain.ErrLinkNotFound, wantType: &projsvc.NotFoundError{}, wantMessage: domain.ErrLinkNotFound.Error()},
 		{name: "folder not found", err: domain.ErrFolderNotFound, wantType: &projsvc.NotFoundError{}, wantMessage: domain.ErrFolderNotFound.Error()},
 		{name: "revision mismatch", err: domain.ErrRevisionMismatch, wantType: &projsvc.ConflictError{}, wantMessage: domain.ErrRevisionMismatch.Error()},
+		{name: "precondition failed", err: domain.ErrPreconditionFailed, wantType: &projsvc.PreconditionFailedError{}, wantMessage: domain.ErrPreconditionFailed.Error()},
+		{name: "precondition required", err: domain.ErrPreconditionRequired, wantType: &projsvc.PreconditionRequiredError{}, wantMessage: domain.ErrPreconditionRequired.Error()},
 		{name: "project slug exists", err: domain.ErrProjectSlugExists, wantType: &projsvc.ConflictError{}, wantMessage: domain.ErrProjectSlugExists.Error()},
 		{name: "document name exists", err: domain.ErrDocumentNameExists, wantType: &projsvc.ConflictError{}, wantMessage: domain.ErrDocumentNameExists.Error()},
 		{name: "folder name exists", err: domain.ErrFolderNameExists, wantType: &projsvc.ConflictError{}, wantMessage: domain.ErrFolderNameExists.Error()},
@@ -237,6 +239,8 @@ func TestCreateResponse(t *testing.T) {
 		{name: "forbidden", code: http.StatusForbidden, wantType: &projsvc.ForbiddenError{}, wantCode: "403"},
 		{name: "not found", code: http.StatusNotFound, wantType: &projsvc.NotFoundError{}, wantCode: "404"},
 		{name: "conflict", code: http.StatusConflict, wantType: &projsvc.ConflictError{}, wantCode: "409"},
+		{name: "precondition failed", code: http.StatusPreconditionFailed, wantType: &projsvc.PreconditionFailedError{}, wantCode: "412"},
+		{name: "precondition required", code: http.StatusPreconditionRequired, wantType: &projsvc.PreconditionRequiredError{}, wantCode: "428"},
 		{name: "internal server error", code: http.StatusInternalServerError, wantType: &projsvc.InternalServerError{}, wantCode: "500"},
 		{name: "service unavailable", code: http.StatusServiceUnavailable, wantType: &projsvc.ServiceUnavailableError{}, wantCode: "503"},
 	}

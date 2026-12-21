@@ -26,6 +26,18 @@ func (s *ProjectsService) formationReady() bool {
 	return s.ServiceReady() && s.FormationRepository != nil
 }
 
+// resolveFormationRevision turns the If-Match header into the revision a formation write
+// expects. Unlike the older endpoints, a missing header is 428 (ErrPreconditionRequired);
+// a non-numeric value is still a validation error. With SKIP_ETAG_VALIDATION the current
+// revision is fetched instead.
+func (s *ProjectsService) resolveFormationRevision(ctx context.Context, ifMatch *string, fetchFn func() (uint64, error)) (uint64, error) {
+	if !s.Config.SkipEtagValidation && ifMatch == nil {
+		slog.WarnContext(ctx, "If-Match header is missing")
+		return 0, domain.ErrPreconditionRequired
+	}
+	return s.resolveRevision(ctx, ifMatch, fetchFn)
+}
+
 // requireProject returns domain.ErrProjectNotFound when the project does not exist.
 func (s *ProjectsService) requireProject(ctx context.Context, projectUID string) error {
 	exists, err := s.ProjectRepository.ProjectExists(ctx, projectUID)
@@ -116,7 +128,7 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 	}
 
 	loaded := false
-	revision, err := s.resolveRevision(ctx, payload.IfMatch, func() (uint64, error) {
+	revision, err := s.resolveFormationRevision(ctx, payload.IfMatch, func() (uint64, error) {
 		if err := loadExisting(); err != nil {
 			return 0, err
 		}
@@ -139,7 +151,7 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 		// A stale If-Match would fail the CAS write anyway; reject it before the write.
 		if existingRevision != revision {
 			slog.WarnContext(ctx, "etag header is invalid", "revision", existingRevision)
-			return nil, domain.ErrRevisionMismatch
+			return nil, domain.ErrPreconditionFailed
 		}
 	}
 
@@ -148,7 +160,7 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 	if err := s.FormationRepository.PutProjectFormation(ctx, formation, revision); err != nil {
 		if errors.Is(err, domain.ErrRevisionMismatch) {
 			slog.WarnContext(ctx, "etag header is invalid", constants.ErrKey, err)
-			return nil, domain.ErrRevisionMismatch
+			return nil, domain.ErrPreconditionFailed
 		}
 		slog.ErrorContext(ctx, "error writing project formation to store", constants.ErrKey, err)
 		return nil, domain.ErrInternal
@@ -157,10 +169,33 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 	action := indexerConstants.ActionUpdated
 	if existing == nil {
 		action = indexerConstants.ActionCreated
+
+		// The first write can pass the project check just before a concurrent delete removes
+		// the project, and that delete finds no formation record to clean up. KV has no
+		// multi-key transactions, so check again now that the record exists and remove it if the
+		// project is gone. No index message has been sent yet, so there is nothing to retract.
+		if err := s.requireProject(ctx, payload.UID); err != nil {
+			if errors.Is(err, domain.ErrProjectNotFound) {
+				if _, delErr := s.FormationRepository.DeleteProjectFormation(ctx, payload.UID); delErr != nil {
+					slog.ErrorContext(ctx, "error removing project formation created for a deleted project",
+						constants.ErrKey, delErr, "project_uid", payload.UID)
+					return nil, domain.ErrInternal
+				}
+			}
+			return nil, err
+		}
+	}
+
+	// Search filters match exact values, and an unset has_repositories means true, so the
+	// indexed copy carries true; the stored record and the API keep it unset.
+	indexed := *formation
+	if indexed.HasRepositories == nil {
+		hasRepositories := true
+		indexed.HasRepositories = &hasRepositories
 	}
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         action,
-		Data:           *formation,
+		Data:           indexed,
 		IndexingConfig: formation.IndexingConfig(payload.UID),
 	}
 	if err := s.Publisher.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, msg); err != nil {

@@ -34,7 +34,7 @@ func ConnectRepository(ctx context.Context, cfg natsinfra.Config) (*nats.Conn, *
 	if err != nil {
 		return nil, nil, err
 	}
-	repo, err := natsinfra.OpenRepository(ctx, js)
+	repo, err := natsinfra.OpenRepository(ctx, js, natsinfra.WithOptionalFormation())
 	if err != nil {
 		conn.Close()
 		return nil, nil, fmt.Errorf("open repository: %w", err)

@@ -22,7 +22,7 @@ For what the service manages (projects and their settings, links, folders and do
 | `GET` | `/projects/:id/settings` | Get project settings | |
 | `PUT` | `/projects/:id/settings` | Update project settings | |
 | `GET` | `/projects/:id/formation` | Get the project formation record | Returns `ETag` header; a project with no record yet returns an empty record with ETag `0`. Requires `auditor_guard` |
-| `PUT` | `/projects/:id/formation` | Replace the project formation record | Requires `If-Match: <etag>` (`0` creates the record); every omitted field is cleared. Requires `owner` |
+| `PUT` | `/projects/:id/formation` | Replace the project formation record | Requires `If-Match: <etag>` (`0` creates the record): a missing header is `428`, a stale one `412`. Every omitted field is cleared. Requires `owner` |
 | `POST` | `/projects/:id/links` | Create a link | |
 | `GET` | `/projects/:id/links/:link_uid` | Get a link | Returns `ETag` header |
 | `PUT` | `/projects/:id/links/:link_uid` | Update a link's name, URL, description and folder | Requires `If-Match: <etag>`; omitting `description` clears it; omitting `folder_uid` moves the link to the project root |

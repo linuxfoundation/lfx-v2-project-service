@@ -132,16 +132,16 @@ var _ = Service("project-service", func() {
 	})
 
 	Method("update-project-formation", func() {
-		Description("Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted (or null) is cleared. created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. " +
+		Description("Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (a null value is also accepted and clears the field, but a body that is entirely null is rejected). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. " +
 			"For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. " +
 			"Field semantics on update (no field is required):\n\n" +
 			"| Class | Fields | What to send |\n" +
 			"|---|---|---|\n" +
-			"| Cleared when omitted; \"\" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit (or null) to clear; otherwise one of the listed values. |\n" +
-			"| Cleared when omitted; \"\" is rejected | contribution_agreement_url, governance_document_url | Omit (or null) to clear; otherwise an http or https URL. |\n" +
+			"| Cleared when omitted; \"\" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear (the server also accepts null); otherwise one of the listed values. |\n" +
+			"| Cleared when omitted; \"\" is rejected | contribution_agreement_url, governance_document_url | Omit to clear (the server also accepts null); otherwise an http or https URL. |\n" +
 			"| Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |\n" +
 			"| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |\n\n" +
-			"Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (kept consistent with this service's other PUT endpoints and their clients, which expect 409 and 400). A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 409. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
+			"Concurrency: send the ETag from the matching GET in If-Match; it is required: a missing value returns 428, a stale value returns 412 (including a write that loses a race), and a non-numeric value returns 400. A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 412. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.")
 
 		Security(JWTAuth)
 
@@ -159,7 +159,8 @@ var _ = Service("project-service", func() {
 
 		Error("BadRequest", BadRequestError, "Bad request")
 		Error("NotFound", NotFoundError, "Resource not found")
-		Error("Conflict", ConflictError, "Revision mismatch")
+		Error("PreconditionFailed", PreconditionFailedError, "If-Match does not match the current revision")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header is required")
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ServiceUnavailableError, "Service unavailable")
 
@@ -175,7 +176,8 @@ var _ = Service("project-service", func() {
 			Response(StatusOK)
 			Response("BadRequest", StatusBadRequest)
 			Response("NotFound", StatusNotFound)
-			Response("Conflict", StatusConflict)
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)
 		})

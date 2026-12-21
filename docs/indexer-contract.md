@@ -247,7 +247,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 | `contribution_agreement_needed` | string (optional) | `Yes`, `No` or `Not Defined` |
 | `contribution_agreement_url` | string (optional) | URL of the contribution agreement |
 | `governance_document_url` | string (optional) | URL of the governance document |
-| `has_repositories` | boolean (optional) | Whether the project has source repositories; omitted when unset, which means true |
+| `has_repositories` | boolean | Whether the project has source repositories. The indexed document carries `true` when the stored value is unset (unset means true) so exact-value filters match; the stored record and the API keep it unset |
 | `created_at` | timestamp (optional) | Creation time (RFC3339) |
 | `updated_at` | timestamp (optional) | Last update time (RFC3339) |
 

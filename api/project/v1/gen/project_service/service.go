@@ -23,33 +23,34 @@ type Service interface {
 	// ETag in If-Match to create it.
 	GetProjectFormation(context.Context, *GetProjectFormationPayload) (res *GetProjectFormationResult, err error)
 	// Update a project's formation record. Update semantics: full replace (PUT),
-	// not a merge: every writable field that is omitted (or null) is cleared.
-	// created_at is kept from the stored record and updated_at is set by the
-	// server; neither is accepted as input. For fields with an enum or URI format
-	// an empty string is rejected with 400, so omitting is the only way to clear
-	// them. Field semantics on update (no field is required):
+	// not a merge: every writable field that is omitted is cleared (a null value
+	// is also accepted and clears the field, but a body that is entirely null is
+	// rejected). created_at is kept from the stored record and updated_at is set
+	// by the server; neither is accepted as input. For fields with an enum or URI
+	// format an empty string is rejected with 400, so omitting is the only way to
+	// clear them. Field semantics on update (no field is required):
 
 	// | Class | Fields | What to send |
 	// |---|---|---|
 	// | Cleared when omitted; "" is rejected | software_license,
 	// specification_license, documentation_license, data_license,
-	// contribution_agreement_needed | Omit (or null) to clear; otherwise one of
-	// the listed values. |
+	// contribution_agreement_needed | Omit to clear (the server also accepts
+	// null); otherwise one of the listed values. |
 	// | Cleared when omitted; "" is rejected | contribution_agreement_url,
-	// governance_document_url | Omit (or null) to clear; otherwise an http or
-	// https URL. |
+	// governance_document_url | Omit to clear (the server also accepts null);
+	// otherwise an http or https URL. |
 	// | Cleared when omitted | has_repositories | Omit (or null) to clear (unset
 	// means true); otherwise true or false. |
 	// | Read-only / server-managed | uid (path parameter), created_at, updated_at
 	// | Not accepted as input. |
 
-	// Concurrency: send the ETag from the matching GET in If-Match; it is required
-	// (a missing or non-numeric value returns 400), and a stale value returns 409
-	// (kept consistent with this service's other PUT endpoints and their clients,
-	// which expect 409 and 400). A project with no formation record yet has ETag
-	// 0: send If-Match: 0 to create the record, and a second create returns 409.
-	// If-Match is not enforced only when the service runs with
-	// SKIP_ETAG_VALIDATION=true, which is for local development.
+	// Concurrency: send the ETag from the matching GET in If-Match; it is
+	// required: a missing value returns 428, a stale value returns 412 (including
+	// a write that loses a race), and a non-numeric value returns 400. A project
+	// with no formation record yet has ETag 0: send If-Match: 0 to create the
+	// record, and a second create returns 412. If-Match is not enforced only when
+	// the service runs with SKIP_ETAG_VALIDATION=true, which is for local
+	// development.
 	UpdateProjectFormation(context.Context, *UpdateProjectFormationPayload) (res *ProjectFormation, err error)
 	// Get all projects.
 	GetProjects(context.Context, *GetProjectsPayload) (res *GetProjectsResult, err error)
@@ -715,6 +716,20 @@ type InviteInfo struct {
 }
 
 type NotFoundError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+}
+
+type PreconditionFailedError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+}
+
+type PreconditionRequiredError struct {
 	// HTTP status code
 	Code string
 	// Error message
@@ -1548,6 +1563,40 @@ func (e *NotFoundError) ErrorName() string {
 // GoaErrorName returns "NotFoundError".
 func (e *NotFoundError) GoaErrorName() string {
 	return "NotFound"
+}
+
+// Error returns an error description.
+func (e *PreconditionFailedError) Error() string {
+	return ""
+}
+
+// ErrorName returns "PreconditionFailedError".
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *PreconditionFailedError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns "PreconditionFailedError".
+func (e *PreconditionFailedError) GoaErrorName() string {
+	return "PreconditionFailed"
+}
+
+// Error returns an error description.
+func (e *PreconditionRequiredError) Error() string {
+	return ""
+}
+
+// ErrorName returns "PreconditionRequiredError".
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *PreconditionRequiredError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns "PreconditionRequiredError".
+func (e *PreconditionRequiredError) GoaErrorName() string {
+	return "PreconditionRequired"
 }
 
 // Error returns an error description.

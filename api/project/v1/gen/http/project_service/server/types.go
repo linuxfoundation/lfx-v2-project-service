@@ -950,16 +950,6 @@ type UpdateProjectFormationBadRequestResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
-// UpdateProjectFormationConflictResponseBody is the type of the
-// "project-service" service "update-project-formation" endpoint HTTP response
-// body for the "Conflict" error.
-type UpdateProjectFormationConflictResponseBody struct {
-	// HTTP status code
-	Code string `form:"code" json:"code" xml:"code"`
-	// Error message
-	Message string `form:"message" json:"message" xml:"message"`
-}
-
 // UpdateProjectFormationInternalServerErrorResponseBody is the type of the
 // "project-service" service "update-project-formation" endpoint HTTP response
 // body for the "InternalServerError" error.
@@ -974,6 +964,26 @@ type UpdateProjectFormationInternalServerErrorResponseBody struct {
 // "project-service" service "update-project-formation" endpoint HTTP response
 // body for the "NotFound" error.
 type UpdateProjectFormationNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectFormationPreconditionFailedResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "PreconditionFailed" error.
+type UpdateProjectFormationPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateProjectFormationPreconditionRequiredResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "PreconditionRequired" error.
+type UpdateProjectFormationPreconditionRequiredResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -2995,17 +3005,6 @@ func NewUpdateProjectFormationBadRequestResponseBody(res *projectservice.BadRequ
 	return body
 }
 
-// NewUpdateProjectFormationConflictResponseBody builds the HTTP response body
-// from the result of the "update-project-formation" endpoint of the
-// "project-service" service.
-func NewUpdateProjectFormationConflictResponseBody(res *projectservice.ConflictError) *UpdateProjectFormationConflictResponseBody {
-	body := &UpdateProjectFormationConflictResponseBody{
-		Code:    res.Code,
-		Message: res.Message,
-	}
-	return body
-}
-
 // NewUpdateProjectFormationInternalServerErrorResponseBody builds the HTTP
 // response body from the result of the "update-project-formation" endpoint of
 // the "project-service" service.
@@ -3022,6 +3021,28 @@ func NewUpdateProjectFormationInternalServerErrorResponseBody(res *projectservic
 // "project-service" service.
 func NewUpdateProjectFormationNotFoundResponseBody(res *projectservice.NotFoundError) *UpdateProjectFormationNotFoundResponseBody {
 	body := &UpdateProjectFormationNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectFormationPreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "update-project-formation" endpoint of
+// the "project-service" service.
+func NewUpdateProjectFormationPreconditionFailedResponseBody(res *projectservice.PreconditionFailedError) *UpdateProjectFormationPreconditionFailedResponseBody {
+	body := &UpdateProjectFormationPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateProjectFormationPreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "update-project-formation" endpoint of
+// the "project-service" service.
+func NewUpdateProjectFormationPreconditionRequiredResponseBody(res *projectservice.PreconditionRequiredError) *UpdateProjectFormationPreconditionRequiredResponseBody {
+	body := &UpdateProjectFormationPreconditionRequiredResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}

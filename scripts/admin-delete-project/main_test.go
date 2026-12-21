@@ -65,7 +65,10 @@ func TestExecuteDelete(t *testing.T) {
 		slugReadErr error
 		fgaErr      error
 		settingsErr error
-		wantErrs    []error
+		// formationFound adds an audited project-formation record, which is removed with its index document.
+		formationFound bool
+		formationErr   error
+		wantErrs       []error
 	}{
 		{name: "owned slug is deleted with audited revision", indexedUID: uid, slugFound: true},
 		{name: "deleting a duplicate preserves the canonical slug index", indexedUID: canonicalUID, slugFound: true},
@@ -76,6 +79,8 @@ func TestExecuteDelete(t *testing.T) {
 		{name: "missing slug in audit is not deleted"},
 		{name: "FGA and slug failures are both returned after settings cleanup", indexedUID: uid, slugFound: true, slugErr: jetstream.ErrKeyExists, fgaErr: fgaFailure, wantErrs: []error{jetstream.ErrKeyExists, fgaFailure}},
 		{name: "FGA and settings failures are both returned", indexedUID: uid, slugFound: true, fgaErr: fgaFailure, settingsErr: settingsFailure, wantErrs: []error{fgaFailure, settingsFailure}},
+		{name: "an audited formation record is deleted and its index document removed", indexedUID: uid, slugFound: true, formationFound: true},
+		{name: "a formation delete failure is returned with the other cleanup failures", indexedUID: uid, slugFound: true, formationFound: true, formationErr: settingsFailure, fgaErr: fgaFailure, wantErrs: []error{settingsFailure, fgaFailure}},
 		{name: "all cleanup failures are preserved", indexedUID: uid, slugFound: true, slugErr: jetstream.ErrKeyExists, fgaErr: fgaFailure, settingsErr: settingsFailure, wantErrs: []error{jetstream.ErrKeyExists, fgaFailure, settingsFailure}},
 	}
 	for _, tt := range tests {
@@ -95,7 +100,13 @@ func TestExecuteDelete(t *testing.T) {
 				}
 			}
 			settings.On("Delete", mock.Anything, uid).Return(tt.settingsErr).Once()
-			for _, subject := range []string{constants.IndexProjectSubject, constants.IndexProjectSettingsSubject, fgaconstants.GenericDeleteAccessSubject} {
+			formation := &pnats.MockKeyValue{}
+			subjects := []string{constants.IndexProjectSubject, constants.IndexProjectSettingsSubject, fgaconstants.GenericDeleteAccessSubject}
+			if tt.formationFound {
+				formation.On("Delete", mock.Anything, uid).Return(tt.formationErr).Once()
+				subjects = append(subjects, constants.IndexProjectFormationSubject)
+			}
+			for _, subject := range subjects {
 				var publishErr error
 				if subject == fgaconstants.GenericDeleteAccessSubject {
 					publishErr = tt.fgaErr
@@ -123,12 +134,14 @@ func TestExecuteDelete(t *testing.T) {
 
 			rec := projectAudit{
 				UID: uid, Slug: "example-project",
-				Base:     auditedKVEntry{Found: true, Revision: 11},
-				SlugKV:   auditedKVEntry{Key: "slug/example-project", Found: tt.slugFound, Revision: 12, Value: []byte(tt.indexedUID)},
-				Settings: auditedKVEntry{Found: true},
+				Base:      auditedKVEntry{Found: true, Revision: 11},
+				SlugKV:    auditedKVEntry{Key: "slug/example-project", Found: tt.slugFound, Revision: 12, Value: []byte(tt.indexedUID)},
+				Settings:  auditedKVEntry{Found: true},
+				Formation: auditedKVEntry{Found: tt.formationFound},
 			}
 			err := executeDelete(t.Context(), kvBuckets{
 				Projects: &deleteKeyValue{deletes: projects}, ProjectSettings: &deleteKeyValue{deletes: settings},
+				ProjectFormation: &deleteKeyValue{deletes: formation},
 			}, &pnats.MessageBuilder{NatsConn: conn}, rec, false)
 			if len(tt.wantErrs) != 0 {
 				for _, wantErr := range tt.wantErrs {
@@ -139,6 +152,7 @@ func TestExecuteDelete(t *testing.T) {
 			}
 			projects.AssertExpectations(t)
 			settings.AssertExpectations(t)
+			formation.AssertExpectations(t)
 			conn.AssertExpectations(t)
 		})
 	}

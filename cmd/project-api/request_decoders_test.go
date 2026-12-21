@@ -46,6 +46,9 @@ func TestProjectRequestDecoder(t *testing.T) {
 		{name: "vendor JSON content type falls through to the default decoder", method: http.MethodPost, path: "/projects", contentType: "application/vnd.api+json"},
 		{name: "malformed content type falls through to the default decoder", method: http.MethodPost, path: "/projects", contentType: "///"},
 		{name: "other methods fall through to the default decoder", method: http.MethodPut, path: "/projects", contentType: "application/json"},
+		{name: "PUT formation with JSON content type uses the custom decoder", method: http.MethodPut, path: "/projects/abc/formation", contentType: "application/json", wantCustom: true},
+		{name: "GET formation falls through to the default decoder", method: http.MethodGet, path: "/projects/abc/formation", contentType: "application/json"},
+		{name: "PUT on another project sub-path falls through to the default decoder", method: http.MethodPut, path: "/projects/abc/settings", contentType: "application/json"},
 		{name: "other paths fall through to the default decoder", method: http.MethodPost, path: "/projects/abc", contentType: "application/json"},
 	}
 
@@ -391,6 +394,28 @@ func TestUploadDocumentDecoder(t *testing.T) {
 // value and a clearable field is cleared. A null required field is rejected, an empty string is rejected
 // for the formatted fields that cannot be cleared that way, and an explicit empty list or object stays
 // distinguishable from an omitted one so it can clear.
+// A top-level null would decode into an empty payload and, with a matching If-Match, clear the
+// whole formation record. Null fields inside an object still clear that field.
+func TestProjectRequestDecoderFormationRejectsNullBody(t *testing.T) {
+	decode := func(body string, v any) error {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		return projectRequestDecoder(r).Decode(v)
+	}
+
+	for _, body := range []string{`null`, ` null `, "\nnull\n"} {
+		var b projsvchttpserver.UpdateProjectFormationRequestBody
+		assert.Error(t, decode(body, &b), "body %q must be rejected", body)
+	}
+
+	var empty projsvchttpserver.UpdateProjectFormationRequestBody
+	require.NoError(t, decode(`{}`, &empty), "an empty object is a valid full replace")
+
+	var nulls projsvchttpserver.UpdateProjectFormationRequestBody
+	require.NoError(t, decode(`{"software_license":null,"has_repositories":null}`, &nulls), "null fields inside an object are accepted")
+	assert.Nil(t, nulls.HasRepositories)
+}
+
 func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 	decode := func(t *testing.T, path, body string, v any) {
 		t.Helper()
