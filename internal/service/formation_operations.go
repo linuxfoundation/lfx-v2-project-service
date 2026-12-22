@@ -173,12 +173,19 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 		// The first write can pass the project check just before a concurrent delete removes
 		// the project, and that delete finds no formation record to clean up. KV has no
 		// multi-key transactions, so check again now that the record exists and remove it if the
-		// project is gone. No index message has been sent yet, so there is nothing to retract.
+		// project is gone.
 		if err := s.requireProject(ctx, payload.UID); err != nil {
 			if errors.Is(err, domain.ErrProjectNotFound) {
 				if _, delErr := s.FormationRepository.DeleteProjectFormation(ctx, payload.UID); delErr != nil {
 					slog.ErrorContext(ctx, "error removing project formation created for a deleted project",
 						constants.ErrKey, delErr, "project_uid", payload.UID)
+					return nil, domain.ErrInternal
+				}
+				// A later write may have indexed the record before this removal, leaving the
+				// project delete nothing to clean up, so retract the search document too.
+				if sendErr := s.Publisher.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, payload.UID); sendErr != nil {
+					slog.ErrorContext(ctx, "error removing the search document of a deleted project's formation",
+						constants.ErrKey, sendErr, "project_uid", payload.UID)
 					return nil, domain.ErrInternal
 				}
 			}

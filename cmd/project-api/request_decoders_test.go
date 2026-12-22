@@ -426,6 +426,23 @@ func TestProjectRequestDecoderFormationRejectsNonJSON(t *testing.T) {
 	}
 }
 
+// A misspelled key would clear the field on a full replace, while a fetched record sent back
+// with its server-managed keys must still be accepted.
+func TestProjectRequestDecoderFormationKeys(t *testing.T) {
+	decode := func(body string) error {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		var b projsvchttpserver.UpdateProjectFormationRequestBody
+		return projectRequestDecoder(r).Decode(&b)
+	}
+
+	for _, body := range []string{`{"softwareLicense":"MIT"}`, `{"Software_License":"MIT"}`, `{"data_license":"CC0-1.0","extra":1}`} {
+		assert.Error(t, decode(body), "body %q must be rejected", body)
+	}
+
+	require.NoError(t, decode(`{"uid":"x","created_at":"x","updated_at":"x","software_license":"MIT","specification_license":null,"documentation_license":null,"data_license":null,"contribution_agreement_needed":null,"contribution_agreement_url":null,"governance_document_url":null,"has_repositories":true}`))
+}
+
 func TestProjectRequestDecoderUpdateNullIsOmitted(t *testing.T) {
 	decode := func(t *testing.T, path, body string, v any) {
 		t.Helper()

@@ -24,11 +24,12 @@ type Service interface {
 	GetProjectFormation(context.Context, *GetProjectFormationPayload) (res *GetProjectFormationResult, err error)
 	// Update a project's formation record. Update semantics: full replace (PUT),
 	// not a merge: every writable field that is omitted is cleared (the body must
-	// be a single JSON object). created_at is kept from the stored record and
-	// updated_at is set by the server; neither is accepted as input. For fields
-	// with an enum or URI format an empty string is rejected with 400, so omitting
-	// is the only way to clear them. Field semantics on update (no field is
-	// required):
+	// be a single JSON object with no unknown fields; uid, created_at and
+	// updated_at are accepted and ignored). created_at is kept from the stored
+	// record and updated_at is set by the server; both are ignored if sent. For
+	// fields with an enum or URI format an empty string is rejected with 400, so
+	// omitting is the only way to clear them. Field semantics on update (no field
+	// is required):
 
 	// | Class | Fields | What to send |
 	// |---|---|---|
@@ -38,10 +39,10 @@ type Service interface {
 	// values. |
 	// | Cleared when omitted; "" is rejected | contribution_agreement_url,
 	// governance_document_url | Omit to clear; otherwise an http or https URL. |
-	// | Cleared when omitted | has_repositories | Omit (or null) to clear (unset
-	// means true); otherwise true or false. |
+	// | Cleared when omitted | has_repositories | Omit to clear (unset means
+	// true); otherwise true or false. |
 	// | Read-only / server-managed | uid (path parameter), created_at, updated_at
-	// | Not accepted as input. |
+	// | Ignored if sent in the body. |
 
 	// Concurrency: send the ETag from the matching GET in If-Match; it is
 	// required: a missing value returns 428, a stale value returns 412 (including

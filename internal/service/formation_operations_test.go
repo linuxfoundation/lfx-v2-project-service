@@ -236,7 +236,7 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 		builder.AssertExpectations(t)
 	})
 
-	t.Run("a project deleted during the first write has its new record removed and is not indexed", func(t *testing.T) {
+	t.Run("a project deleted during the first write has its new record and search document removed", func(t *testing.T) {
 		svc, projectRepo, formationRepo, builder := newFormationTestService()
 		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil).Once()
 		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(false, nil).Once()
@@ -244,11 +244,13 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 		formationRepo.On("PutProjectFormation", mock.Anything, mock.Anything, uint64(0)).Return(nil)
 		formationRepo.On("DeleteProjectFormation", mock.Anything, "proj-1").Return(true, nil)
 
+		builder.On("SendIndexerMessage", mock.Anything, constants.IndexProjectFormationSubject, "proj-1").Return(nil).Once()
+
 		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("0")})
 
 		assert.Equal(t, domain.ErrProjectNotFound, err)
 		formationRepo.AssertCalled(t, "DeleteProjectFormation", mock.Anything, "proj-1")
-		builder.AssertNotCalled(t, "SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything)
+		builder.AssertExpectations(t)
 	})
 
 	t.Run("a failed cleanup of a record created for a deleted project is internal", func(t *testing.T) {

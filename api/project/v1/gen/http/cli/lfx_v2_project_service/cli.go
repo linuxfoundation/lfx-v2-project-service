@@ -460,14 +460,14 @@ func projectServiceUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] project-service COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    get-project-formation: Get a single project's formation record. A project that has no formation record yet returns an empty record (only uid set) with ETag 0; send that ETag in If-Match to create it.`)
-	fmt.Fprintln(os.Stderr, `    update-project-formation: Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+	fmt.Fprintln(os.Stderr, `    update-project-formation: Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object with no unknown fields; uid, created_at and updated_at are accepted and ignored). created_at is kept from the stored record and updated_at is set by the server; both are ignored if sent. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
 	
 	| Class | Fields | What to send |
 	|---|---|---|
 	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear; otherwise one of the listed values. |
 	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear; otherwise an http or https URL. |
-	| Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |
-	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |
+	| Cleared when omitted | has_repositories | Omit to clear (unset means true); otherwise true or false. |
+	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Ignored if sent in the body. |
 	
 	Concurrency: send the ETag from the matching GET in If-Match; it is required: a missing value returns 428, a stale value returns 412 (including a write that loses a race), and a non-numeric value returns 400. A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 412. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    get-projects: Get all projects.`)
@@ -559,14 +559,14 @@ func projectServiceUpdateProjectFormationUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object). created_at is kept from the stored record and updated_at is set by the server; neither is accepted as input. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+	fmt.Fprintln(os.Stderr, `Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object with no unknown fields; uid, created_at and updated_at are accepted and ignored). created_at is kept from the stored record and updated_at is set by the server; both are ignored if sent. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
 	
 	| Class | Fields | What to send |
 	|---|---|---|
 	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear; otherwise one of the listed values. |
 	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear; otherwise an http or https URL. |
-	| Cleared when omitted | has_repositories | Omit (or null) to clear (unset means true); otherwise true or false. |
-	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Not accepted as input. |
+	| Cleared when omitted | has_repositories | Omit to clear (unset means true); otherwise true or false. |
+	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Ignored if sent in the body. |
 	
 	Concurrency: send the ETag from the matching GET in If-Match; it is required: a missing value returns 428, a stale value returns 412 (including a write that loses a race), and a non-numeric value returns 400. A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 412. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 

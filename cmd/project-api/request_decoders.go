@@ -56,15 +56,43 @@ func projectRequestDecoder(r *http.Request) goahttp.Decoder {
 		if readErr != nil {
 			return &projectJSONDecoder{validationErr: readErr}
 		}
-		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: requireSingleJSONObject(body)}
+		return &projectJSONDecoder{decoder: json.NewDecoder(bytes.NewReader(body)), validationErr: validateFormationBody(body)}
 	}
 	return goahttp.RequestDecoder(r)
+}
+
+// formationBodyKeys are the keys a formation PUT body may carry. The server-managed ones are
+// accepted and ignored so that a client can send back the record it fetched.
+var formationBodyKeys = map[string]bool{
+	"software_license": true, "specification_license": true, "documentation_license": true,
+	"data_license": true, "contribution_agreement_needed": true, "contribution_agreement_url": true,
+	"governance_document_url": true, "has_repositories": true,
+	"uid": true, "created_at": true, "updated_at": true,
+}
+
+// validateFormationBody checks the body is a single JSON object with only known keys. The PUT
+// is a full replace, so a misspelled key would otherwise clear the field it was meant to set.
+// An empty body returns io.EOF unchanged, which Goa reports as a missing payload.
+func validateFormationBody(body []byte) error {
+	if err := requireSingleJSONObject(body); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return err
+	}
+	for key := range fields {
+		if !formationBodyKeys[key] {
+			return fmt.Errorf("formation payload has an unknown field %q", key)
+		}
+	}
+	return nil
 }
 
 // requireSingleJSONObject checks that body is one JSON object with nothing after it. Decode reads
 // only the first value and accepts null, so without this a body such as `null` or `null {}` would
 // become an empty full-replace payload and, with a matching If-Match, clear the whole record.
-// An empty body returns io.EOF unchanged, which Goa reports as a missing payload.
+// An empty body returns io.EOF unchanged.
 func requireSingleJSONObject(body []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	var value json.RawMessage
