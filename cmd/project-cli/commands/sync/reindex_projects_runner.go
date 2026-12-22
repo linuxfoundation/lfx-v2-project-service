@@ -5,6 +5,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -35,6 +36,8 @@ type projectRecordRepo interface {
 	GetProjectBase(ctx context.Context, projectUID string) (*models.ProjectBase, error)
 	ListAllProjectsBase(ctx context.Context) ([]*models.ProjectBase, error)
 	GetProjectSettings(ctx context.Context, projectUID string) (*models.ProjectSettings, error)
+	GetProjectFormation(ctx context.Context, projectUID string) (*models.ProjectFormation, uint64, error)
+	ListAllProjectFormations(ctx context.Context) ([]*models.ProjectFormation, error)
 }
 
 type reindexProjectsRunner struct {
@@ -92,23 +95,28 @@ func (r *reindexProjectsRunner) run(ctx context.Context, projectUID string) erro
 		bases = kept
 	}
 
+	formations, err := r.formationRecords(ctx, projectUID)
+	if err != nil {
+		return err
+	}
+
 	missing := map[string]osdiff.Missing{}
 	// --force is only accepted alongside an explicit --project-uid (enforced at
 	// flag parse time in reindex_projects.go), so it never widens the diff skip
 	// beyond the single named project.
 	if r.all || r.force {
 		for _, base := range bases {
-			missing[base.UID] = osdiff.Missing{Project: true, Settings: true}
+			_, hasFormation := formations[base.UID]
+			missing[base.UID] = osdiff.Missing{Project: true, Settings: true, Formation: hasFormation}
 		}
 	} else {
-		var err error
-		missing, err = osdiff.Diff(ctx, r.openSearch, bases)
+		missing, err = osdiff.Diff(ctx, r.openSearch, bases, formations)
 		if err != nil {
 			return fmt.Errorf("diff opensearch: %w", err)
 		}
 	}
 
-	missingProject, missingSettings := 0, 0
+	missingProject, missingSettings, missingFormation := 0, 0, 0
 	for _, m := range missing {
 		if m.Project {
 			missingProject++
@@ -116,12 +124,16 @@ func (r *reindexProjectsRunner) run(ctx context.Context, projectUID string) erro
 		if m.Settings {
 			missingSettings++
 		}
+		if m.Formation {
+			missingFormation++
+		}
 	}
 	slog.InfoContext(ctx, "reindex-projects scan complete",
 		"total_projects", len(bases),
 		"excluded_root_projects", excludedRoot,
 		"missing_project_docs", missingProject,
 		"missing_settings_docs", missingSettings,
+		"missing_formation_docs", missingFormation,
 	)
 
 	r.stats.Total = len(bases)
@@ -162,7 +174,7 @@ func (r *reindexProjectsRunner) run(ctx context.Context, projectUID string) erro
 			continue
 		}
 		g.Go(func() error {
-			err := r.reindexProject(gCtx, base, m)
+			err := r.reindexProject(gCtx, base, m, formations[base.UID])
 
 			statsMu.Lock()
 			if err != nil {
@@ -210,6 +222,32 @@ func (r *reindexProjectsRunner) run(ctx context.Context, projectUID string) erro
 	return g.Wait()
 }
 
+// formationRecords returns the formation records in scope, keyed by project UID. A
+// project with no record, or a deployment with no formation bucket, has no entry.
+func (r *reindexProjectsRunner) formationRecords(ctx context.Context, projectUID string) (map[string]*models.ProjectFormation, error) {
+	records := map[string]*models.ProjectFormation{}
+	if projectUID != "" {
+		record, _, err := r.repo.GetProjectFormation(ctx, projectUID)
+		switch {
+		case errors.Is(err, domain.ErrProjectFormationNotFound), errors.Is(err, domain.ErrServiceUnavailable):
+			return records, nil
+		case err != nil:
+			return nil, fmt.Errorf("get project formation %q: %w", projectUID, err)
+		}
+		records[projectUID] = record
+		return records, nil
+	}
+
+	all, err := r.repo.ListAllProjectFormations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list project formations: %w", err)
+	}
+	for _, record := range all {
+		records[record.UID] = record
+	}
+	return records, nil
+}
+
 // reindexRootAccess republishes only the FGA access message for the hidden ROOT
 // project. ROOT never gets indexer/search-index publishes (see run()), but
 // --include-access still needs to repair its FGA tuples, since ROOT exists
@@ -239,12 +277,13 @@ func (r *reindexProjectsRunner) accessMessage(base *models.ProjectBase, settings
 	return proj.ToFGAMessage()
 }
 
-func (r *reindexProjectsRunner) reindexProject(ctx context.Context, base *models.ProjectBase, m osdiff.Missing) error {
+func (r *reindexProjectsRunner) reindexProject(ctx context.Context, base *models.ProjectBase, m osdiff.Missing, formation *models.ProjectFormation) error {
 	if r.dryRun {
 		slog.InfoContext(ctx, "dry-run: would reindex project",
 			"project_uid", base.UID,
 			"missing_project", m.Project,
 			"missing_settings", m.Settings,
+			"missing_formation", m.Formation,
 			"include_access", r.includeAccess,
 		)
 		return nil
@@ -274,6 +313,17 @@ func (r *reindexProjectsRunner) reindexProject(ctx context.Context, base *models
 				IndexingConfig: base.IndexingConfig(),
 			}
 			return r.publisher.SendIndexerMessage(ctx, constants.IndexProjectSubject, msg)
+		})
+	}
+
+	if m.Formation && formation != nil {
+		g.Go(func() error {
+			msg := indexerTypes.IndexerMessageEnvelope{
+				Action:         action,
+				Data:           formation.Indexed(),
+				IndexingConfig: formation.IndexingConfig(base.UID),
+			}
+			return r.publisher.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, msg)
 		})
 	}
 

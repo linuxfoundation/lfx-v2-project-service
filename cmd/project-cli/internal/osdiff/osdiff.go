@@ -27,11 +27,12 @@ const idChunkSize = 1000
 // Document types in the resources index. The type is the indexer subject without
 // its "lfx.index." prefix, and a document's _id is "<type>:<uid>".
 const (
-	TypeProject         = "project"
-	TypeProjectSettings = "project_settings"
-	TypeProjectLink     = "project_link"
-	TypeProjectFolder   = "project_folder"
-	TypeProjectDocument = "project_document"
+	TypeProject          = "project"
+	TypeProjectSettings  = "project_settings"
+	TypeProjectLink      = "project_link"
+	TypeProjectFolder    = "project_folder"
+	TypeProjectDocument  = "project_document"
+	TypeProjectFormation = "project_formation"
 )
 
 // Doc names one search document the index is expected to hold.
@@ -71,24 +72,29 @@ func MissingDocs(ctx context.Context, client *opensearchgo.Client, docs []Doc) (
 	return missing, nil
 }
 
-// Missing records, for one project, whether its "project" and "project_settings"
-// documents are absent. The two are resolved independently since a project can be
-// missing one without the other.
+// Missing records, for one project, which of its "project", "project_settings" and
+// "project_formation" documents are absent. Each is resolved independently since a
+// project can be missing one without the others.
 type Missing struct {
-	Project  bool
-	Settings bool
+	Project   bool
+	Settings  bool
+	Formation bool
 }
 
-// Any reports whether either document is absent.
-func (m Missing) Any() bool { return m.Project || m.Settings }
+// Any reports whether any document is absent.
+func (m Missing) Any() bool { return m.Project || m.Settings || m.Formation }
 
-// Diff resolves, for every project UID, whether its project and project_settings
-// documents exist in the resources index.
-func Diff(ctx context.Context, client *opensearchgo.Client, bases []*models.ProjectBase) (map[string]Missing, error) {
-	docs := make([]Doc, 0, 2*len(bases))
+// Diff resolves, for every project UID, whether its documents exist in the resources
+// index. A project has a formation record only once one is written, so a formation
+// document is expected only for the UIDs in formations.
+func Diff(ctx context.Context, client *opensearchgo.Client, bases []*models.ProjectBase, formations map[string]*models.ProjectFormation) (map[string]Missing, error) {
+	docs := make([]Doc, 0, 2*len(bases)+len(formations))
 	missing := make(map[string]Missing, len(bases))
 	for _, base := range bases {
 		docs = append(docs, Doc{TypeProject, base.UID}, Doc{TypeProjectSettings, base.UID})
+		if _, ok := formations[base.UID]; ok {
+			docs = append(docs, Doc{TypeProjectFormation, base.UID})
+		}
 		missing[base.UID] = Missing{}
 	}
 
@@ -103,6 +109,8 @@ func Diff(ctx context.Context, client *opensearchgo.Client, bases []*models.Proj
 			m.Project = true
 		case TypeProjectSettings:
 			m.Settings = true
+		case TypeProjectFormation:
+			m.Formation = true
 		}
 		missing[doc.UID] = m
 	}

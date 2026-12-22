@@ -15,9 +15,10 @@ import (
 
 // Finding kinds reported by inspect orphans.
 const (
-	kindOrphanLink     = "orphan_link"
-	kindOrphanFolder   = "orphan_folder"
-	kindOrphanDocument = "orphan_document"
+	kindOrphanLink      = "orphan_link"
+	kindOrphanFolder    = "orphan_folder"
+	kindOrphanDocument  = "orphan_document"
+	kindOrphanFormation = "orphan_formation"
 )
 
 // orphanRepo is the slice of the repository the orphan scan reads.
@@ -26,6 +27,7 @@ type orphanRepo interface {
 	ListFolders(ctx context.Context, projectUID string) ([]*models.ProjectFolder, error)
 	ListAllLinks(ctx context.Context, projectUID string) ([]*models.ProjectLink, error)
 	ListAllDocuments(ctx context.Context, projectUID string) ([]*models.ProjectDocument, error)
+	ListAllProjectFormations(ctx context.Context) ([]*models.ProjectFormation, error)
 }
 
 type orphansSubcommand struct{}
@@ -33,7 +35,7 @@ type orphansSubcommand struct{}
 func (s *orphansSubcommand) Name() string { return "orphans" }
 
 func (s *orphansSubcommand) Help() string {
-	return "list links, folders and documents whose project no longer exists"
+	return "list formation records, links, folders and documents whose project no longer exists"
 }
 
 func (s *orphansSubcommand) Run(ctx context.Context, rc commands.RunContext) error {
@@ -56,15 +58,16 @@ func (s *orphansSubcommand) Run(ctx context.Context, rc commands.RunContext) err
 
 type orphansReport struct {
 	reportStatus
-	Projects  int            `json:"projects"`
-	Links     int            `json:"links"`
-	Folders   int            `json:"folders"`
-	Documents int            `json:"documents"`
-	Counts    map[string]int `json:"counts"`
-	Findings  []finding      `json:"findings"`
+	Projects   int            `json:"projects"`
+	Formations int            `json:"formations"`
+	Links      int            `json:"links"`
+	Folders    int            `json:"folders"`
+	Documents  int            `json:"documents"`
+	Counts     map[string]int `json:"counts"`
+	Findings   []finding      `json:"findings"`
 }
 
-// runOrphans lists the child records that reference a project missing from the
+// runOrphans lists the formation and child records that reference a project missing from the
 // projects bucket. admin-delete-project leaves children behind on purpose, so
 // these accumulate.
 func runOrphans(ctx context.Context, repo orphanRepo, out io.Writer) error {
@@ -81,6 +84,11 @@ func runOrphans(ctx context.Context, repo orphanRepo, out io.Writer) error {
 		return fmt.Errorf("list documents: %w", err)
 	}
 
+	formations, err := repo.ListAllProjectFormations(ctx)
+	if err != nil {
+		return fmt.Errorf("list project formations: %w", err)
+	}
+
 	// The projects are read last: one created after the children were listed can
 	// only be missed here, never reported as an orphan.
 	bases, err := repo.ListAllProjectsBase(ctx)
@@ -92,7 +100,7 @@ func runOrphans(ctx context.Context, repo orphanRepo, out io.Writer) error {
 		live[base.UID] = struct{}{}
 	}
 
-	report := &orphansReport{Projects: len(bases), Links: len(links), Folders: len(folders), Documents: len(documents), Counts: map[string]int{}, Findings: []finding{}}
+	report := &orphansReport{Projects: len(bases), Formations: len(formations), Links: len(links), Folders: len(folders), Documents: len(documents), Counts: map[string]int{}, Findings: []finding{}}
 	add := func(kind, uid, projectUID, name string) {
 		if _, ok := live[projectUID]; ok {
 			return
@@ -113,8 +121,20 @@ func runOrphans(ctx context.Context, repo orphanRepo, out io.Writer) error {
 	for _, doc := range documents {
 		add(kindOrphanDocument, doc.UID, doc.ProjectUID, doc.Name)
 	}
+	// A formation record has no name, and shares its UID with its project.
+	for _, formation := range formations {
+		if _, ok := live[formation.UID]; ok {
+			continue
+		}
+		report.Findings = append(report.Findings, finding{
+			Kind:   kindOrphanFormation,
+			UID:    formation.UID,
+			Detail: fmt.Sprintf("project %q not found", formation.UID),
+		})
+		report.Counts[kindOrphanFormation]++
+	}
 	sortFindings(report.Findings)
 
 	report.reportStatus = statusFor(len(report.Findings))
-	return finishReport(ctx, "inspect orphans", out, report, len(report.Findings), fmt.Sprintf("%d projects, %d links, %d folders, %d documents", report.Projects, report.Links, report.Folders, report.Documents))
+	return finishReport(ctx, "inspect orphans", out, report, len(report.Findings), fmt.Sprintf("%d projects, %d formations, %d links, %d folders, %d documents", report.Projects, report.Formations, report.Links, report.Folders, report.Documents))
 }

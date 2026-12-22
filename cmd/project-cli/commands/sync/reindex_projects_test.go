@@ -25,6 +25,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-project-service/cmd/project-cli/commands"
 	"github.com/linuxfoundation/lfx-v2-project-service/cmd/project-cli/internal/osdiff"
+	"github.com/linuxfoundation/lfx-v2-project-service/internal/domain"
 	domainmocks "github.com/linuxfoundation/lfx-v2-project-service/internal/domain/mocks"
 	"github.com/linuxfoundation/lfx-v2-project-service/internal/domain/models"
 	"github.com/linuxfoundation/lfx-v2-project-service/pkg/constants"
@@ -116,6 +117,7 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 	tests := []struct {
 		name          string
 		missing       osdiff.Missing
+		formation     *models.ProjectFormation
 		all           bool
 		force         bool
 		includeAccess bool
@@ -142,6 +144,20 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 				m.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSettingsSubject,
 					mock.MatchedBy(settingsEnvelopeMatcher(indexerConstants.ActionCreated, base, settings))).
 					Return(nil).Once()
+			},
+		},
+		{
+			name:      "missing formation only publishes the indexed copy",
+			missing:   osdiff.Missing{Formation: true},
+			formation: &models.ProjectFormation{UID: base.UID},
+			setupMock: func(m *domainmocks.MockMessageBuilder) {
+				record := &models.ProjectFormation{UID: base.UID}
+				m.On("SendIndexerMessage", mock.Anything, constants.IndexProjectFormationSubject,
+					indexerTypes.IndexerMessageEnvelope{
+						Action:         indexerConstants.ActionCreated,
+						Data:           record.Indexed(),
+						IndexingConfig: record.IndexingConfig(base.UID),
+					}).Return(nil).Once()
 			},
 		},
 		{
@@ -248,7 +264,7 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 				includeAccess:   tt.includeAccess,
 				keepDirectUsers: tt.keepDirect,
 			}
-			err := r.reindexProject(context.Background(), base, tt.missing)
+			err := r.reindexProject(context.Background(), base, tt.missing, tt.formation)
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {
@@ -269,6 +285,30 @@ type fakeProjectRecordRepo struct {
 	listErr       error
 	baseErr       error
 	settingsErr   error
+	formations    map[string]*models.ProjectFormation
+	formationErr  error
+}
+
+func (f *fakeProjectRecordRepo) GetProjectFormation(_ context.Context, projectUID string) (*models.ProjectFormation, uint64, error) {
+	if f.formationErr != nil {
+		return nil, 0, f.formationErr
+	}
+	record, ok := f.formations[projectUID]
+	if !ok {
+		return nil, 0, domain.ErrProjectFormationNotFound
+	}
+	return record, 1, nil
+}
+
+func (f *fakeProjectRecordRepo) ListAllProjectFormations(context.Context) ([]*models.ProjectFormation, error) {
+	if f.formationErr != nil {
+		return nil, f.formationErr
+	}
+	records := []*models.ProjectFormation{}
+	for _, record := range f.formations {
+		records = append(records, record)
+	}
+	return records, nil
 }
 
 func (f *fakeProjectRecordRepo) GetProjectBase(_ context.Context, projectUID string) (*models.ProjectBase, error) {
@@ -826,4 +866,41 @@ func TestReindexProjectsRunner_accessMessage(t *testing.T) {
 		keepData.ExcludeRelations = nil
 		assert.Equal(t, plainData, keepData)
 	})
+}
+
+func TestReindexProjectsRunner_formationRecords(t *testing.T) {
+	const uid = "00000000-0000-0000-0000-000000000001"
+	record := &models.ProjectFormation{UID: uid}
+	records := map[string]*models.ProjectFormation{uid: record}
+
+	tests := []struct {
+		name       string
+		repo       *fakeProjectRecordRepo
+		projectUID string
+		want       map[string]*models.ProjectFormation
+		wantErr    string
+	}{
+		{name: "full scan keys records by project", repo: &fakeProjectRecordRepo{formations: records}, want: records},
+		{name: "single project with a record", repo: &fakeProjectRecordRepo{formations: records}, projectUID: uid, want: records},
+		{name: "single project without a record", repo: &fakeProjectRecordRepo{}, projectUID: uid, want: map[string]*models.ProjectFormation{}},
+		{name: "single project without a bucket", repo: &fakeProjectRecordRepo{formationErr: domain.ErrServiceUnavailable}, projectUID: uid, want: map[string]*models.ProjectFormation{}},
+		{name: "single read failure", repo: &fakeProjectRecordRepo{formationErr: domain.ErrInternal}, projectUID: uid, wantErr: "get project formation"},
+		{name: "list failure", repo: &fakeProjectRecordRepo{formationErr: domain.ErrInternal}, wantErr: "list project formations"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := &reindexProjectsRunner{repo: tt.repo}
+
+			got, err := r.formationRecords(context.Background(), tt.projectUID)
+
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

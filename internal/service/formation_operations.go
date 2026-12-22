@@ -199,16 +199,9 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 		}
 	}
 
-	// Search filters match exact values, and an unset has_repositories means true, so the
-	// indexed copy carries true; the stored record and the API keep it unset.
-	indexed := *formation
-	if indexed.HasRepositories == nil {
-		hasRepositories := true
-		indexed.HasRepositories = &hasRepositories
-	}
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         action,
-		Data:           indexed,
+		Data:           formation.Indexed(),
 		IndexingConfig: formation.IndexingConfig(payload.UID),
 	}
 	if err := s.Publisher.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, msg); err != nil {

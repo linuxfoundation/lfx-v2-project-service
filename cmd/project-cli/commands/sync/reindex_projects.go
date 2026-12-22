@@ -22,7 +22,7 @@ type reindexProjectsSubcommand struct{}
 func (s *reindexProjectsSubcommand) Name() string { return "reindex-projects" }
 
 func (s *reindexProjectsSubcommand) Help() string {
-	return "diff project/project_settings OpenSearch documents against KV and republish missing indexer messages"
+	return "diff project, project_settings and project_formation OpenSearch documents against KV and republish missing indexer messages"
 }
 
 func (s *reindexProjectsSubcommand) Run(ctx context.Context, rc commands.RunContext) error {

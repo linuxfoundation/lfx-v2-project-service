@@ -19,8 +19,8 @@ import (
 	"github.com/linuxfoundation/lfx-v2-project-service/pkg/constants"
 )
 
-// Resources the drift check can cover. "project" covers the project and
-// project_settings documents.
+// Resources the drift check can cover. "project" covers the project,
+// project_settings and project_formation documents.
 const (
 	driftProject  = "project"
 	driftLink     = "link"
@@ -36,6 +36,7 @@ type driftRepo interface {
 	ListAllLinks(ctx context.Context, projectUID string) ([]*models.ProjectLink, error)
 	ListFolders(ctx context.Context, projectUID string) ([]*models.ProjectFolder, error)
 	ListAllDocuments(ctx context.Context, projectUID string) ([]*models.ProjectDocument, error)
+	ListAllProjectFormations(ctx context.Context) ([]*models.ProjectFormation, error)
 }
 
 type indexDriftSubcommand struct{}
@@ -43,7 +44,7 @@ type indexDriftSubcommand struct{}
 func (s *indexDriftSubcommand) Name() string { return "index-drift" }
 
 func (s *indexDriftSubcommand) Help() string {
-	return "list project, link, folder and document records whose OpenSearch document is missing"
+	return "list project, formation, link, folder and document records whose OpenSearch document is missing"
 }
 
 func (s *indexDriftSubcommand) Run(ctx context.Context, rc commands.RunContext) error {
@@ -118,11 +119,24 @@ func runIndexDrift(ctx context.Context, repo driftRepo, client *opensearchgo.Cli
 		if err != nil {
 			return fmt.Errorf("list project bases: %w", err)
 		}
+		formations, err := repo.ListAllProjectFormations(ctx)
+		if err != nil {
+			return fmt.Errorf("list project formations: %w", err)
+		}
+		hasFormation := make(map[string]bool, len(formations))
+		for _, formation := range formations {
+			hasFormation[formation.UID] = true
+		}
 		for _, base := range bases {
 			if base.Slug == constants.RootProjectSlug {
 				continue
 			}
-			for _, docType := range []string{osdiff.TypeProject, osdiff.TypeProjectSettings} {
+			docTypes := []string{osdiff.TypeProject, osdiff.TypeProjectSettings}
+			// A record whose project is gone is left to inspect orphans.
+			if hasFormation[base.UID] {
+				docTypes = append(docTypes, osdiff.TypeProjectFormation)
+			}
+			for _, docType := range docTypes {
 				expected = append(expected, expectedDoc{
 					Doc:    osdiff.Doc{Type: docType, UID: base.UID},
 					slug:   base.Slug,

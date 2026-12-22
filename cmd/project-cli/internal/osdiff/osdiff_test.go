@@ -142,10 +142,12 @@ func Test_existingIDs(t *testing.T) {
 
 func TestDiff(t *testing.T) {
 	tests := []struct {
-		name   string
-		bases  []*models.ProjectBase
-		hitIDs []string
-		want   map[string]Missing
+		name  string
+		bases []*models.ProjectBase
+		// formations is the records that exist, by project UID.
+		formations map[string]*models.ProjectFormation
+		hitIDs     []string
+		want       map[string]Missing
 	}{
 		{
 			name: "both docs present",
@@ -198,11 +200,31 @@ func TestDiff(t *testing.T) {
 				"00000000-0000-0000-0000-000000000005": {Project: false, Settings: false},
 			},
 		},
+		{
+			name: "a formation document is expected only for a project with a record",
+			bases: []*models.ProjectBase{
+				{UID: "00000000-0000-0000-0000-000000000006"},
+				{UID: "00000000-0000-0000-0000-000000000007"},
+			},
+			formations: map[string]*models.ProjectFormation{
+				"00000000-0000-0000-0000-000000000006": {UID: "00000000-0000-0000-0000-000000000006"},
+			},
+			hitIDs: []string{
+				"project:00000000-0000-0000-0000-000000000006",
+				"project_settings:00000000-0000-0000-0000-000000000006",
+				"project:00000000-0000-0000-0000-000000000007",
+				"project_settings:00000000-0000-0000-0000-000000000007",
+			},
+			want: map[string]Missing{
+				"00000000-0000-0000-0000-000000000006": {Formation: true},
+				"00000000-0000-0000-0000-000000000007": {},
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Diff(context.Background(), newFakeOpenSearchClient(t, tt.hitIDs), tt.bases)
+			got, err := Diff(context.Background(), newFakeOpenSearchClient(t, tt.hitIDs), tt.bases, tt.formations)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
