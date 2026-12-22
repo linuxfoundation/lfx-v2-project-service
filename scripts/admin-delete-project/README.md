@@ -310,9 +310,9 @@ nats pub lfx.index.project_settings "{\"action\":\"upserted\",\"data\":$SETTINGS
 
 The formation search document carries its own access settings, so do not publish
 it by hand. Once the base record, the formation record and the FGA tuples are
-restored, let the API republish it: `GET /projects/<uid>/formation`, then `PUT`
-the returned body back with the returned `ETag` as `If-Match`. This also updates
-the record's `updated_at`.
+restored, the `sync reindex-projects --project-uid <uid> --force --include-access --update`
+command from the FGA rollback above republishes it from the restored record,
+without writing to it.
 
 Verify with:
 

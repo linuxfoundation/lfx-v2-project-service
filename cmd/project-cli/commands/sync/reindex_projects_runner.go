@@ -174,7 +174,7 @@ func (r *reindexProjectsRunner) run(ctx context.Context, projectUID string) erro
 			continue
 		}
 		g.Go(func() error {
-			err := r.reindexProject(gCtx, base, m, formations[base.UID])
+			err := r.reindexProject(gCtx, base, m)
 
 			statsMu.Lock()
 			if err != nil {
@@ -277,7 +277,7 @@ func (r *reindexProjectsRunner) accessMessage(base *models.ProjectBase, settings
 	return proj.ToFGAMessage()
 }
 
-func (r *reindexProjectsRunner) reindexProject(ctx context.Context, base *models.ProjectBase, m osdiff.Missing, formation *models.ProjectFormation) error {
+func (r *reindexProjectsRunner) reindexProject(ctx context.Context, base *models.ProjectBase, m osdiff.Missing) error {
 	if r.dryRun {
 		slog.InfoContext(ctx, "dry-run: would reindex project",
 			"project_uid", base.UID,
@@ -316,8 +316,17 @@ func (r *reindexProjectsRunner) reindexProject(ctx context.Context, base *models
 		})
 	}
 
-	if m.Formation && formation != nil {
+	// The record is read again, as settings are, so a long run does not publish an older
+	// copy than the one stored, or restore the document of a record deleted since the scan.
+	if m.Formation {
 		g.Go(func() error {
+			formation, _, err := r.repo.GetProjectFormation(ctx, base.UID)
+			if errors.Is(err, domain.ErrProjectFormationNotFound) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("get project formation %q: %w", base.UID, err)
+			}
 			msg := indexerTypes.IndexerMessageEnvelope{
 				Action:         action,
 				Data:           formation.Indexed(),

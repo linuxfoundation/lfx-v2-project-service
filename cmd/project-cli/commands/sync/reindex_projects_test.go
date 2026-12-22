@@ -118,6 +118,7 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 		name          string
 		missing       osdiff.Missing
 		formation     *models.ProjectFormation
+		formationErr  error
 		all           bool
 		force         bool
 		includeAccess bool
@@ -159,6 +160,18 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 						IndexingConfig: record.IndexingConfig(base.UID),
 					}).Return(nil).Once()
 			},
+		},
+		{
+			name:      "a formation record deleted since the scan is not republished",
+			missing:   osdiff.Missing{Formation: true},
+			setupMock: func(*domainmocks.MockMessageBuilder) {},
+		},
+		{
+			name:         "a formation read failure fails the project",
+			missing:      osdiff.Missing{Formation: true},
+			formationErr: domain.ErrInternal,
+			setupMock:    func(*domainmocks.MockMessageBuilder) {},
+			wantErr:      true,
 		},
 		{
 			name:          "missing both plus access",
@@ -257,6 +270,8 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 				repo: &fakeProjectRecordRepo{
 					settingsByUID: map[string]*models.ProjectSettings{base.UID: settings},
 					settingsErr:   tt.settingsErr,
+					formations:    formationsByUID(tt.formation),
+					formationErr:  tt.formationErr,
 				},
 				publisher:       publisher,
 				all:             tt.all,
@@ -264,7 +279,7 @@ func TestReindexProjectsRunner_reindexProject(t *testing.T) {
 				includeAccess:   tt.includeAccess,
 				keepDirectUsers: tt.keepDirect,
 			}
-			err := r.reindexProject(context.Background(), base, tt.missing, tt.formation)
+			err := r.reindexProject(context.Background(), base, tt.missing)
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {
@@ -334,6 +349,31 @@ func (f *fakeProjectRecordRepo) GetProjectSettings(_ context.Context, projectUID
 		return nil, f.settingsErr
 	}
 	return f.settingsByUID[projectUID], nil
+}
+
+// formationsByUID keys the record by its project, or returns none for a nil record.
+func formationsByUID(record *models.ProjectFormation) map[string]*models.ProjectFormation {
+	if record == nil {
+		return nil
+	}
+	return map[string]*models.ProjectFormation{record.UID: record}
+}
+
+// publishedFormationActions returns the action of each formation publish by project UID.
+func publishedFormationActions(t *testing.T, publisher *domainmocks.MockMessageBuilder) map[string]indexerConstants.MessageAction {
+	t.Helper()
+	actions := map[string]indexerConstants.MessageAction{}
+	for _, call := range publisher.Calls {
+		if call.Method != "SendIndexerMessage" || call.Arguments.String(1) != constants.IndexProjectFormationSubject {
+			continue
+		}
+		msg, ok := call.Arguments.Get(2).(indexerTypes.IndexerMessageEnvelope)
+		require.True(t, ok)
+		record, ok := msg.Data.(models.ProjectFormation)
+		require.True(t, ok)
+		actions[record.UID] = msg.Action
+	}
+	return actions
 }
 
 // publishedProjectUIDs extracts the project UIDs the publisher was called
@@ -451,6 +491,9 @@ func TestReindexProjectsRunner_run(t *testing.T) {
 		wantExcludedUIDs map[string]bool
 		wantQueriedHas   []string
 		wantQueriedNot   []string
+		formations       map[string]*models.ProjectFormation
+		formationErr     error
+		wantFormations   map[string]indexerConstants.MessageAction
 	}{
 		{
 			name: "full scan excludes ROOT",
@@ -604,6 +647,43 @@ func TestReindexProjectsRunner_run(t *testing.T) {
 			wantUpdated: 1,
 		},
 		{
+			name:           "all scan republishes only the formation records that exist",
+			all:            true,
+			bases:          []*models.ProjectBase{newBase(alphaUID, "alpha-project"), newBase(betaUID, "beta-project")},
+			formations:     formationsByUID(&models.ProjectFormation{UID: alphaUID}),
+			wantUIDs:       map[string]bool{alphaUID: true, betaUID: true},
+			wantTotal:      2,
+			wantUpdated:    2,
+			wantFormations: map[string]indexerConstants.MessageAction{alphaUID: indexerConstants.ActionUpdated},
+		},
+		{
+			name:       "force republishes the formation record of the named project",
+			projectUID: alphaUID,
+			force:      true,
+			baseByUID:  map[string]*models.ProjectBase{alphaUID: newBase(alphaUID, "alpha-project")},
+			formations: formationsByUID(&models.ProjectFormation{UID: alphaUID}),
+			wantUIDs:   map[string]bool{alphaUID: true},
+			wantTotal:  1, wantUpdated: 1,
+			wantFormations: map[string]indexerConstants.MessageAction{alphaUID: indexerConstants.ActionUpdated},
+		},
+		{
+			name:             "diff scan republishes a missing formation document on its own",
+			bases:            []*models.ProjectBase{newBase(alphaUID, "alpha-project")},
+			formations:       formationsByUID(&models.ProjectFormation{UID: alphaUID}),
+			openSearchHitIDs: []string{"project:" + alphaUID, "project_settings:" + alphaUID},
+			wantUIDs:         map[string]bool{},
+			wantTotal:        1,
+			wantUpdated:      1,
+			wantFormations:   map[string]indexerConstants.MessageAction{alphaUID: indexerConstants.ActionCreated},
+			wantQueriedHas:   []string{"project_formation:" + alphaUID},
+		},
+		{
+			name:         "formation listing error propagates",
+			all:          true,
+			formationErr: domain.ErrInternal,
+			wantErr:      "list project formations",
+		},
+		{
 			name:    "ListAllProjectsBase error propagates",
 			all:     true,
 			listErr: fmt.Errorf("kv unavailable"),
@@ -632,6 +712,8 @@ func TestReindexProjectsRunner_run(t *testing.T) {
 				listErr:       tt.listErr,
 				baseErr:       tt.baseErr,
 				settingsErr:   tt.settingsErr,
+				formations:    tt.formations,
+				formationErr:  tt.formationErr,
 			}
 			publisher := &domainmocks.MockMessageBuilder{}
 			publisher.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
@@ -664,6 +746,9 @@ func TestReindexProjectsRunner_run(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantUIDs, publishedProjectUIDs(t, publisher))
+			if tt.wantFormations != nil {
+				assert.Equal(t, tt.wantFormations, publishedFormationActions(t, publisher))
+			}
 			assert.Equal(t, tt.wantTotal, r.stats.Total)
 			assert.Equal(t, tt.wantUpdated, r.stats.Updated)
 			assert.Equal(t, tt.wantFailed, r.stats.Failed)

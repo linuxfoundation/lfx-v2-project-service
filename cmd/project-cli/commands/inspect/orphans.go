@@ -69,7 +69,7 @@ type orphansReport struct {
 
 // runOrphans lists the formation and child records that reference a project missing from the
 // projects bucket. admin-delete-project leaves children behind on purpose, so
-// these accumulate.
+// those accumulate; it removes the formation record itself.
 func runOrphans(ctx context.Context, repo orphanRepo, out io.Writer) error {
 	links, err := repo.ListAllLinks(ctx, "")
 	if err != nil {

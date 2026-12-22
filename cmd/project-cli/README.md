@@ -283,7 +283,7 @@ This is a live scan, not a transactional snapshot. Reads can overlap creates, re
 
 #### `inspect orphans`
 
-Lists formation records, links, folders and documents whose project no longer exists (`orphan_formation`, `orphan_link`, `orphan_folder`, `orphan_document`). `admin-delete-project` leaves these behind on purpose, so they accumulate.
+Lists formation records, links, folders and documents whose project no longer exists (`orphan_formation`, `orphan_link`, `orphan_folder`, `orphan_document`). `admin-delete-project` leaves links, folders and documents behind on purpose (unless `--cascade-children` is passed), so they accumulate. It deletes the formation record, so an `orphan_formation` means that cleanup failed or raced a write.
 
 #### `inspect index-drift`
 
@@ -297,7 +297,7 @@ go run ./cmd/project-cli inspect index-drift --resource=link,folder,document
 
 #### `inspect settings-access`
 
-Compares each project's direct OpenFGA tuples with what its settings call for: the `writer`, `auditor`, `meeting_coordinator`, `executive_director` and `mentorship_program_admin` rosters, plus the `parent` tuple. The expectation comes from the same message builder that `sync reindex-projects --include-access` publishes, so an email-only user, who has no username and no tuple, is not reported. Findings are `access_missing`, `access_unexpected` and `access_conditioned` with a count per relation and no usernames, plus `missing_settings` and `access_read_error`. To repair a project, run `sync reindex-projects --project-uid <uid> --force --include-access` (or `--all --include-access` for the fleet). Without `--all` or `--force`, reindex-projects skips a project whose OpenSearch documents both exist, and `--keep-direct-users` leaves `access_unexpected` tuples in place. It needs `NATS_URL`, `OPENFGA_API_URL` and `OPENFGA_STORE_ID`, and takes `--concurrency` (default 20, at most 100). Global team grants are checked by `sync verify-global-grants`.
+Compares each project's direct OpenFGA tuples with what its settings call for: the `writer`, `auditor`, `meeting_coordinator`, `executive_director` and `mentorship_program_admin` rosters, plus the `parent` tuple. The expectation comes from the same message builder that `sync reindex-projects --include-access` publishes, so an email-only user, who has no username and no tuple, is not reported. Findings are `access_missing`, `access_unexpected` and `access_conditioned` with a count per relation and no usernames, plus `missing_settings` and `access_read_error`. To repair a project, run `sync reindex-projects --project-uid <uid> --force --include-access` (or `--all --include-access` for the fleet). Without `--all` or `--force`, reindex-projects skips a project whose OpenSearch documents all exist, and `--keep-direct-users` leaves `access_unexpected` tuples in place. It needs `NATS_URL`, `OPENFGA_API_URL` and `OPENFGA_STORE_ID`, and takes `--concurrency` (default 20, at most 100). Global team grants are checked by `sync verify-global-grants`.
 
 #### `inspect children`
 
