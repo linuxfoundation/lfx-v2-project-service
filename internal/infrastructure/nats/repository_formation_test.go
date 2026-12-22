@@ -172,3 +172,57 @@ func TestNatsRepository_DeleteProjectFormation(t *testing.T) {
 		assert.False(t, deleted)
 	})
 }
+
+func TestNatsRepository_MissingFormationBucket(t *testing.T) {
+	formation := &models.ProjectFormation{UID: "proj-1"}
+	lookupFailing := func(err error) *NatsRepository {
+		return &NatsRepository{openProjectFormation: func(context.Context) (INatsKeyValue, error) { return nil, err }}
+	}
+
+	t.Run("reads and writes are unavailable and there is nothing to delete", func(t *testing.T) {
+		repo := lookupFailing(jetstream.ErrBucketNotFound)
+
+		_, _, err := repo.GetProjectFormation(context.Background(), "proj-1")
+		assert.Equal(t, domain.ErrServiceUnavailable, err)
+
+		assert.Equal(t, domain.ErrServiceUnavailable, repo.PutProjectFormation(context.Background(), formation, 0))
+		assert.Equal(t, domain.ErrServiceUnavailable, repo.PutProjectFormation(context.Background(), formation, 5))
+
+		deleted, err := repo.DeleteProjectFormation(context.Background(), "proj-1")
+		require.NoError(t, err)
+		assert.False(t, deleted)
+	})
+
+	t.Run("any other lookup failure is an internal error", func(t *testing.T) {
+		repo := lookupFailing(errors.New("request timed out"))
+
+		_, _, err := repo.GetProjectFormation(context.Background(), "proj-1")
+		assert.Equal(t, domain.ErrInternal, err)
+
+		deleted, err := repo.DeleteProjectFormation(context.Background(), "proj-1")
+		assert.Equal(t, domain.ErrInternal, err)
+		assert.False(t, deleted)
+	})
+
+	t.Run("a bucket created later is picked up and kept", func(t *testing.T) {
+		mockKV := &MockKeyValue{}
+		mockKV.On("Get", mock.Anything, "proj-1").Return(nil, jetstream.ErrKeyNotFound)
+		lookups := 0
+		repo := &NatsRepository{openProjectFormation: func(context.Context) (INatsKeyValue, error) {
+			lookups++
+			if lookups == 1 {
+				return nil, jetstream.ErrBucketNotFound
+			}
+			return mockKV, nil
+		}}
+
+		_, _, err := repo.GetProjectFormation(context.Background(), "proj-1")
+		assert.Equal(t, domain.ErrServiceUnavailable, err)
+
+		for range 2 {
+			_, _, err = repo.GetProjectFormation(context.Background(), "proj-1")
+			assert.Equal(t, domain.ErrProjectFormationNotFound, err)
+		}
+		assert.Equal(t, 2, lookups)
+	})
+}

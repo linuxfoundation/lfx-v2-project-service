@@ -39,19 +39,17 @@ func TestOpenRepository(t *testing.T) {
 	tests := []struct {
 		name          string
 		formationErr  error
-		opts          []OpenOption
 		wantErr       error
 		wantFormation bool
 	}{
 		{name: "opens the formation bucket", wantFormation: true},
-		{name: "a missing formation bucket fails by default", formationErr: jetstream.ErrBucketNotFound, wantErr: jetstream.ErrBucketNotFound},
-		{name: "a missing formation bucket is skipped when optional", formationErr: jetstream.ErrBucketNotFound, opts: []OpenOption{WithOptionalFormation()}},
-		{name: "any other error fails even when optional", formationErr: unavailable, opts: []OpenOption{WithOptionalFormation()}, wantErr: unavailable},
+		{name: "a missing formation bucket does not fail the open", formationErr: jetstream.ErrBucketNotFound},
+		{name: "any other formation bucket error fails", formationErr: unavailable, wantErr: unavailable},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo, err := OpenRepository(t.Context(), stubJetStream{formationErr: tt.formationErr}, tt.opts...)
+			repo, err := OpenRepository(t.Context(), stubJetStream{formationErr: tt.formationErr})
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)

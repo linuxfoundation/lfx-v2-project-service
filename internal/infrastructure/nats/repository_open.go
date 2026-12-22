@@ -7,33 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/linuxfoundation/lfx-v2-project-service/pkg/constants"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-// OpenOption adjusts how OpenRepository opens the stores.
-type OpenOption func(*openOptions)
-
-type openOptions struct {
-	optionalFormation bool
-}
-
-// WithOptionalFormation lets the repository open when the project-formation bucket has not
-// been provisioned yet, leaving ProjectFormation nil. Tools that never touch formation
-// records use it so they keep working against an environment that predates the bucket; the
-// API keeps the bucket mandatory.
-func WithOptionalFormation() OpenOption {
-	return func(o *openOptions) { o.optionalFormation = true }
-}
-
 // OpenRepository opens all NATS KV and object stores used by the project repository.
-func OpenRepository(ctx context.Context, js jetstream.JetStream, opts ...OpenOption) (*NatsRepository, error) {
-	var options openOptions
-	for _, opt := range opts {
-		opt(&options)
-	}
-
+// Every store is required except the project-formation bucket: while that one is not
+// provisioned, only formation reads and writes are unavailable.
+func OpenRepository(ctx context.Context, js jetstream.JetStream) (*NatsRepository, error) {
 	repo := &NatsRepository{}
 
 	projectsKV, err := js.KeyValue(ctx, constants.KVStoreNameProjects)
@@ -48,12 +31,20 @@ func OpenRepository(ctx context.Context, js jetstream.JetStream, opts ...OpenOpt
 	}
 	repo.ProjectSettings = projectSettingsKV
 
-	projectFormationKV, err := js.KeyValue(ctx, constants.KVStoreNameProjectFormation)
+	repo.openProjectFormation = func(ctx context.Context) (INatsKeyValue, error) {
+		kv, err := js.KeyValue(ctx, constants.KVStoreNameProjectFormation)
+		if err != nil {
+			return nil, err
+		}
+		return kv, nil
+	}
+	projectFormationKV, err := repo.openProjectFormation(ctx)
 	switch {
 	case err == nil:
 		repo.ProjectFormation = projectFormationKV
-	case options.optionalFormation && errors.Is(err, jetstream.ErrBucketNotFound):
-		// Leave ProjectFormation nil: the bucket is not provisioned in this environment.
+	case errors.Is(err, jetstream.ErrBucketNotFound):
+		slog.WarnContext(ctx, "project formation bucket not found, formation records are unavailable until it exists",
+			"bucket", constants.KVStoreNameProjectFormation)
 	default:
 		return nil, fmt.Errorf("open KV store %q: %w", constants.KVStoreNameProjectFormation, err)
 	}

@@ -75,6 +75,8 @@ Records are JSON, keyed by UID. Several buckets also hold index keys next to the
 | `project-documents-metadata` | `lookup/project-documents/<sha256(projectUID\|name)>` | document UID | Reserves the document name within the project |
 | `project-documents` object store | `<documentUID>` | file bytes | The file |
 
+The service starts without the `project-formation` bucket. Until it exists, the formation endpoints return 503 and project deletion has no formation record to remove.
+
 Three rules follow from this layout:
 
 - A link, folder or document UID from a caller must have the shape of a UID before it is used as a key (`domain.IsValidUID`, applied in `kvCollection.getForProject`), so index and reservation keys cannot be read by guessing. Project UIDs are validated as UUIDs at the HTTP and NATS boundaries.

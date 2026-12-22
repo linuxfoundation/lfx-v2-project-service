@@ -15,9 +15,36 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-func (s *NatsRepository) formations() kvCollection[models.ProjectFormation] {
+// formationKV returns the formation bucket, looking it up again if it was not there
+// before. While the bucket does not exist it returns domain.ErrServiceUnavailable.
+func (s *NatsRepository) formationKV(ctx context.Context) (INatsKeyValue, error) {
+	s.formationMu.Lock()
+	defer s.formationMu.Unlock()
+
+	if s.ProjectFormation != nil {
+		return s.ProjectFormation, nil
+	}
+	if s.openProjectFormation == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+
+	kv, err := s.openProjectFormation(ctx)
+	if err != nil {
+		if errors.Is(err, jetstream.ErrBucketNotFound) {
+			slog.WarnContext(ctx, "project formation bucket not found", constants.ErrKey, err)
+			return nil, domain.ErrServiceUnavailable
+		}
+		slog.ErrorContext(ctx, "error opening project formation KV store", constants.ErrKey, err)
+		return nil, domain.ErrInternal
+	}
+	s.ProjectFormation = kv
+
+	return kv, nil
+}
+
+func formations(kv INatsKeyValue) kvCollection[models.ProjectFormation] {
 	return kvCollection[models.ProjectFormation]{
-		kv:         s.ProjectFormation,
+		kv:         kv,
 		noun:       "project formation",
 		notFound:   domain.ErrProjectFormationNotFound,
 		projectUID: func(f *models.ProjectFormation) string { return f.UID },
@@ -27,7 +54,11 @@ func (s *NatsRepository) formations() kvCollection[models.ProjectFormation] {
 // GetProjectFormation gets a project's formation record along with its revision.
 // A project that has no record yet returns domain.ErrProjectFormationNotFound.
 func (s *NatsRepository) GetProjectFormation(ctx context.Context, projectUID string) (*models.ProjectFormation, uint64, error) {
-	return s.formations().get(ctx, projectUID)
+	kv, err := s.formationKV(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	return formations(kv).get(ctx, projectUID)
 }
 
 // PutProjectFormation stores a project's formation record. A zero revision creates the
@@ -35,8 +66,13 @@ func (s *NatsRepository) GetProjectFormation(ctx context.Context, projectUID str
 // revision replaces the stored record and fails with domain.ErrRevisionMismatch when
 // the revision is no longer current.
 func (s *NatsRepository) PutProjectFormation(ctx context.Context, formation *models.ProjectFormation, revision uint64) error {
+	kv, err := s.formationKV(ctx)
+	if err != nil {
+		return err
+	}
+
 	if revision != 0 {
-		return s.formations().update(ctx, formation.UID, formation, revision)
+		return formations(kv).update(ctx, formation.UID, formation, revision)
 	}
 
 	data, err := json.Marshal(formation)
@@ -45,7 +81,7 @@ func (s *NatsRepository) PutProjectFormation(ctx context.Context, formation *mod
 		return domain.ErrInternal
 	}
 
-	if _, err := s.ProjectFormation.Create(ctx, formation.UID, data); err != nil {
+	if _, err := kv.Create(ctx, formation.UID, data); err != nil {
 		if isJetStreamCASConflict(err) {
 			slog.WarnContext(ctx, "project formation record already exists", constants.ErrKey, err)
 			return domain.ErrRevisionMismatch
@@ -58,8 +94,17 @@ func (s *NatsRepository) PutProjectFormation(ctx context.Context, formation *mod
 }
 
 // DeleteProjectFormation removes a project's formation record and reports whether there was one.
+// With no formation bucket there is no record, so deleting a project is not blocked by it.
 func (s *NatsRepository) DeleteProjectFormation(ctx context.Context, projectUID string) (bool, error) {
-	if _, err := s.ProjectFormation.Get(ctx, projectUID); err != nil {
+	kv, err := s.formationKV(ctx)
+	if err != nil {
+		if errors.Is(err, domain.ErrServiceUnavailable) {
+			return false, nil
+		}
+		return false, err
+	}
+
+	if _, err := kv.Get(ctx, projectUID); err != nil {
 		if errors.Is(err, jetstream.ErrKeyNotFound) {
 			return false, nil
 		}
@@ -67,7 +112,7 @@ func (s *NatsRepository) DeleteProjectFormation(ctx context.Context, projectUID 
 		return false, domain.ErrInternal
 	}
 
-	if err := s.ProjectFormation.Delete(ctx, projectUID); err != nil {
+	if err := kv.Delete(ctx, projectUID); err != nil {
 		slog.ErrorContext(ctx, "error deleting project formation from NATS KV store", constants.ErrKey, err)
 		return false, domain.ErrInternal
 	}
