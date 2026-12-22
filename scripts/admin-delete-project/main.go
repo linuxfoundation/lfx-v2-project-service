@@ -6,7 +6,7 @@
 // projects that are no longer visible in the UI).
 //
 // For each --uid:
-//  1. Reads projects/<uid>, project-settings/<uid>, and the slug-reverse-lookup
+//  1. Reads projects/<uid>, project-settings/<uid>, project-formation/<uid> (when present), and the slug-reverse-lookup
 //     key from NATS KV and captures them to a JSON audit file (rollback record).
 //  2. Reports any child links / folders / documents for visibility. By default
 //     they are NOT deleted (left in place; access is revoked by step 5 below).
@@ -39,6 +39,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -269,8 +270,12 @@ func run() int {
 	ctx = context.WithValue(ctx, constants.AuthorizationContextID, "Bearer admin-delete-script")
 
 	exitCode := 0
-	for _, rec := range auditRecords {
-		if err := executeDelete(ctx, buckets, mb, rec, cfg.cascadeChildren); err != nil {
+	for i, rec := range auditRecords {
+		saveFormation := func(entry auditedKVEntry) error {
+			auditRecords[i].Formation = entry
+			return writeAudit(cfg.auditPath, auditRecords)
+		}
+		if err := executeDelete(ctx, buckets, mb, rec, cfg.cascadeChildren, saveFormation); err != nil {
 			slog.With(constants.ErrKey, err, "uid", rec.UID).Error("delete failed for UID")
 			exitCode = 1
 			continue
@@ -301,10 +306,12 @@ func run() int {
 type kvBuckets struct {
 	Projects        jetstream.KeyValue
 	ProjectSettings jetstream.KeyValue
-	Links           jetstream.KeyValue    // optional
-	Folders         jetstream.KeyValue    // optional
-	Documents       jetstream.KeyValue    // optional
-	DocumentFiles   jetstream.ObjectStore // optional (document file blobs)
+	// ProjectFormation is optional: environments that predate the formation set lack the bucket.
+	ProjectFormation jetstream.KeyValue
+	Links            jetstream.KeyValue    // optional
+	Folders          jetstream.KeyValue    // optional
+	Documents        jetstream.KeyValue    // optional
+	DocumentFiles    jetstream.ObjectStore // optional (document file blobs)
 }
 
 // openBuckets opens the required project KV buckets. Child buckets
@@ -321,6 +328,17 @@ func openBuckets(ctx context.Context, js jetstream.JetStream, needChildBuckets b
 	}
 	if kv.ProjectSettings, err = js.KeyValue(ctx, constants.KVStoreNameProjectSettings); err != nil {
 		return kv, fmt.Errorf("open bucket %s: %w", constants.KVStoreNameProjectSettings, err)
+	}
+
+	// Formation records are per project, not children, so the bucket is opened whenever it exists.
+	// Only a bucket that does not exist is skipped: any other error could hide a stored record.
+	if kv.ProjectFormation, err = js.KeyValue(ctx, constants.KVStoreNameProjectFormation); err != nil {
+		if !errors.Is(err, jetstream.ErrBucketNotFound) {
+			return kv, fmt.Errorf("open bucket %s: %w", constants.KVStoreNameProjectFormation, err)
+		}
+		slog.WarnContext(ctx, "optional KV bucket not present; formation records will not be audited or deleted",
+			constants.ErrKey, err, "bucket", constants.KVStoreNameProjectFormation)
+		kv.ProjectFormation = nil
 	}
 
 	if !needChildBuckets {
@@ -353,15 +371,16 @@ func openBuckets(ctx context.Context, js jetstream.JetStream, needChildBuckets b
 // projectAudit captures everything we read about a project before any write.
 // Written to the audit JSON file so the operator has a rollback reference.
 type projectAudit struct {
-	UID      string           `json:"uid"`
-	Base     auditedKVEntry   `json:"base"`           // projects/<uid>
-	BaseObj  map[string]any   `json:"base_object"`    // parsed JSON for readability
-	Slug     string           `json:"slug,omitempty"` // derived from base
-	SlugKV   auditedKVEntry   `json:"slug_kv"`        // projects/slug/<slug>
-	Settings auditedKVEntry   `json:"settings"`       // project-settings/<uid>
-	Children childAuditResult `json:"children"`
-	AuditAt  time.Time        `json:"audited_at"`
-	Errors   []string         `json:"errors,omitempty"`
+	UID       string           `json:"uid"`
+	Base      auditedKVEntry   `json:"base"`           // projects/<uid>
+	BaseObj   map[string]any   `json:"base_object"`    // parsed JSON for readability
+	Slug      string           `json:"slug,omitempty"` // derived from base
+	SlugKV    auditedKVEntry   `json:"slug_kv"`        // projects/slug/<slug>
+	Settings  auditedKVEntry   `json:"settings"`       // project-settings/<uid>
+	Formation auditedKVEntry   `json:"formation"`      // project-formation/<uid>
+	Children  childAuditResult `json:"children"`
+	AuditAt   time.Time        `json:"audited_at"`
+	Errors    []string         `json:"errors,omitempty"`
 }
 
 type auditedKVEntry struct {
@@ -449,6 +468,21 @@ func auditProject(ctx context.Context, kv kvBuckets, uid string, skipChildScan b
 		slog.With("uid", uid).Warn("project settings not found")
 	default:
 		return rec, fmt.Errorf("read project-settings/%s: %w", uid, err)
+	}
+
+	// project-formation/<uid> — absent for most projects; the record is created on first write.
+	rec.Formation.Key = uid
+	if kv.ProjectFormation != nil {
+		formationEntry, err := kv.ProjectFormation.Get(ctx, uid)
+		switch {
+		case err == nil:
+			rec.Formation.Found = true
+			rec.Formation.Revision = formationEntry.Revision()
+			rec.Formation.Value = formationEntry.Value()
+		case errors.Is(err, jetstream.ErrKeyNotFound):
+		default:
+			return rec, fmt.Errorf("read project-formation/%s: %w", uid, err)
+		}
 	}
 
 	// Children — skipped when --skip-child-scan is set.
@@ -628,16 +662,33 @@ func scanDocuments(ctx context.Context, kv jetstream.KeyValue, uid string) ([]mo
 	return docs, nil
 }
 
-func writeAudit(path string, records []projectAudit) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+// writeAudit replaces the audit file atomically. It is rewritten after deletes have started, so
+// an interrupted or failed write must leave the previous rollback data in place.
+func writeAudit(path string, records []projectAudit) (err error) {
+	// CreateTemp creates the file with mode 0600, in the same directory so the rename is atomic.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
+	defer func() {
+		if err != nil {
+			_ = f.Close()
+			_ = os.Remove(f.Name())
+		}
+	}()
 
 	enc := json.NewEncoder(f)
 	enc.SetIndent("", "  ")
-	return enc.Encode(records)
+	if err = enc.Encode(records); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 // ─── Plan / Execute ──────────────────────────────────────────────────────────
@@ -651,6 +702,7 @@ func printPlan(records []projectAudit, cascade bool) {
 			"base_revision", rec.Base.Revision,
 			"slug_kv_found", rec.SlugKV.Found,
 			"settings_found", rec.Settings.Found,
+			"formation_found", rec.Formation.Found,
 			"cascade_children", cascade,
 			"child_links", len(rec.Children.Links),
 			"child_folders", len(rec.Children.Folders),
@@ -664,11 +716,11 @@ func printPlan(records []projectAudit, cascade bool) {
 //  2. KV CAS delete of the base record — this is the authoritative ownership check.
 //     If a concurrent update has bumped the revision, we abort here before touching anything else.
 //  3. Indexer deletes for project + settings (after KV ownership is confirmed).
-//  4. Slug reverse-lookup key and settings KV cleanup.
+//  4. Slug reverse-lookup key and settings KV cleanup, then the formation record and its index delete.
 //
 // Doing the CAS first eliminates the consistency window where the project is removed from
 // OpenSearch but still live in NATS KV (the window that exists when indexer is published first).
-func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, rec projectAudit, cascade bool) error {
+func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, rec projectAudit, cascade bool, saveFormation func(auditedKVEntry) error) error {
 	uid := rec.UID
 
 	// 0. Cascade children first, so that if the parent delete later fails we have
@@ -767,7 +819,44 @@ func executeDelete(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, 
 		}
 	}
 
-	return errors.Join(fgaErr, slugErr, settingsErr)
+	formationErr := deleteFormation(ctx, kv, mb, rec, saveFormation)
+
+	return errors.Join(fgaErr, slugErr, settingsErr, formationErr)
+}
+
+// deleteFormation removes a deleted project's formation record and its search document. The
+// record is read again here, after the base record is gone, because one can be written between
+// the audit and the delete without changing the base revision. The snapshot is saved for rollback
+// before the revision-checked delete.
+func deleteFormation(ctx context.Context, kv kvBuckets, mb *pnats.MessageBuilder, rec projectAudit, save func(auditedKVEntry) error) error {
+	if kv.ProjectFormation == nil {
+		return nil
+	}
+	uid := rec.UID
+
+	entry, err := kv.ProjectFormation.Get(ctx, uid)
+	switch {
+	case errors.Is(err, jetstream.ErrKeyNotFound):
+		// The index delete is still published: an earlier run may have deleted the record and
+		// then failed to publish.
+	case err != nil:
+		return fmt.Errorf("read project-formation/%s: %w", uid, err)
+	default:
+		snapshot := auditedKVEntry{Key: uid, Found: true, Revision: entry.Revision(), Value: entry.Value()}
+		if err := save(snapshot); err != nil {
+			return fmt.Errorf("save project-formation/%s to the audit file: %w", uid, err)
+		}
+		if err := kv.ProjectFormation.Delete(ctx, uid, jetstream.LastRevision(entry.Revision())); err != nil {
+			return fmt.Errorf("delete project-formation/%s (rev %d): %w", uid, entry.Revision(), err)
+		}
+		slog.InfoContext(ctx, "deleted project-formation/<uid>", "uid", uid)
+	}
+
+	if err := mb.SendIndexerMessage(ctx, constants.IndexProjectFormationSubject, uid); err != nil {
+		return fmt.Errorf("publish %s deleted: %w", constants.IndexProjectFormationSubject, err)
+	}
+	slog.InfoContext(ctx, "published indexer delete", "uid", uid, "subject", constants.IndexProjectFormationSubject)
+	return nil
 }
 
 // cascadeDeleteChildren deletes all child links, folders, and documents for the

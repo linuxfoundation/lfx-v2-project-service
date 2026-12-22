@@ -38,11 +38,12 @@ Errors and logs do not include the raw message payload.
 
 - [Project](#project)
 - [Project Settings](#project-settings)
+- [Project Formation](#project-formation)
 - [Project Link](#project-link)
 - [Project Folder](#project-folder)
 - [Project Document](#project-document)
 
-Project and project-settings delete messages send only the deleted UID. Link,
+Project, project-settings and project-formation delete messages send only the deleted UID. Link,
 folder, and document delete messages include `IndexingConfig` with the owning
 project access metadata so the indexer can retain the same access fields on the
 delete record.
@@ -206,6 +207,64 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 | `access_check_relation` | `auditor_guard` |
 | `history_check_object` | `project:{project_uid}` (the parent project UID, not the settings UID) |
 | `history_check_relation` | `writer_guard` |
+
+### Search Behavior
+
+| Field | Value |
+|---|---|
+| `fulltext` | _(none)_ |
+| `name_and_aliases` | _(none)_ |
+| `sort_name` | _(none)_ |
+| `public` | _(not set)_ |
+
+### Parent References
+
+| Ref | Condition |
+|---|---|
+| `project:{uid}` | Always set (when `uid` is non-empty) |
+
+---
+
+## Project Formation
+
+**Object type:** `project_formation`
+
+**NATS subject:** `lfx.index.project_formation`
+
+**Source struct:** `internal/domain/models/project_formation.go` — `ProjectFormation`
+
+**Indexed on:** create and update of the project formation record, and delete when the project is deleted and had a record. The record shares the UID of its parent project and is created on the first `PUT /projects/{uid}/formation`, so a project that has never had one has no document.
+
+### Data Schema
+
+| Field | Type | Description |
+|---|---|---|
+| `uid` | string | Project UID (same as the parent project) |
+| `software_license` | string (optional) | The project's software license |
+| `specification_license` | string (optional) | The project's specification (patent) license |
+| `documentation_license` | string (optional) | The project's documentation license |
+| `data_license` | string (optional) | The project's data license |
+| `contribution_agreement_needed` | string (optional) | `Yes`, `No` or `Not Defined` |
+| `contribution_agreement_url` | string (optional) | URL of the contribution agreement |
+| `governance_document_url` | string (optional) | URL of the governance document |
+| `has_repositories` | boolean | Whether the project has source repositories. The indexed document carries `true` when the stored value is unset (unset means true) so exact-value filters match; the stored record and the API keep it unset |
+| `created_at` | timestamp (optional) | Creation time (RFC3339) |
+| `updated_at` | timestamp (optional) | Last update time (RFC3339) |
+
+### Tags
+
+| Tag Format | Example | Purpose |
+|---|---|---|
+| `{uid}` | `cbef1ed5-17dc-4a50-84e2-6cddd70f6878` | Direct lookup by UID |
+
+### Access Control (IndexingConfig)
+
+| Field | Value |
+|---|---|
+| `access_check_object` | `project:{project_uid}` (the parent project UID, not the formation record UID) |
+| `access_check_relation` | `auditor_guard` |
+| `history_check_object` | `project:{project_uid}` (the parent project UID, not the formation record UID) |
+| `history_check_relation` | `owner` |
 
 ### Search Behavior
 

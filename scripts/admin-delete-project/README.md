@@ -41,6 +41,15 @@ they are orphaned / no longer visible in the UI / created in error).
 6. **Deletes remaining KV entries**:
    - `projects/slug/<slug>` only when the audited value equals the deleted UID, using `LastRevision` CAS on the audited revision. An index owned by a different project is preserved; a changed revision reports a cleanup failure rather than deleting the new owner's entry. Settings cleanup is still attempted, and any FGA, slug and settings failures are returned together.
    - `project-settings/<uid>`
+   - `project-formation/<uid>`, when the bucket exists. It is read again after the project is deleted, saved to the audit file, and deleted at that revision
+
+   Its indexer delete (`lfx.index.project_formation`, same shape as above) is published after
+   this cleanup, whenever the `project-formation` bucket exists, so a rerun republishes it if an
+   earlier publish failed.
+
+> **Rerunning:** the script rewrites the audit file, and a later run can no longer read what an
+> earlier one deleted. Always give a rerun a new `--audit-file` path (the default is timestamped)
+> so the earlier snapshot is kept for rollback.
 
 ### What it does **not** do
 
@@ -143,7 +152,7 @@ This produces:
 
 - Structured log lines describing every key/value it found.
 - `./admin-delete-audit-<timestamp>.json` containing the full backup
-  (base record, slug-mapping, settings) for every UID.
+  (base record, slug-mapping, settings, formation) for every UID.
 
 Review the audit file. Confirm the slugs and names match the projects you
 intend to delete.
@@ -226,8 +235,8 @@ nats kv get projects <uid> --revision <N>   # confirms value
 
 ### Option B — Restore from the audit JSON file (recommended)
 
-The audit file written before any delete contains the raw bytes for all three
-keys. Replace `AUDIT_FILE` and `UID` with real values.
+The audit file contains the raw bytes for the base record, slug index, settings
+and, when the project had one, formation record. Replace `AUDIT_FILE` and `UID` with real values.
 
 ```bash
 AUDIT_FILE=./admin-delete-audit-<timestamp>.json
@@ -250,6 +259,13 @@ jq -r --arg u "$UID" '.[] | select(.uid == $u) | .slug_kv.value' "$AUDIT_FILE" \
 jq -r --arg u "$UID" '.[] | select(.uid == $u) | .settings.value' "$AUDIT_FILE" \
   | base64 -d \
   | nats kv put project-settings "$UID" -
+
+# 4. Restore project-formation/<uid>, only if the project had a formation record
+if [ "$(jq -r --arg u "$UID" '.[] | select(.uid == $u) | .formation.found' "$AUDIT_FILE")" = "true" ]; then
+  jq -r --arg u "$UID" '.[] | select(.uid == $u) | .formation.value' "$AUDIT_FILE" \
+    | base64 -d \
+    | nats kv put project-formation "$UID" -
+fi
 ```
 
 Repeat the same block with `UID=108c0a98-79d2-4406-902d-e6682b34cf97` for
@@ -291,6 +307,12 @@ SETTINGS=$(jq -r --arg u "a6efa0cd-b8e2-4389-acb7-c4e77518ad39" \
   '.[] | select(.uid == $u) | .settings.value' "$AUDIT_FILE" | base64 -d)
 nats pub lfx.index.project_settings "{\"action\":\"upserted\",\"data\":$SETTINGS}"
 ```
+
+The formation search document carries its own access settings, so do not publish
+it by hand. Once the base record, the formation record and the FGA tuples are
+restored, let the API republish it: `GET /projects/<uid>/formation`, then `PUT`
+the returned body back with the returned `ETag` as `If-Match`. This also updates
+the record's `updated_at`.
 
 Verify with:
 

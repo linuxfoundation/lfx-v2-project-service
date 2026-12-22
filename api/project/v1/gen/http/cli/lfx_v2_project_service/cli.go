@@ -25,13 +25,13 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"project-service (get-projects|create-project|get-one-project-base|get-one-project-settings|update-project-base|update-project-settings|delete-project|resolve-project-slug|readyz|livez|create-project-link|get-project-link|update-project-link|delete-project-link|create-project-folder|get-project-folder|update-project-folder|delete-project-folder|upload-project-document|get-project-document|download-project-document|update-project-document|delete-project-document)",
+		"project-service (get-project-formation|update-project-formation|get-projects|create-project|get-one-project-base|get-one-project-settings|update-project-base|update-project-settings|delete-project|resolve-project-slug|readyz|livez|create-project-link|get-project-link|update-project-link|delete-project-link|create-project-folder|get-project-folder|update-project-folder|delete-project-folder|upload-project-document|get-project-document|download-project-document|update-project-document|delete-project-document)",
 	}
 }
 
 // UsageExamples produces an example of a valid invocation of the CLI tool.
 func UsageExamples() string {
-	return os.Args[0] + " " + "project-service get-projects --version \"1\" --bearer-token \"eyJhbGci...\"" + "\n" +
+	return os.Args[0] + " " + "project-service get-project-formation --uid \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\" --version \"1\" --bearer-token \"eyJhbGci...\"" + "\n" +
 		""
 }
 
@@ -47,6 +47,19 @@ func ParseEndpoint(
 ) (goa.Endpoint, any, error) {
 	var (
 		projectServiceFlags = flag.NewFlagSet("project-service", flag.ContinueOnError)
+
+		projectServiceGetProjectFormationFlags           = flag.NewFlagSet("get-project-formation", flag.ExitOnError)
+		projectServiceGetProjectFormationUIDFlag         = projectServiceGetProjectFormationFlags.String("uid", "REQUIRED", "Project UID -- v2 uid, not related to v1 id directly")
+		projectServiceGetProjectFormationVersionFlag     = projectServiceGetProjectFormationFlags.String("version", "", "")
+		projectServiceGetProjectFormationBearerTokenFlag = projectServiceGetProjectFormationFlags.String("bearer-token", "", "")
+
+		projectServiceUpdateProjectFormationFlags           = flag.NewFlagSet("update-project-formation", flag.ExitOnError)
+		projectServiceUpdateProjectFormationBodyFlag        = projectServiceUpdateProjectFormationFlags.String("body", "REQUIRED", "")
+		projectServiceUpdateProjectFormationUIDFlag         = projectServiceUpdateProjectFormationFlags.String("uid", "REQUIRED", "Project UID -- v2 uid, not related to v1 id directly")
+		projectServiceUpdateProjectFormationVersionFlag     = projectServiceUpdateProjectFormationFlags.String("version", "", "")
+		projectServiceUpdateProjectFormationBearerTokenFlag = projectServiceUpdateProjectFormationFlags.String("bearer-token", "", "")
+		projectServiceUpdateProjectFormationXSyncFlag       = projectServiceUpdateProjectFormationFlags.String("x-sync", "", "")
+		projectServiceUpdateProjectFormationIfMatchFlag     = projectServiceUpdateProjectFormationFlags.String("if-match", "", "")
 
 		projectServiceGetProjectsFlags           = flag.NewFlagSet("get-projects", flag.ExitOnError)
 		projectServiceGetProjectsVersionFlag     = projectServiceGetProjectsFlags.String("version", "", "")
@@ -197,6 +210,8 @@ func ParseEndpoint(
 		projectServiceDeleteProjectDocumentIfMatchFlag     = projectServiceDeleteProjectDocumentFlags.String("if-match", "", "")
 	)
 	projectServiceFlags.Usage = projectServiceUsage
+	projectServiceGetProjectFormationFlags.Usage = projectServiceGetProjectFormationUsage
+	projectServiceUpdateProjectFormationFlags.Usage = projectServiceUpdateProjectFormationUsage
 	projectServiceGetProjectsFlags.Usage = projectServiceGetProjectsUsage
 	projectServiceCreateProjectFlags.Usage = projectServiceCreateProjectUsage
 	projectServiceGetOneProjectBaseFlags.Usage = projectServiceGetOneProjectBaseUsage
@@ -255,6 +270,12 @@ func ParseEndpoint(
 		switch svcn {
 		case "project-service":
 			switch epn {
+			case "get-project-formation":
+				epf = projectServiceGetProjectFormationFlags
+
+			case "update-project-formation":
+				epf = projectServiceUpdateProjectFormationFlags
+
 			case "get-projects":
 				epf = projectServiceGetProjectsFlags
 
@@ -349,6 +370,12 @@ func ParseEndpoint(
 		case "project-service":
 			c := projectservicec.NewClient(scheme, host, doer, enc, dec, restore)
 			switch epn {
+			case "get-project-formation":
+				endpoint = c.GetProjectFormation()
+				data, err = projectservicec.BuildGetProjectFormationPayload(*projectServiceGetProjectFormationUIDFlag, *projectServiceGetProjectFormationVersionFlag, *projectServiceGetProjectFormationBearerTokenFlag)
+			case "update-project-formation":
+				endpoint = c.UpdateProjectFormation()
+				data, err = projectservicec.BuildUpdateProjectFormationPayload(*projectServiceUpdateProjectFormationBodyFlag, *projectServiceUpdateProjectFormationUIDFlag, *projectServiceUpdateProjectFormationVersionFlag, *projectServiceUpdateProjectFormationBearerTokenFlag, *projectServiceUpdateProjectFormationXSyncFlag, *projectServiceUpdateProjectFormationIfMatchFlag)
 			case "get-projects":
 				endpoint = c.GetProjects()
 				data, err = projectservicec.BuildGetProjectsPayload(*projectServiceGetProjectsVersionFlag, *projectServiceGetProjectsBearerTokenFlag)
@@ -432,6 +459,17 @@ func projectServiceUsage() {
 	fmt.Fprintln(os.Stderr, `The project service provides LFX Project resources.`)
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] project-service COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
+	fmt.Fprintln(os.Stderr, `    get-project-formation: Get a single project's formation record. A project that has no formation record yet returns an empty record (only uid set) with ETag 0; send that ETag in If-Match to create it.`)
+	fmt.Fprintln(os.Stderr, `    update-project-formation: Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object with no unknown fields; uid, created_at and updated_at are accepted and ignored). created_at is kept from the stored record and updated_at is set by the server; both are ignored if sent. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+	
+	| Class | Fields | What to send |
+	|---|---|---|
+	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear; otherwise one of the listed values. |
+	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear; otherwise an http or https URL. |
+	| Cleared when omitted | has_repositories | Omit to clear (unset means true); otherwise true or false. |
+	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Ignored if sent in the body. |
+	
+	Concurrency: send the ETag from the matching GET in If-Match; it is required: a missing value returns 428, a stale value returns 412 (including a write that loses a race), and a non-numeric value returns 400. A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 412. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
 	fmt.Fprintln(os.Stderr, `    get-projects: Get all projects.`)
 	fmt.Fprintln(os.Stderr, `    create-project: Create a new project. slug, description, name and parent_uid are required; every other field is optional and an omitted field is stored as unset. parent_uid may be an empty string for a project with no parent; otherwise it must be the UID of an existing project. formation_committee_uid and formation_mailing_list_uid are ignored on create; set them with PUT /projects/{uid}/settings. JSON null is treated the same as omitting the property. Conditional rules on the resulting record (a 400 that names the rule): stage "Archived" requires entity_dissolution_date, and stages "Formation - Engaged", "Active" and "Archived" require legal-entity fields (see the legal_entity_* attribute descriptions). While the temporary ARCHIVED_DISSOLUTION_DATE_REQUIRED_FROM waiver is active, create skips those stage-gated requirements to allow legacy imports; updates always enforce them.`)
 	fmt.Fprintln(os.Stderr, `    get-one-project-base: Get a single project's base information.`)
@@ -486,6 +524,65 @@ func projectServiceUsage() {
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s project-service COMMAND --help\n", os.Args[0])
 }
+func projectServiceGetProjectFormationUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] project-service get-project-formation", os.Args[0])
+	fmt.Fprint(os.Stderr, " -uid STRING")
+	fmt.Fprint(os.Stderr, " -version STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Get a single project's formation record. A project that has no formation record yet returns an empty record (only uid set) with ETag 0; send that ETag in If-Match to create it.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -uid STRING: Project UID -- v2 uid, not related to v1 id directly`)
+	fmt.Fprintln(os.Stderr, `    -version STRING: `)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project-service get-project-formation --uid \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\" --version \"1\" --bearer-token \"eyJhbGci...\"")
+}
+
+func projectServiceUpdateProjectFormationUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] project-service update-project-formation", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -uid STRING")
+	fmt.Fprint(os.Stderr, " -version STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
+	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Update a project's formation record. Update semantics: full replace (PUT), not a merge: every writable field that is omitted is cleared (the body must be a single JSON object with no unknown fields; uid, created_at and updated_at are accepted and ignored). created_at is kept from the stored record and updated_at is set by the server; both are ignored if sent. For fields with an enum or URI format an empty string is rejected with 400, so omitting is the only way to clear them. Field semantics on update (no field is required):
+	
+	| Class | Fields | What to send |
+	|---|---|---|
+	| Cleared when omitted; "" is rejected | software_license, specification_license, documentation_license, data_license, contribution_agreement_needed | Omit to clear; otherwise one of the listed values. |
+	| Cleared when omitted; "" is rejected | contribution_agreement_url, governance_document_url | Omit to clear; otherwise an http or https URL. |
+	| Cleared when omitted | has_repositories | Omit to clear (unset means true); otherwise true or false. |
+	| Read-only / server-managed | uid (path parameter), created_at, updated_at | Ignored if sent in the body. |
+	
+	Concurrency: send the ETag from the matching GET in If-Match; it is required: a missing value returns 428, a stale value returns 412 (including a write that loses a race), and a non-numeric value returns 400. A project with no formation record yet has ETag 0: send If-Match: 0 to create the record, and a second create returns 412. If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -uid STRING: Project UID -- v2 uid, not related to v1 id directly`)
+	fmt.Fprintln(os.Stderr, `    -version STRING: `)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
+	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project-service update-project-formation --body '{\n      \"contribution_agreement_needed\": \"Yes\",\n      \"contribution_agreement_url\": \"https://example.com/contribution-agreement.pdf\",\n      \"data_license\": \"CDLA-Permissive-2.0\",\n      \"documentation_license\": \"CC-BY-4.0\",\n      \"governance_document_url\": \"https://example.com/governance.pdf\",\n      \"has_repositories\": true,\n      \"software_license\": \"Apache-2.0\",\n      \"specification_license\": \"Community Specification License 1.0\"\n   }' --uid \"7cad5a8d-19d0-41a4-81a6-043453daf9ee\" --version \"1\" --bearer-token \"eyJhbGci...\" --x-sync true --if-match \"123\"")
+}
+
 func projectServiceGetProjectsUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] project-service get-projects", os.Args[0])

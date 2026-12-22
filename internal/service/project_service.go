@@ -14,17 +14,18 @@ import (
 
 // ProjectsService implements the projsvc.Service interface and domain.MessageHandler
 type ProjectsService struct {
-	ProjectRepository  domain.ProjectRepository
-	DocumentRepository domain.DocumentRepository
-	LinkRepository     domain.LinkRepository
-	FolderRepository   domain.FolderRepository
-	Publisher          domain.EventPublisher
-	Sender             domain.OutboundRPC
-	UserReader         domain.UserReader
-	Resolver           *UserResolver
-	Dispatcher         *NotificationDispatcher
-	FGAChecker         domain.AccessChecker // nil when OpenFGA is disabled (local dev)
-	Config             ServiceConfig
+	ProjectRepository   domain.ProjectRepository
+	FormationRepository domain.FormationRepository
+	DocumentRepository  domain.DocumentRepository
+	LinkRepository      domain.LinkRepository
+	FolderRepository    domain.FolderRepository
+	Publisher           domain.EventPublisher
+	Sender              domain.OutboundRPC
+	UserReader          domain.UserReader
+	Resolver            *UserResolver
+	Dispatcher          *NotificationDispatcher
+	FGAChecker          domain.AccessChecker // nil when OpenFGA is disabled (local dev)
+	Config              ServiceConfig
 
 	// now returns the current time; tests override it to pin the clock. A nil
 	// value falls back to time.Now (see currentTime).
@@ -36,16 +37,17 @@ type ProjectsService struct {
 // FGAChecker is optional: when nil, parent-change authorization checks are skipped
 // (mirrors the Heimdall allow_all behaviour when openfga.enabled is false).
 type ServiceDeps struct {
-	ProjectRepository  domain.ProjectRepository
-	DocumentRepository domain.DocumentRepository
-	LinkRepository     domain.LinkRepository
-	FolderRepository   domain.FolderRepository
-	Publisher          domain.EventPublisher
-	Sender             domain.OutboundRPC
-	UserReader         domain.UserReader
-	Resolver           *UserResolver
-	Dispatcher         *NotificationDispatcher
-	FGAChecker         domain.AccessChecker
+	ProjectRepository   domain.ProjectRepository
+	FormationRepository domain.FormationRepository
+	DocumentRepository  domain.DocumentRepository
+	LinkRepository      domain.LinkRepository
+	FolderRepository    domain.FolderRepository
+	Publisher           domain.EventPublisher
+	Sender              domain.OutboundRPC
+	UserReader          domain.UserReader
+	Resolver            *UserResolver
+	Dispatcher          *NotificationDispatcher
+	FGAChecker          domain.AccessChecker
 }
 
 // NewProjectsService creates a fully valid ProjectsService with all dependencies
@@ -53,18 +55,19 @@ type ServiceDeps struct {
 // intentionally probe the not-ready state, but production callers must supply all fields.
 func NewProjectsService(config ServiceConfig, deps ServiceDeps) *ProjectsService {
 	return &ProjectsService{
-		Config:             config,
-		ProjectRepository:  deps.ProjectRepository,
-		DocumentRepository: deps.DocumentRepository,
-		LinkRepository:     deps.LinkRepository,
-		FolderRepository:   deps.FolderRepository,
-		Publisher:          deps.Publisher,
-		Sender:             deps.Sender,
-		UserReader:         deps.UserReader,
-		Resolver:           deps.Resolver,
-		Dispatcher:         deps.Dispatcher,
-		FGAChecker:         deps.FGAChecker,
-		now:                time.Now,
+		Config:              config,
+		ProjectRepository:   deps.ProjectRepository,
+		FormationRepository: deps.FormationRepository,
+		DocumentRepository:  deps.DocumentRepository,
+		LinkRepository:      deps.LinkRepository,
+		FolderRepository:    deps.FolderRepository,
+		Publisher:           deps.Publisher,
+		Sender:              deps.Sender,
+		UserReader:          deps.UserReader,
+		Resolver:            deps.Resolver,
+		Dispatcher:          deps.Dispatcher,
+		FGAChecker:          deps.FGAChecker,
+		now:                 time.Now,
 	}
 }
 

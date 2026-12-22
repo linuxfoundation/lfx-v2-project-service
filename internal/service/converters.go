@@ -978,3 +978,66 @@ func ConvertToServiceFolder(f *models.ProjectFolder) *projsvc.ProjectFolder {
 		UpdatedAt:  misc.StringPtr(f.UpdatedAt.Format(time.RFC3339)),
 	}
 }
+
+// ConvertToServiceProjectFormation converts a stored formation record to the Goa API type.
+// An empty string field is returned as an unset (nil) field.
+func ConvertToServiceProjectFormation(f *models.ProjectFormation) *projsvc.ProjectFormation {
+	if f == nil {
+		return nil
+	}
+
+	formation := &projsvc.ProjectFormation{
+		UID:                         &f.UID,
+		SoftwareLicense:             stringPtrIfNotEmpty(f.SoftwareLicense),
+		SpecificationLicense:        stringPtrIfNotEmpty(f.SpecificationLicense),
+		DocumentationLicense:        stringPtrIfNotEmpty(f.DocumentationLicense),
+		DataLicense:                 stringPtrIfNotEmpty(f.DataLicense),
+		ContributionAgreementNeeded: stringPtrIfNotEmpty(f.ContributionAgreementNeeded),
+		ContributionAgreementURL:    stringPtrIfNotEmpty(f.ContributionAgreementURL),
+		GovernanceDocumentURL:       stringPtrIfNotEmpty(f.GovernanceDocumentURL),
+		HasRepositories:             f.HasRepositories,
+	}
+	if f.CreatedAt != nil {
+		formation.CreatedAt = misc.StringPtr(f.CreatedAt.Format(time.RFC3339))
+	}
+	if f.UpdatedAt != nil {
+		formation.UpdatedAt = misc.StringPtr(f.UpdatedAt.Format(time.RFC3339))
+	}
+
+	return formation
+}
+
+// ConvertToDBProjectFormation builds the formation record a full-replace PUT stores: every
+// writable field comes from the payload, so one that is omitted is cleared. The creation time
+// is kept from the existing record (nil when the record is being created) and the update time
+// is now.
+func ConvertToDBProjectFormation(payload *projsvc.UpdateProjectFormationPayload, existing *models.ProjectFormation, now time.Time) *models.ProjectFormation {
+	updatedAt := now
+	formation := &models.ProjectFormation{
+		UID:                         payload.UID,
+		SoftwareLicense:             misc.ValueOrZero(payload.SoftwareLicense),
+		SpecificationLicense:        misc.ValueOrZero(payload.SpecificationLicense),
+		DocumentationLicense:        misc.ValueOrZero(payload.DocumentationLicense),
+		DataLicense:                 misc.ValueOrZero(payload.DataLicense),
+		ContributionAgreementNeeded: misc.ValueOrZero(payload.ContributionAgreementNeeded),
+		ContributionAgreementURL:    misc.ValueOrZero(payload.ContributionAgreementURL),
+		GovernanceDocumentURL:       misc.ValueOrZero(payload.GovernanceDocumentURL),
+		HasRepositories:             payload.HasRepositories,
+		UpdatedAt:                   &updatedAt,
+	}
+	if existing != nil && existing.CreatedAt != nil {
+		formation.CreatedAt = existing.CreatedAt
+	} else {
+		createdAt := now
+		formation.CreatedAt = &createdAt
+	}
+
+	return formation
+}
+
+func stringPtrIfNotEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

@@ -25,6 +25,8 @@ import (
 // Server lists the project-service service endpoint HTTP handlers.
 type Server struct {
 	Mounts                  []*MountPoint
+	GetProjectFormation     http.Handler
+	UpdateProjectFormation  http.Handler
 	GetProjects             http.Handler
 	CreateProject           http.Handler
 	GetOneProjectBase       http.Handler
@@ -107,6 +109,8 @@ func New(
 	fileSystemGenHTTPOpenapi3Yaml = appendPrefix(fileSystemGenHTTPOpenapi3Yaml, "/gen/http")
 	return &Server{
 		Mounts: []*MountPoint{
+			{"GetProjectFormation", "GET", "/projects/{uid}/formation"},
+			{"UpdateProjectFormation", "PUT", "/projects/{uid}/formation"},
 			{"GetProjects", "GET", "/projects"},
 			{"CreateProject", "POST", "/projects"},
 			{"GetOneProjectBase", "GET", "/projects/{uid}"},
@@ -135,6 +139,8 @@ func New(
 			{"Serve gen/http/openapi3.json", "GET", "/_projects/openapi3.json"},
 			{"Serve gen/http/openapi3.yaml", "GET", "/_projects/openapi3.yaml"},
 		},
+		GetProjectFormation:     NewGetProjectFormationHandler(e.GetProjectFormation, mux, decoder, encoder, errhandler, formatter),
+		UpdateProjectFormation:  NewUpdateProjectFormationHandler(e.UpdateProjectFormation, mux, decoder, encoder, errhandler, formatter),
 		GetProjects:             NewGetProjectsHandler(e.GetProjects, mux, decoder, encoder, errhandler, formatter),
 		CreateProject:           NewCreateProjectHandler(e.CreateProject, mux, decoder, encoder, errhandler, formatter),
 		GetOneProjectBase:       NewGetOneProjectBaseHandler(e.GetOneProjectBase, mux, decoder, encoder, errhandler, formatter),
@@ -170,6 +176,8 @@ func (s *Server) Service() string { return "project-service" }
 
 // Use wraps the server handlers with the given middleware.
 func (s *Server) Use(m func(http.Handler) http.Handler) {
+	s.GetProjectFormation = m(s.GetProjectFormation)
+	s.UpdateProjectFormation = m(s.UpdateProjectFormation)
 	s.GetProjects = m(s.GetProjects)
 	s.CreateProject = m(s.CreateProject)
 	s.GetOneProjectBase = m(s.GetOneProjectBase)
@@ -200,6 +208,8 @@ func (s *Server) MethodNames() []string { return projectservice.MethodNames[:] }
 
 // Mount configures the mux to serve the project-service endpoints.
 func Mount(mux goahttp.Muxer, h *Server) {
+	MountGetProjectFormationHandler(mux, h.GetProjectFormation)
+	MountUpdateProjectFormationHandler(mux, h.UpdateProjectFormation)
 	MountGetProjectsHandler(mux, h.GetProjects)
 	MountCreateProjectHandler(mux, h.CreateProject)
 	MountGetOneProjectBaseHandler(mux, h.GetOneProjectBase)
@@ -232,6 +242,114 @@ func Mount(mux goahttp.Muxer, h *Server) {
 // Mount configures the mux to serve the project-service endpoints.
 func (s *Server) Mount(mux goahttp.Muxer) {
 	Mount(mux, s)
+}
+
+// MountGetProjectFormationHandler configures the mux to serve the
+// "project-service" service "get-project-formation" endpoint.
+func MountGetProjectFormationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{uid}/formation", f)
+}
+
+// NewGetProjectFormationHandler creates a HTTP handler which loads the HTTP
+// request and calls the "project-service" service "get-project-formation"
+// endpoint.
+func NewGetProjectFormationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetProjectFormationRequest(mux, decoder)
+		encodeResponse = EncodeGetProjectFormationResponse(encoder)
+		encodeError    = EncodeGetProjectFormationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-project-formation")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "project-service")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountUpdateProjectFormationHandler configures the mux to serve the
+// "project-service" service "update-project-formation" endpoint.
+func MountUpdateProjectFormationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PUT", "/projects/{uid}/formation", f)
+}
+
+// NewUpdateProjectFormationHandler creates a HTTP handler which loads the HTTP
+// request and calls the "project-service" service "update-project-formation"
+// endpoint.
+func NewUpdateProjectFormationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeUpdateProjectFormationRequest(mux, decoder)
+		encodeResponse = EncodeUpdateProjectFormationResponse(encoder)
+		encodeError    = EncodeUpdateProjectFormationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "update-project-formation")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "project-service")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
 }
 
 // MountGetProjectsHandler configures the mux to serve the "project-service"

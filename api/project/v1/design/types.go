@@ -718,6 +718,28 @@ var ConflictError = Type("ConflictError", func() {
 	Required("code", "message")
 })
 
+// PreconditionFailedError is the DSL type for a stale If-Match value.
+var PreconditionFailedError = Type("PreconditionFailedError", func() {
+	Attribute("code", String, "HTTP status code", func() {
+		Example("412")
+	})
+	Attribute("message", String, "Error message", func() {
+		Example("The If-Match value no longer matches the current revision.")
+	})
+	Required("code", "message")
+})
+
+// PreconditionRequiredError is the DSL type for a missing If-Match header.
+var PreconditionRequiredError = Type("PreconditionRequiredError", func() {
+	Attribute("code", String, "HTTP status code", func() {
+		Example("428")
+	})
+	Attribute("message", String, "Error message", func() {
+		Example("The If-Match header is required.")
+	})
+	Required("code", "message")
+})
+
 // InternalServerError is the DSL type for an internal server error.
 var InternalServerError = Type("InternalServerError", func() {
 	Attribute("code", String, "HTTP status code", func() {

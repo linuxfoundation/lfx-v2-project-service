@@ -11,6 +11,9 @@ const (
 	// KVStoreNameProjectSettings is the name of the KV store for project settings.
 	KVStoreNameProjectSettings = "project-settings"
 
+	// KVStoreNameProjectFormation is the name of the KV store for project formation records.
+	KVStoreNameProjectFormation = "project-formation"
+
 	// KVStoreNameProjectLinks is the name of the KV store for project links.
 	KVStoreNameProjectLinks = "project-links"
 
@@ -53,6 +56,10 @@ const (
 	// IndexProjectSettingsSubject is the subject for the project settings indexing.
 	// The subject is of the form: lfx.index.project_settings
 	IndexProjectSettingsSubject = "lfx.index.project_settings"
+
+	// IndexProjectFormationSubject is the subject for the project formation record indexing.
+	// The subject is of the form: lfx.index.project_formation
+	IndexProjectFormationSubject = "lfx.index.project_formation"
 
 	// ProjectSettingsUpdatedSubject is the subject for project settings change events.
 	// This event is published when project settings are updated, containing both before and after states.

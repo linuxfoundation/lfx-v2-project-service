@@ -19,6 +19,8 @@ import (
 
 // Endpoints wraps the "project-service" service endpoints.
 type Endpoints struct {
+	GetProjectFormation     goa.Endpoint
+	UpdateProjectFormation  goa.Endpoint
 	GetProjects             goa.Endpoint
 	CreateProject           goa.Endpoint
 	GetOneProjectBase       goa.Endpoint
@@ -57,6 +59,8 @@ func NewEndpoints(s Service) *Endpoints {
 	// Casting service to Auther interface
 	a := s.(Auther)
 	return &Endpoints{
+		GetProjectFormation:     NewGetProjectFormationEndpoint(s, a.JWTAuth),
+		UpdateProjectFormation:  NewUpdateProjectFormationEndpoint(s, a.JWTAuth),
 		GetProjects:             NewGetProjectsEndpoint(s, a.JWTAuth),
 		CreateProject:           NewCreateProjectEndpoint(s, a.JWTAuth),
 		GetOneProjectBase:       NewGetOneProjectBaseEndpoint(s, a.JWTAuth),
@@ -86,6 +90,8 @@ func NewEndpoints(s Service) *Endpoints {
 // Use applies the given middleware to all the "project-service" service
 // endpoints.
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
+	e.GetProjectFormation = m(e.GetProjectFormation)
+	e.UpdateProjectFormation = m(e.UpdateProjectFormation)
 	e.GetProjects = m(e.GetProjects)
 	e.CreateProject = m(e.CreateProject)
 	e.GetOneProjectBase = m(e.GetOneProjectBase)
@@ -109,6 +115,52 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.DownloadProjectDocument = m(e.DownloadProjectDocument)
 	e.UpdateProjectDocument = m(e.UpdateProjectDocument)
 	e.DeleteProjectDocument = m(e.DeleteProjectDocument)
+}
+
+// NewGetProjectFormationEndpoint returns an endpoint function that calls the
+// method "get-project-formation" of service "project-service".
+func NewGetProjectFormationEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetProjectFormationPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = *p.BearerToken
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetProjectFormation(ctx, p)
+	}
+}
+
+// NewUpdateProjectFormationEndpoint returns an endpoint function that calls
+// the method "update-project-formation" of service "project-service".
+func NewUpdateProjectFormationEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateProjectFormationPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = *p.BearerToken
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateProjectFormation(ctx, p)
+	}
 }
 
 // NewGetProjectsEndpoint returns an endpoint function that calls the method

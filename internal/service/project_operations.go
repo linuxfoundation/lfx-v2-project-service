@@ -963,6 +963,17 @@ func (s *ProjectsService) DeleteProject(ctx context.Context, payload *projsvc.De
 	})
 
 	g.Go(func() error {
+		if err := s.deleteProjectFormation(ctx, *payload.UID); err != nil {
+			// The project is already gone, so a retry returns 404 and cannot clean up;
+			// log the UID so an orphaned formation record can be found and removed.
+			slog.ErrorContext(ctx, "error removing project formation record after project deletion",
+				constants.ErrKey, err, "project_uid", *payload.UID)
+			return err
+		}
+		return nil
+	})
+
+	g.Go(func() error {
 		msg := fgatypes.GenericFGAMessage{
 			ObjectType: "project",
 			Operation:  "delete_access",

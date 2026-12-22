@@ -388,6 +388,7 @@ This means:
    # Create KV stores
    nats kv add projects --history=20 --storage=file
    nats kv add project-settings --history=20 --storage=file
+   nats kv add project-formation --history=20 --storage=file
    nats kv add project-links --history=20 --storage=file
    nats kv add project-folders --history=20 --storage=file
    nats kv add project-documents-metadata --history=20 --storage=file
@@ -453,6 +454,8 @@ When OpenFGA is enabled, the following authorization checks are enforced:
 - **GET /projects/:id/settings** - Requires `auditor_guard` relation on the specific project
 - **PUT /projects/:id** - Requires `writer_guard` relation on the specific project; changing `stage` additionally requires membership of the `formation` team (checked in the service, not by Heimdall)
 - **PUT /projects/:id/settings** - Requires `writer_guard` relation on the specific project
+- **GET /projects/:id/formation** - Requires `auditor_guard` relation on the specific project
+- **PUT /projects/:id/formation** - Requires `owner` relation on the specific project
 - **DELETE /projects/:id** - Requires `owner` relation on the specific project
 
 ### Local Development

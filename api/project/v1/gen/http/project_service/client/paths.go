@@ -13,6 +13,16 @@ import (
 	"fmt"
 )
 
+// GetProjectFormationProjectServicePath returns the URL path to the project-service service get-project-formation HTTP endpoint.
+func GetProjectFormationProjectServicePath(uid string) string {
+	return fmt.Sprintf("/projects/%v/formation", uid)
+}
+
+// UpdateProjectFormationProjectServicePath returns the URL path to the project-service service update-project-formation HTTP endpoint.
+func UpdateProjectFormationProjectServicePath(uid string) string {
+	return fmt.Sprintf("/projects/%v/formation", uid)
+}
+
 // GetProjectsProjectServicePath returns the URL path to the project-service service get-projects HTTP endpoint.
 func GetProjectsProjectServicePath() string {
 	return "/projects"

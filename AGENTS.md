@@ -406,6 +406,7 @@ The service uses NATS for:
 
 - `projects`: Base project information
 - `project-settings`: Project settings (separated for access control)
+- `project-formation`: Project formation records (license, contribution agreement and governance details; separated for access control)
 - `project-links`: Project link records
 - `project-folders`: Project folder records
 - `project-documents-metadata`: Project document metadata
@@ -443,6 +444,7 @@ There are two distinct NATS patterns in this service — both use `QueueSubscrib
 // Outbound events (published by this service)
 "lfx.index.project"                    // Project created/updated/deleted for indexing
 "lfx.index.project_settings"           // Settings created/updated/deleted for indexing
+"lfx.index.project_formation"          // Formation record created/updated/deleted for indexing
 "lfx.index.project_link"               // Link created/deleted for indexing
 "lfx.index.project_folder"             // Folder created/deleted for indexing
 "lfx.index.project_document"           // Document created/deleted for indexing
@@ -576,6 +578,8 @@ When deployed, the service uses OpenFGA for authorization:
 - **GET /projects/:id/settings** - Requires `auditor_guard` on project
 - **PUT /projects/:id** - Requires `writer_guard` on project; when `parent_uid` changes, also requires `writer_guard` on both the old parent (detach) and new parent (attach)
 - **PUT /projects/:id/settings** - Requires `writer_guard` on project
+- **GET /projects/:id/formation** - Requires `auditor_guard` on project
+- **PUT /projects/:id/formation** - Requires `owner` on project
 - **DELETE /projects/:id** - Requires `owner` on project
 
 ## Local Development Setup
@@ -601,6 +605,7 @@ docker run -d -p 4222:4222 nats:latest -js
 # Create KV stores
 nats kv add projects --history=20 --storage=file
 nats kv add project-settings --history=20 --storage=file
+nats kv add project-formation --history=20 --storage=file
 
 # Run service with mock auth
 export NATS_URL=nats://localhost:4222
@@ -703,10 +708,11 @@ go run main.go -bearer-token "your-token" -num-projects 10
 
 ### 1. Project Data Split
 
-Projects are split into two parts for access control:
+Projects are split into three parts for access control:
 
 - **Base**: Core project info (stored in `projects` KV)
 - **Settings**: Sensitive settings (stored in `project-settings` KV)
+- **Formation**: Formation-team data, created lazily on first write (stored in `project-formation` KV, indexed as `project_formation`)
 
 ### 2. Message Publishing
 

@@ -16,6 +16,37 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// UpdateProjectFormationRequestBody is the type of the "project-service"
+// service "update-project-formation" endpoint HTTP request body.
+type UpdateProjectFormationRequestBody struct {
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string `form:"software_license,omitempty" json:"software_license,omitempty" xml:"software_license,omitempty"`
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string `form:"specification_license,omitempty" json:"specification_license,omitempty" xml:"specification_license,omitempty"`
+	// The project's documentation license. On update: omit to clear (an empty
+	// string is rejected).
+	DocumentationLicense *string `form:"documentation_license,omitempty" json:"documentation_license,omitempty" xml:"documentation_license,omitempty"`
+	// The project's data license. On update: omit to clear (an empty string is
+	// rejected).
+	DataLicense *string `form:"data_license,omitempty" json:"data_license,omitempty" xml:"data_license,omitempty"`
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string `form:"contribution_agreement_needed,omitempty" json:"contribution_agreement_needed,omitempty" xml:"contribution_agreement_needed,omitempty"`
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string `form:"contribution_agreement_url,omitempty" json:"contribution_agreement_url,omitempty" xml:"contribution_agreement_url,omitempty"`
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string `form:"governance_document_url,omitempty" json:"governance_document_url,omitempty" xml:"governance_document_url,omitempty"`
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit to clear.
+	HasRepositories *bool `form:"has_repositories,omitempty" json:"has_repositories,omitempty" xml:"has_repositories,omitempty"`
+}
+
 // CreateProjectRequestBody is the type of the "project-service" service
 // "create-project" endpoint HTTP request body.
 type CreateProjectRequestBody struct {
@@ -359,6 +390,47 @@ type UpdateProjectDocumentRequestBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Folder UID to place the document in (omit for the project root)
 	FolderUID *string `form:"folder_uid,omitempty" json:"folder_uid,omitempty" xml:"folder_uid,omitempty"`
+}
+
+// GetProjectFormationResponseBody is the type of the "project-service" service
+// "get-project-formation" endpoint HTTP response body.
+type GetProjectFormationResponseBody ProjectFormationResponseBody
+
+// UpdateProjectFormationResponseBody is the type of the "project-service"
+// service "update-project-formation" endpoint HTTP response body.
+type UpdateProjectFormationResponseBody struct {
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string `form:"software_license,omitempty" json:"software_license,omitempty" xml:"software_license,omitempty"`
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string `form:"specification_license,omitempty" json:"specification_license,omitempty" xml:"specification_license,omitempty"`
+	// The project's documentation license. On update: omit to clear (an empty
+	// string is rejected).
+	DocumentationLicense *string `form:"documentation_license,omitempty" json:"documentation_license,omitempty" xml:"documentation_license,omitempty"`
+	// The project's data license. On update: omit to clear (an empty string is
+	// rejected).
+	DataLicense *string `form:"data_license,omitempty" json:"data_license,omitempty" xml:"data_license,omitempty"`
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string `form:"contribution_agreement_needed,omitempty" json:"contribution_agreement_needed,omitempty" xml:"contribution_agreement_needed,omitempty"`
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string `form:"contribution_agreement_url,omitempty" json:"contribution_agreement_url,omitempty" xml:"contribution_agreement_url,omitempty"`
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string `form:"governance_document_url,omitempty" json:"governance_document_url,omitempty" xml:"governance_document_url,omitempty"`
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit to clear.
+	HasRepositories *bool `form:"has_repositories,omitempty" json:"has_repositories,omitempty" xml:"has_repositories,omitempty"`
+	// The date and time the project was created
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
+	// The date and time the project was last updated
+	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
 }
 
 // GetProjectsResponseBody is the type of the "project-service" service
@@ -836,6 +908,96 @@ type UpdateProjectDocumentResponseBody struct {
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 	// RFC3339 timestamp
 	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
+}
+
+// GetProjectFormationInternalServerErrorResponseBody is the type of the
+// "project-service" service "get-project-formation" endpoint HTTP response
+// body for the "InternalServerError" error.
+type GetProjectFormationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetProjectFormationNotFoundResponseBody is the type of the "project-service"
+// service "get-project-formation" endpoint HTTP response body for the
+// "NotFound" error.
+type GetProjectFormationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetProjectFormationServiceUnavailableResponseBody is the type of the
+// "project-service" service "get-project-formation" endpoint HTTP response
+// body for the "ServiceUnavailable" error.
+type GetProjectFormationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationBadRequestResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "BadRequest" error.
+type UpdateProjectFormationBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationInternalServerErrorResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "InternalServerError" error.
+type UpdateProjectFormationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationNotFoundResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "NotFound" error.
+type UpdateProjectFormationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationPreconditionFailedResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "PreconditionFailed" error.
+type UpdateProjectFormationPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationPreconditionRequiredResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "PreconditionRequired" error.
+type UpdateProjectFormationPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateProjectFormationServiceUnavailableResponseBody is the type of the
+// "project-service" service "update-project-formation" endpoint HTTP response
+// body for the "ServiceUnavailable" error.
+type UpdateProjectFormationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
 // GetProjectsBadRequestResponseBody is the type of the "project-service"
@@ -1738,6 +1900,42 @@ type DeleteProjectDocumentServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ProjectFormationResponseBody is used to define fields on response body types.
+type ProjectFormationResponseBody struct {
+	// Project UID -- v2 uid, not related to v1 id directly
+	UID *string `form:"uid,omitempty" json:"uid,omitempty" xml:"uid,omitempty"`
+	// The project's software license. On update: omit to clear (an empty string is
+	// rejected).
+	SoftwareLicense *string `form:"software_license,omitempty" json:"software_license,omitempty" xml:"software_license,omitempty"`
+	// The project's specification (patent) license. On update: omit to clear (an
+	// empty string is rejected).
+	SpecificationLicense *string `form:"specification_license,omitempty" json:"specification_license,omitempty" xml:"specification_license,omitempty"`
+	// The project's documentation license. On update: omit to clear (an empty
+	// string is rejected).
+	DocumentationLicense *string `form:"documentation_license,omitempty" json:"documentation_license,omitempty" xml:"documentation_license,omitempty"`
+	// The project's data license. On update: omit to clear (an empty string is
+	// rejected).
+	DataLicense *string `form:"data_license,omitempty" json:"data_license,omitempty" xml:"data_license,omitempty"`
+	// Whether contributors must sign a contribution agreement: Yes, No or Not
+	// Defined. On update: omit to clear (an empty string is rejected).
+	ContributionAgreementNeeded *string `form:"contribution_agreement_needed,omitempty" json:"contribution_agreement_needed,omitempty" xml:"contribution_agreement_needed,omitempty"`
+	// The URL of the project's contribution agreement. On update: omit to clear
+	// (an empty string is rejected). When set it must be an http or https URL.
+	ContributionAgreementURL *string `form:"contribution_agreement_url,omitempty" json:"contribution_agreement_url,omitempty" xml:"contribution_agreement_url,omitempty"`
+	// The URL of the project's governance document. The v1 platform and PCC call
+	// this the formation instruction. On update: omit to clear (an empty string is
+	// rejected). When set it must be an http or https URL.
+	GovernanceDocumentURL *string `form:"governance_document_url,omitempty" json:"governance_document_url,omitempty" xml:"governance_document_url,omitempty"`
+	// Whether the project has source repositories. Unset means true. A project
+	// marked false is exempt from requiring a source repository before Active. On
+	// update: omit to clear.
+	HasRepositories *bool `form:"has_repositories,omitempty" json:"has_repositories,omitempty" xml:"has_repositories,omitempty"`
+	// The date and time the project was created
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
+	// The date and time the project was last updated
+	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
+}
+
 // ProjectFullResponseBody is used to define fields on response body types.
 type ProjectFullResponseBody struct {
 	// Project UID -- v2 uid, not related to v1 id directly
@@ -2182,6 +2380,23 @@ type ProjectDocumentResponseBody struct {
 	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
 }
 
+// NewUpdateProjectFormationRequestBody builds the HTTP request body from the
+// payload of the "update-project-formation" endpoint of the "project-service"
+// service.
+func NewUpdateProjectFormationRequestBody(p *projectservice.UpdateProjectFormationPayload) *UpdateProjectFormationRequestBody {
+	body := &UpdateProjectFormationRequestBody{
+		SoftwareLicense:             p.SoftwareLicense,
+		SpecificationLicense:        p.SpecificationLicense,
+		DocumentationLicense:        p.DocumentationLicense,
+		DataLicense:                 p.DataLicense,
+		ContributionAgreementNeeded: p.ContributionAgreementNeeded,
+		ContributionAgreementURL:    p.ContributionAgreementURL,
+		GovernanceDocumentURL:       p.GovernanceDocumentURL,
+		HasRepositories:             p.HasRepositories,
+	}
+	return body
+}
+
 // NewCreateProjectRequestBody builds the HTTP request body from the payload of
 // the "create-project" endpoint of the "project-service" service.
 func NewCreateProjectRequestBody(p *projectservice.CreateProjectPayload) *CreateProjectRequestBody {
@@ -2447,6 +2662,149 @@ func NewUpdateProjectDocumentRequestBody(p *projectservice.UpdateProjectDocument
 		FolderUID:   p.FolderUID,
 	}
 	return body
+}
+
+// NewGetProjectFormationResultOK builds a "project-service" service
+// "get-project-formation" endpoint result from a HTTP "OK" response.
+func NewGetProjectFormationResultOK(body *GetProjectFormationResponseBody, etag *string) *projectservice.GetProjectFormationResult {
+	v := &projectservice.ProjectFormation{
+		UID:                         body.UID,
+		SoftwareLicense:             body.SoftwareLicense,
+		SpecificationLicense:        body.SpecificationLicense,
+		DocumentationLicense:        body.DocumentationLicense,
+		DataLicense:                 body.DataLicense,
+		ContributionAgreementNeeded: body.ContributionAgreementNeeded,
+		ContributionAgreementURL:    body.ContributionAgreementURL,
+		GovernanceDocumentURL:       body.GovernanceDocumentURL,
+		HasRepositories:             body.HasRepositories,
+		CreatedAt:                   body.CreatedAt,
+		UpdatedAt:                   body.UpdatedAt,
+	}
+	res := &projectservice.GetProjectFormationResult{
+		ProjectFormation: v,
+	}
+	res.Etag = etag
+
+	return res
+}
+
+// NewGetProjectFormationInternalServerError builds a project-service service
+// get-project-formation endpoint InternalServerError error.
+func NewGetProjectFormationInternalServerError(body *GetProjectFormationInternalServerErrorResponseBody) *projectservice.InternalServerError {
+	v := &projectservice.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetProjectFormationNotFound builds a project-service service
+// get-project-formation endpoint NotFound error.
+func NewGetProjectFormationNotFound(body *GetProjectFormationNotFoundResponseBody) *projectservice.NotFoundError {
+	v := &projectservice.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetProjectFormationServiceUnavailable builds a project-service service
+// get-project-formation endpoint ServiceUnavailable error.
+func NewGetProjectFormationServiceUnavailable(body *GetProjectFormationServiceUnavailableResponseBody) *projectservice.ServiceUnavailableError {
+	v := &projectservice.ServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationProjectFormationOK builds a "project-service"
+// service "update-project-formation" endpoint result from a HTTP "OK" response.
+func NewUpdateProjectFormationProjectFormationOK(body *UpdateProjectFormationResponseBody) *projectservice.ProjectFormation {
+	v := &projectservice.ProjectFormation{
+		UID:                         body.UID,
+		SoftwareLicense:             body.SoftwareLicense,
+		SpecificationLicense:        body.SpecificationLicense,
+		DocumentationLicense:        body.DocumentationLicense,
+		DataLicense:                 body.DataLicense,
+		ContributionAgreementNeeded: body.ContributionAgreementNeeded,
+		ContributionAgreementURL:    body.ContributionAgreementURL,
+		GovernanceDocumentURL:       body.GovernanceDocumentURL,
+		HasRepositories:             body.HasRepositories,
+		CreatedAt:                   body.CreatedAt,
+		UpdatedAt:                   body.UpdatedAt,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationBadRequest builds a project-service service
+// update-project-formation endpoint BadRequest error.
+func NewUpdateProjectFormationBadRequest(body *UpdateProjectFormationBadRequestResponseBody) *projectservice.BadRequestError {
+	v := &projectservice.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationInternalServerError builds a project-service
+// service update-project-formation endpoint InternalServerError error.
+func NewUpdateProjectFormationInternalServerError(body *UpdateProjectFormationInternalServerErrorResponseBody) *projectservice.InternalServerError {
+	v := &projectservice.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationNotFound builds a project-service service
+// update-project-formation endpoint NotFound error.
+func NewUpdateProjectFormationNotFound(body *UpdateProjectFormationNotFoundResponseBody) *projectservice.NotFoundError {
+	v := &projectservice.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationPreconditionFailed builds a project-service service
+// update-project-formation endpoint PreconditionFailed error.
+func NewUpdateProjectFormationPreconditionFailed(body *UpdateProjectFormationPreconditionFailedResponseBody) *projectservice.PreconditionFailedError {
+	v := &projectservice.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationPreconditionRequired builds a project-service
+// service update-project-formation endpoint PreconditionRequired error.
+func NewUpdateProjectFormationPreconditionRequired(body *UpdateProjectFormationPreconditionRequiredResponseBody) *projectservice.PreconditionRequiredError {
+	v := &projectservice.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateProjectFormationServiceUnavailable builds a project-service service
+// update-project-formation endpoint ServiceUnavailable error.
+func NewUpdateProjectFormationServiceUnavailable(body *UpdateProjectFormationServiceUnavailableResponseBody) *projectservice.ServiceUnavailableError {
+	v := &projectservice.ServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
 }
 
 // NewGetProjectsResultOK builds a "project-service" service "get-projects"
@@ -4003,6 +4361,118 @@ func NewDeleteProjectDocumentServiceUnavailable(body *DeleteProjectDocumentServi
 	return v
 }
 
+// ValidateGetProjectFormationResponseBody runs the validations defined on
+// Get-Project-FormationResponseBody
+func ValidateGetProjectFormationResponseBody(body *GetProjectFormationResponseBody) (err error) {
+	if body.UID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.uid", *body.UID, goa.FormatUUID))
+	}
+	if body.SoftwareLicense != nil {
+		if !(*body.SoftwareLicense == "Apache-2.0" || *body.SoftwareLicense == "MIT" || *body.SoftwareLicense == "BSD-3-Clause" || *body.SoftwareLicense == "BSD-2-Clause" || *body.SoftwareLicense == "GPL-2.0-only" || *body.SoftwareLicense == "GPL-2.0-or-later" || *body.SoftwareLicense == "GPL-3.0-or-later" || *body.SoftwareLicense == "LGPL-2.1-or-later" || *body.SoftwareLicense == "MPL-2.0" || *body.SoftwareLicense == "ISC" || *body.SoftwareLicense == "EPL-2.0" || *body.SoftwareLicense == "GPL-2.0" || *body.SoftwareLicense == "GPL-3.0" || *body.SoftwareLicense == "LGPL-2.1" || *body.SoftwareLicense == "LGPL-3.0" || *body.SoftwareLicense == "Community Specification License 1.0" || *body.SoftwareLicense == "Other" || *body.SoftwareLicense == "TBD / NA") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.software_license", *body.SoftwareLicense, []any{"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "MPL-2.0", "ISC", "EPL-2.0", "GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA"}))
+		}
+	}
+	if body.SpecificationLicense != nil {
+		if !(*body.SpecificationLicense == "Community Specification License 1.0" || *body.SpecificationLicense == "Joint Development Foundation Final Specification Agreement (FSA)" || *body.SpecificationLicense == "OWFa 1.0 (Patent and Copyright Grants)" || *body.SpecificationLicense == "OWFa 0.9 (Patent Only)" || *body.SpecificationLicense == "CC-BY-4.0" || *body.SpecificationLicense == "CC-BY-SA-4.0" || *body.SpecificationLicense == "CC0-1.0" || *body.SpecificationLicense == "Apache-2.0" || *body.SpecificationLicense == "Community Specification License" || *body.SpecificationLicense == "RAND-RF" || *body.SpecificationLicense == "RAND" || *body.SpecificationLicense == "International Mode" || *body.SpecificationLicense == "W3C Mode" || *body.SpecificationLicense == "Open Web Foundation Agreement 1.0 Mode" || *body.SpecificationLicense == "No Patent License" || *body.SpecificationLicense == "Not Applicable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.specification_license", *body.SpecificationLicense, []any{"Community Specification License 1.0", "Joint Development Foundation Final Specification Agreement (FSA)", "OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode", "Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable"}))
+		}
+	}
+	if body.DocumentationLicense != nil {
+		if !(*body.DocumentationLicense == "CC-BY-4.0" || *body.DocumentationLicense == "CC-BY-SA-4.0" || *body.DocumentationLicense == "CC0-1.0" || *body.DocumentationLicense == "Apache-2.0" || *body.DocumentationLicense == "MIT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.documentation_license", *body.DocumentationLicense, []any{"CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}))
+		}
+	}
+	if body.DataLicense != nil {
+		if !(*body.DataLicense == "CDLA-Permissive-2.0" || *body.DataLicense == "CDLA-Permissive-1.0" || *body.DataLicense == "CDLA-Sharing-1.0" || *body.DataLicense == "OpenMDW-1.0" || *body.DataLicense == "ODbL-1.0" || *body.DataLicense == "CC-BY-4.0" || *body.DataLicense == "CC0-1.0") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.data_license", *body.DataLicense, []any{"CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0"}))
+		}
+	}
+	if body.ContributionAgreementNeeded != nil {
+		if !(*body.ContributionAgreementNeeded == "Yes" || *body.ContributionAgreementNeeded == "No" || *body.ContributionAgreementNeeded == "Not Defined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.contribution_agreement_needed", *body.ContributionAgreementNeeded, []any{"Yes", "No", "Not Defined"}))
+		}
+	}
+	if body.ContributionAgreementURL != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.contribution_agreement_url", *body.ContributionAgreementURL, goa.FormatURI))
+	}
+	if body.ContributionAgreementURL != nil {
+		if utf8.RuneCountInString(*body.ContributionAgreementURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.contribution_agreement_url", *body.ContributionAgreementURL, utf8.RuneCountInString(*body.ContributionAgreementURL), 2048, false))
+		}
+	}
+	if body.GovernanceDocumentURL != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.governance_document_url", *body.GovernanceDocumentURL, goa.FormatURI))
+	}
+	if body.GovernanceDocumentURL != nil {
+		if utf8.RuneCountInString(*body.GovernanceDocumentURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.governance_document_url", *body.GovernanceDocumentURL, utf8.RuneCountInString(*body.GovernanceDocumentURL), 2048, false))
+		}
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	if body.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationResponseBody runs the validations defined on
+// Update-Project-FormationResponseBody
+func ValidateUpdateProjectFormationResponseBody(body *UpdateProjectFormationResponseBody) (err error) {
+	if body.UID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.uid", *body.UID, goa.FormatUUID))
+	}
+	if body.SoftwareLicense != nil {
+		if !(*body.SoftwareLicense == "Apache-2.0" || *body.SoftwareLicense == "MIT" || *body.SoftwareLicense == "BSD-3-Clause" || *body.SoftwareLicense == "BSD-2-Clause" || *body.SoftwareLicense == "GPL-2.0-only" || *body.SoftwareLicense == "GPL-2.0-or-later" || *body.SoftwareLicense == "GPL-3.0-or-later" || *body.SoftwareLicense == "LGPL-2.1-or-later" || *body.SoftwareLicense == "MPL-2.0" || *body.SoftwareLicense == "ISC" || *body.SoftwareLicense == "EPL-2.0" || *body.SoftwareLicense == "GPL-2.0" || *body.SoftwareLicense == "GPL-3.0" || *body.SoftwareLicense == "LGPL-2.1" || *body.SoftwareLicense == "LGPL-3.0" || *body.SoftwareLicense == "Community Specification License 1.0" || *body.SoftwareLicense == "Other" || *body.SoftwareLicense == "TBD / NA") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.software_license", *body.SoftwareLicense, []any{"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "MPL-2.0", "ISC", "EPL-2.0", "GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA"}))
+		}
+	}
+	if body.SpecificationLicense != nil {
+		if !(*body.SpecificationLicense == "Community Specification License 1.0" || *body.SpecificationLicense == "Joint Development Foundation Final Specification Agreement (FSA)" || *body.SpecificationLicense == "OWFa 1.0 (Patent and Copyright Grants)" || *body.SpecificationLicense == "OWFa 0.9 (Patent Only)" || *body.SpecificationLicense == "CC-BY-4.0" || *body.SpecificationLicense == "CC-BY-SA-4.0" || *body.SpecificationLicense == "CC0-1.0" || *body.SpecificationLicense == "Apache-2.0" || *body.SpecificationLicense == "Community Specification License" || *body.SpecificationLicense == "RAND-RF" || *body.SpecificationLicense == "RAND" || *body.SpecificationLicense == "International Mode" || *body.SpecificationLicense == "W3C Mode" || *body.SpecificationLicense == "Open Web Foundation Agreement 1.0 Mode" || *body.SpecificationLicense == "No Patent License" || *body.SpecificationLicense == "Not Applicable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.specification_license", *body.SpecificationLicense, []any{"Community Specification License 1.0", "Joint Development Foundation Final Specification Agreement (FSA)", "OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode", "Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable"}))
+		}
+	}
+	if body.DocumentationLicense != nil {
+		if !(*body.DocumentationLicense == "CC-BY-4.0" || *body.DocumentationLicense == "CC-BY-SA-4.0" || *body.DocumentationLicense == "CC0-1.0" || *body.DocumentationLicense == "Apache-2.0" || *body.DocumentationLicense == "MIT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.documentation_license", *body.DocumentationLicense, []any{"CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}))
+		}
+	}
+	if body.DataLicense != nil {
+		if !(*body.DataLicense == "CDLA-Permissive-2.0" || *body.DataLicense == "CDLA-Permissive-1.0" || *body.DataLicense == "CDLA-Sharing-1.0" || *body.DataLicense == "OpenMDW-1.0" || *body.DataLicense == "ODbL-1.0" || *body.DataLicense == "CC-BY-4.0" || *body.DataLicense == "CC0-1.0") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.data_license", *body.DataLicense, []any{"CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0"}))
+		}
+	}
+	if body.ContributionAgreementNeeded != nil {
+		if !(*body.ContributionAgreementNeeded == "Yes" || *body.ContributionAgreementNeeded == "No" || *body.ContributionAgreementNeeded == "Not Defined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.contribution_agreement_needed", *body.ContributionAgreementNeeded, []any{"Yes", "No", "Not Defined"}))
+		}
+	}
+	if body.ContributionAgreementURL != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.contribution_agreement_url", *body.ContributionAgreementURL, goa.FormatURI))
+	}
+	if body.ContributionAgreementURL != nil {
+		if utf8.RuneCountInString(*body.ContributionAgreementURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.contribution_agreement_url", *body.ContributionAgreementURL, utf8.RuneCountInString(*body.ContributionAgreementURL), 2048, false))
+		}
+	}
+	if body.GovernanceDocumentURL != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.governance_document_url", *body.GovernanceDocumentURL, goa.FormatURI))
+	}
+	if body.GovernanceDocumentURL != nil {
+		if utf8.RuneCountInString(*body.GovernanceDocumentURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.governance_document_url", *body.GovernanceDocumentURL, utf8.RuneCountInString(*body.GovernanceDocumentURL), 2048, false))
+		}
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	if body.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateGetProjectsResponseBody runs the validations defined on
 // Get-ProjectsResponseBody
 func ValidateGetProjectsResponseBody(body *GetProjectsResponseBody) (err error) {
@@ -4771,6 +5241,119 @@ func ValidateUpdateProjectDocumentResponseBody(body *UpdateProjectDocumentRespon
 	}
 	if body.UpdatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateGetProjectFormationInternalServerErrorResponseBody runs the
+// validations defined on
+// get-project-formation_InternalServerError_response_body
+func ValidateGetProjectFormationInternalServerErrorResponseBody(body *GetProjectFormationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetProjectFormationNotFoundResponseBody runs the validations defined
+// on get-project-formation_NotFound_response_body
+func ValidateGetProjectFormationNotFoundResponseBody(body *GetProjectFormationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetProjectFormationServiceUnavailableResponseBody runs the
+// validations defined on get-project-formation_ServiceUnavailable_response_body
+func ValidateGetProjectFormationServiceUnavailableResponseBody(body *GetProjectFormationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationBadRequestResponseBody runs the validations
+// defined on update-project-formation_BadRequest_response_body
+func ValidateUpdateProjectFormationBadRequestResponseBody(body *UpdateProjectFormationBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationInternalServerErrorResponseBody runs the
+// validations defined on
+// update-project-formation_InternalServerError_response_body
+func ValidateUpdateProjectFormationInternalServerErrorResponseBody(body *UpdateProjectFormationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationNotFoundResponseBody runs the validations
+// defined on update-project-formation_NotFound_response_body
+func ValidateUpdateProjectFormationNotFoundResponseBody(body *UpdateProjectFormationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationPreconditionFailedResponseBody runs the
+// validations defined on
+// update-project-formation_PreconditionFailed_response_body
+func ValidateUpdateProjectFormationPreconditionFailedResponseBody(body *UpdateProjectFormationPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationPreconditionRequiredResponseBody runs the
+// validations defined on
+// update-project-formation_PreconditionRequired_response_body
+func ValidateUpdateProjectFormationPreconditionRequiredResponseBody(body *UpdateProjectFormationPreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateProjectFormationServiceUnavailableResponseBody runs the
+// validations defined on
+// update-project-formation_ServiceUnavailable_response_body
+func ValidateUpdateProjectFormationServiceUnavailableResponseBody(body *UpdateProjectFormationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	return
 }
@@ -5866,6 +6449,62 @@ func ValidateDeleteProjectDocumentServiceUnavailableResponseBody(body *DeletePro
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateProjectFormationResponseBody runs the validations defined on
+// ProjectFormationResponseBody
+func ValidateProjectFormationResponseBody(body *ProjectFormationResponseBody) (err error) {
+	if body.UID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.uid", *body.UID, goa.FormatUUID))
+	}
+	if body.SoftwareLicense != nil {
+		if !(*body.SoftwareLicense == "Apache-2.0" || *body.SoftwareLicense == "MIT" || *body.SoftwareLicense == "BSD-3-Clause" || *body.SoftwareLicense == "BSD-2-Clause" || *body.SoftwareLicense == "GPL-2.0-only" || *body.SoftwareLicense == "GPL-2.0-or-later" || *body.SoftwareLicense == "GPL-3.0-or-later" || *body.SoftwareLicense == "LGPL-2.1-or-later" || *body.SoftwareLicense == "MPL-2.0" || *body.SoftwareLicense == "ISC" || *body.SoftwareLicense == "EPL-2.0" || *body.SoftwareLicense == "GPL-2.0" || *body.SoftwareLicense == "GPL-3.0" || *body.SoftwareLicense == "LGPL-2.1" || *body.SoftwareLicense == "LGPL-3.0" || *body.SoftwareLicense == "Community Specification License 1.0" || *body.SoftwareLicense == "Other" || *body.SoftwareLicense == "TBD / NA") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.software_license", *body.SoftwareLicense, []any{"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "MPL-2.0", "ISC", "EPL-2.0", "GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0", "Community Specification License 1.0", "Other", "TBD / NA"}))
+		}
+	}
+	if body.SpecificationLicense != nil {
+		if !(*body.SpecificationLicense == "Community Specification License 1.0" || *body.SpecificationLicense == "Joint Development Foundation Final Specification Agreement (FSA)" || *body.SpecificationLicense == "OWFa 1.0 (Patent and Copyright Grants)" || *body.SpecificationLicense == "OWFa 0.9 (Patent Only)" || *body.SpecificationLicense == "CC-BY-4.0" || *body.SpecificationLicense == "CC-BY-SA-4.0" || *body.SpecificationLicense == "CC0-1.0" || *body.SpecificationLicense == "Apache-2.0" || *body.SpecificationLicense == "Community Specification License" || *body.SpecificationLicense == "RAND-RF" || *body.SpecificationLicense == "RAND" || *body.SpecificationLicense == "International Mode" || *body.SpecificationLicense == "W3C Mode" || *body.SpecificationLicense == "Open Web Foundation Agreement 1.0 Mode" || *body.SpecificationLicense == "No Patent License" || *body.SpecificationLicense == "Not Applicable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.specification_license", *body.SpecificationLicense, []any{"Community Specification License 1.0", "Joint Development Foundation Final Specification Agreement (FSA)", "OWFa 1.0 (Patent and Copyright Grants)", "OWFa 0.9 (Patent Only)", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "Community Specification License", "RAND-RF", "RAND", "International Mode", "W3C Mode", "Open Web Foundation Agreement 1.0 Mode", "No Patent License", "Not Applicable"}))
+		}
+	}
+	if body.DocumentationLicense != nil {
+		if !(*body.DocumentationLicense == "CC-BY-4.0" || *body.DocumentationLicense == "CC-BY-SA-4.0" || *body.DocumentationLicense == "CC0-1.0" || *body.DocumentationLicense == "Apache-2.0" || *body.DocumentationLicense == "MIT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.documentation_license", *body.DocumentationLicense, []any{"CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "Apache-2.0", "MIT"}))
+		}
+	}
+	if body.DataLicense != nil {
+		if !(*body.DataLicense == "CDLA-Permissive-2.0" || *body.DataLicense == "CDLA-Permissive-1.0" || *body.DataLicense == "CDLA-Sharing-1.0" || *body.DataLicense == "OpenMDW-1.0" || *body.DataLicense == "ODbL-1.0" || *body.DataLicense == "CC-BY-4.0" || *body.DataLicense == "CC0-1.0") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.data_license", *body.DataLicense, []any{"CDLA-Permissive-2.0", "CDLA-Permissive-1.0", "CDLA-Sharing-1.0", "OpenMDW-1.0", "ODbL-1.0", "CC-BY-4.0", "CC0-1.0"}))
+		}
+	}
+	if body.ContributionAgreementNeeded != nil {
+		if !(*body.ContributionAgreementNeeded == "Yes" || *body.ContributionAgreementNeeded == "No" || *body.ContributionAgreementNeeded == "Not Defined") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.contribution_agreement_needed", *body.ContributionAgreementNeeded, []any{"Yes", "No", "Not Defined"}))
+		}
+	}
+	if body.ContributionAgreementURL != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.contribution_agreement_url", *body.ContributionAgreementURL, goa.FormatURI))
+	}
+	if body.ContributionAgreementURL != nil {
+		if utf8.RuneCountInString(*body.ContributionAgreementURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.contribution_agreement_url", *body.ContributionAgreementURL, utf8.RuneCountInString(*body.ContributionAgreementURL), 2048, false))
+		}
+	}
+	if body.GovernanceDocumentURL != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.governance_document_url", *body.GovernanceDocumentURL, goa.FormatURI))
+	}
+	if body.GovernanceDocumentURL != nil {
+		if utf8.RuneCountInString(*body.GovernanceDocumentURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.governance_document_url", *body.GovernanceDocumentURL, utf8.RuneCountInString(*body.GovernanceDocumentURL), 2048, false))
+		}
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	if body.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
 	}
 	return
 }

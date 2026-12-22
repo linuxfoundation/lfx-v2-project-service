@@ -18,6 +18,8 @@ import (
 
 // Client is the "project-service" service client.
 type Client struct {
+	GetProjectFormationEndpoint     goa.Endpoint
+	UpdateProjectFormationEndpoint  goa.Endpoint
 	GetProjectsEndpoint             goa.Endpoint
 	CreateProjectEndpoint           goa.Endpoint
 	GetOneProjectBaseEndpoint       goa.Endpoint
@@ -44,8 +46,10 @@ type Client struct {
 }
 
 // NewClient initializes a "project-service" service client given the endpoints.
-func NewClient(getProjects, createProject, getOneProjectBase, getOneProjectSettings, updateProjectBase, updateProjectSettings, deleteProject, resolveProjectSlug, readyz, livez, createProjectLink, getProjectLink, updateProjectLink, deleteProjectLink, createProjectFolder, getProjectFolder, updateProjectFolder, deleteProjectFolder, uploadProjectDocument, getProjectDocument, downloadProjectDocument, updateProjectDocument, deleteProjectDocument goa.Endpoint) *Client {
+func NewClient(getProjectFormation, updateProjectFormation, getProjects, createProject, getOneProjectBase, getOneProjectSettings, updateProjectBase, updateProjectSettings, deleteProject, resolveProjectSlug, readyz, livez, createProjectLink, getProjectLink, updateProjectLink, deleteProjectLink, createProjectFolder, getProjectFolder, updateProjectFolder, deleteProjectFolder, uploadProjectDocument, getProjectDocument, downloadProjectDocument, updateProjectDocument, deleteProjectDocument goa.Endpoint) *Client {
 	return &Client{
+		GetProjectFormationEndpoint:     getProjectFormation,
+		UpdateProjectFormationEndpoint:  updateProjectFormation,
 		GetProjectsEndpoint:             getProjects,
 		CreateProjectEndpoint:           createProject,
 		GetOneProjectBaseEndpoint:       getOneProjectBase,
@@ -70,6 +74,41 @@ func NewClient(getProjects, createProject, getOneProjectBase, getOneProjectSetti
 		UpdateProjectDocumentEndpoint:   updateProjectDocument,
 		DeleteProjectDocumentEndpoint:   deleteProjectDocument,
 	}
+}
+
+// GetProjectFormation calls the "get-project-formation" endpoint of the
+// "project-service" service.
+// GetProjectFormation may return the following errors:
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ServiceUnavailableError): Service unavailable
+//   - error: internal error
+func (c *Client) GetProjectFormation(ctx context.Context, p *GetProjectFormationPayload) (res *GetProjectFormationResult, err error) {
+	var ires any
+	ires, err = c.GetProjectFormationEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GetProjectFormationResult), nil
+}
+
+// UpdateProjectFormation calls the "update-project-formation" endpoint of the
+// "project-service" service.
+// UpdateProjectFormation may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "PreconditionFailed" (type *PreconditionFailedError): If-Match does not match the current revision
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header is required
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ServiceUnavailableError): Service unavailable
+//   - error: internal error
+func (c *Client) UpdateProjectFormation(ctx context.Context, p *UpdateProjectFormationPayload) (res *ProjectFormation, err error) {
+	var ires any
+	ires, err = c.UpdateProjectFormationEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ProjectFormation), nil
 }
 
 // GetProjects calls the "get-projects" endpoint of the "project-service"

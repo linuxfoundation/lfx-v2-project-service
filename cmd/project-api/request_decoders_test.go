@@ -46,6 +46,9 @@ func TestProjectRequestDecoder(t *testing.T) {
 		{name: "vendor JSON content type falls through to the default decoder", method: http.MethodPost, path: "/projects", contentType: "application/vnd.api+json"},
 		{name: "malformed content type falls through to the default decoder", method: http.MethodPost, path: "/projects", contentType: "///"},
 		{name: "other methods fall through to the default decoder", method: http.MethodPut, path: "/projects", contentType: "application/json"},
+		{name: "PUT formation with JSON content type uses the custom decoder", method: http.MethodPut, path: "/projects/abc/formation", contentType: "application/json", wantCustom: true},
+		{name: "GET formation falls through to the default decoder", method: http.MethodGet, path: "/projects/abc/formation", contentType: "application/json"},
+		{name: "PUT on another project sub-path falls through to the default decoder", method: http.MethodPut, path: "/projects/abc/settings", contentType: "application/json"},
 		{name: "other paths fall through to the default decoder", method: http.MethodPost, path: "/projects/abc", contentType: "application/json"},
 	}
 
@@ -186,6 +189,55 @@ func TestProjectRequestDecoder(t *testing.T) {
 				assert.Equal(t, tt.wantEndpointCalled, endpointCalled)
 			})
 		}
+	})
+
+	// A top-level null would decode into an empty payload and, with a matching If-Match, clear the
+	// whole formation record. Null fields inside an object still clear that field.
+	t.Run("formation rejects a body that is not a single object", func(t *testing.T) {
+		decode := func(body string, v any) error {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation", strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			return projectRequestDecoder(r).Decode(v)
+		}
+
+		for _, body := range []string{`null`, ` null `, "\nnull\n", `null {}`, `{} {}`, `{} null`, `{}x`, `[]`, `"x"`} {
+			var b projsvchttpserver.UpdateProjectFormationRequestBody
+			assert.Error(t, decode(body, &b), "body %q must be rejected", body)
+		}
+
+		var empty projsvchttpserver.UpdateProjectFormationRequestBody
+		require.NoError(t, decode("{}\n", &empty), "an empty object, trailing whitespace included, is a valid full replace")
+
+		var nulls projsvchttpserver.UpdateProjectFormationRequestBody
+		require.NoError(t, decode(`{"software_license":null,"has_repositories":null}`, &nulls), "null fields inside an object are accepted")
+		assert.Nil(t, nulls.HasRepositories)
+	})
+
+	// Other content types would be decoded without the object check and could clear the record.
+	t.Run("formation rejects non-JSON content types", func(t *testing.T) {
+		for _, contentType := range []string{"application/xml", "application/gob", "application/vnd.api+json", "text/plain", "///"} {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation", strings.NewReader(`<a></a>`))
+			r.Header.Set("Content-Type", contentType)
+			var b projsvchttpserver.UpdateProjectFormationRequestBody
+			assert.Error(t, projectRequestDecoder(r).Decode(&b), "content type %q must be rejected", contentType)
+		}
+	})
+
+	// A misspelled key would clear the field on a full replace, while a fetched record sent back
+	// with its server-managed keys must still be accepted.
+	t.Run("formation rejects unknown keys", func(t *testing.T) {
+		decode := func(body string) error {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/x/formation", strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			var b projsvchttpserver.UpdateProjectFormationRequestBody
+			return projectRequestDecoder(r).Decode(&b)
+		}
+
+		for _, body := range []string{`{"softwareLicense":"MIT"}`, `{"Software_License":"MIT"}`, `{"data_license":"CC0-1.0","extra":1}`} {
+			assert.Error(t, decode(body), "body %q must be rejected", body)
+		}
+
+		require.NoError(t, decode(`{"uid":"x","created_at":"x","updated_at":"x","software_license":"MIT","specification_license":null,"documentation_license":null,"data_license":null,"contribution_agreement_needed":null,"contribution_agreement_url":null,"governance_document_url":null,"has_repositories":true}`))
 	})
 }
 

@@ -4,8 +4,10 @@
 package nats
 
 import (
+	"context"
 	"errors"
 	"strings"
+	"sync"
 
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -26,8 +28,15 @@ func isJetStreamCASConflict(err error) bool {
 type NatsRepository struct {
 	Projects        INatsKeyValue
 	ProjectSettings INatsKeyValue
-	Links           INatsKeyValue
-	Folders         INatsKeyValue
-	Documents       INatsKeyValue
-	DocumentFiles   INatsObjectStore
+	// ProjectFormation holds one formation record per project, keyed by project UID.
+	// It is nil while the bucket is not provisioned, so read it through formationKV.
+	ProjectFormation INatsKeyValue
+	Links            INatsKeyValue
+	Folders          INatsKeyValue
+	Documents        INatsKeyValue
+	DocumentFiles    INatsObjectStore
+
+	// openProjectFormation looks the formation bucket up again until it is found.
+	openProjectFormation func(context.Context) (INatsKeyValue, error)
+	formationMu          sync.Mutex
 }
