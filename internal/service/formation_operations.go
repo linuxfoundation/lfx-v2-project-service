@@ -73,6 +73,9 @@ func (s *ProjectsService) GetProjectFormation(ctx context.Context, payload *proj
 
 	formation, revision, err := s.FormationRepository.GetProjectFormation(ctx, payload.UID)
 	if err != nil {
+		if errors.Is(err, domain.ErrServiceUnavailable) {
+			return nil, domain.ErrServiceUnavailable
+		}
 		if !errors.Is(err, domain.ErrProjectFormationNotFound) {
 			slog.ErrorContext(ctx, "error getting project formation from store", constants.ErrKey, err)
 			return nil, domain.ErrInternal
@@ -119,6 +122,9 @@ func (s *ProjectsService) UpdateProjectFormation(ctx context.Context, payload *p
 			if errors.Is(err, domain.ErrProjectFormationNotFound) {
 				existing, existingRevision = nil, 0
 				return nil
+			}
+			if errors.Is(err, domain.ErrServiceUnavailable) {
+				return domain.ErrServiceUnavailable
 			}
 			slog.ErrorContext(ctx, "error getting project formation from store", constants.ErrKey, err)
 			return domain.ErrInternal

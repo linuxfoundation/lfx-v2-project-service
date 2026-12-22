@@ -92,6 +92,16 @@ func TestProjectsService_GetProjectFormation(t *testing.T) {
 		assert.Equal(t, domain.ErrInternal, err)
 	})
 
+	t.Run("unavailable store stays unavailable", func(t *testing.T) {
+		svc, projectRepo, formationRepo, _ := newFormationTestService()
+		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+		formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(nil, uint64(0), domain.ErrServiceUnavailable)
+
+		_, err := svc.GetProjectFormation(context.Background(), &projsvc.GetProjectFormationPayload{UID: "proj-1"})
+
+		assert.Equal(t, domain.ErrServiceUnavailable, err)
+	})
+
 	t.Run("stored record is returned with its revision", func(t *testing.T) {
 		svc, projectRepo, formationRepo, _ := newFormationTestService()
 		projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
@@ -332,6 +342,19 @@ func TestProjectsService_UpdateProjectFormation(t *testing.T) {
 		_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr("4")})
 
 		assert.Equal(t, domain.ErrInternal, err)
+	})
+
+	t.Run("unavailable store stays unavailable", func(t *testing.T) {
+		for _, ifMatch := range []string{"0", "4"} {
+			svc, projectRepo, formationRepo, _ := newFormationTestService()
+			projectRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+			formationRepo.On("GetProjectFormation", mock.Anything, "proj-1").Return(nil, uint64(0), domain.ErrServiceUnavailable)
+
+			_, err := svc.UpdateProjectFormation(context.Background(), &projsvc.UpdateProjectFormationPayload{UID: "proj-1", IfMatch: misc.StringPtr(ifMatch)})
+
+			assert.Equal(t, domain.ErrServiceUnavailable, err, "If-Match %s", ifMatch)
+			formationRepo.AssertNotCalled(t, "PutProjectFormation", mock.Anything, mock.Anything, mock.Anything)
+		}
 	})
 
 	t.Run("store failure while writing is internal", func(t *testing.T) {

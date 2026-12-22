@@ -98,7 +98,7 @@ func TestNewHTTPHandler(t *testing.T) {
 
 		for _, tc := range [][2]string{{"application/xml", "<a></a>"}, {"application/json", "null {}"}, {"application/json", `{"softwareLicense":"MIT"}`}} {
 			contentType, body := tc[0], tc[1]
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/7cad5a8d-19d0-41a4-81a6-043453daf9ee/formation?v=1", strings.NewReader(body))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/projects/00000000-0000-4000-8000-000000000001/formation?v=1", strings.NewReader(body))
 			req.Header.Set("Content-Type", contentType)
 			req.Header.Set("Authorization", "Bearer token")
 			req.Header.Set("If-Match", "1")
