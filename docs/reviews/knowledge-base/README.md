@@ -65,20 +65,19 @@ the Goa design (`api/project/v1/design/types.go`), and
 | File | Patterns | Read when |
 | --- | --- | --- |
 | `chart-and-helm.md` | 5 | `charts/lfx-v2-project-service/**` changed |
-| `nats-and-messaging.md` | 4 | `internal/service/*_operations.go`, `project_subscriber.go`, `document_subscriber.go`, `internal/infrastructure/nats/**`, `internal/domain/message.go`, `pkg/events/**`, or a new publish goroutine |
+| `nats-and-messaging.md` | 3 | `internal/service/*_operations.go`, `project_subscriber.go`, `document_subscriber.go`, `internal/infrastructure/nats/**`, `internal/domain/message.go`, `pkg/events/**`, or a new publish goroutine |
 | `goa-design-and-validation.md` | 4 | `api/project/v1/design/**`, `api/project/v1/gen/**`, `cmd/project-api/service_endpoint_*.go`, or `charts/.../templates/ruleset.yaml` |
 | `converters-and-errors.md` | 3 | `internal/service/converters.go`, `*_operations.go`, `internal/domain/errors.go`, `internal/domain/message.go`, `internal/infrastructure/nats/repository*.go`, `pkg/events/**`, `service_endpoint.go` (the `handleError` mapping), or `service_endpoint_project.go` |
 | `logging-and-pii.md` | 2 | `internal/service/project_subscriber.go`, `internal/service/document_subscriber.go`, `internal/service/email/**`, `internal/infrastructure/middleware/**`, or any `slog.*Context` on user/notification data |
 | `known-false-positives.md` | (floor filter) | always |
 
-Total: 18 promoted patterns + the false-positive floor.
+Total: 17 promoted patterns + the false-positive floor.
 
 ## Highest-value patterns
 
-- `nats-and-messaging/goroutine-captures-request-ctx` and `/xsync-not-honored`
-  (PR #60) — background indexer publishes that drop silently on request teardown,
-  or async-when-sync-was-requested. Data-integrity + contract; recurred across
-  every link/folder/document operation.
+- `nats-and-messaging/goroutine-captures-request-ctx` (PR #60) — background
+  indexer publishes that drop silently on request teardown. Data-integrity;
+  recurred across every link/folder/document operation.
 - `chart-and-helm/control-line-indentation` (PRs #7, #10) — the repo's most
   recurrent break; `helm template | kubectl apply` failures from `{{- if }}` at
   list-item indentation.

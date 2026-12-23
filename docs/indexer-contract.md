@@ -9,13 +9,11 @@ This document is the authoritative reference for all data the project service se
 ## Delivery and Acknowledgement
 
 Indexer messages are always published **fire-and-forget** via `conn.Publish`.
-The `sync bool` parameter in `SendIndexerMessage` no longer controls the NATS
-delivery mode — it is always treated as `false` at the NATS layer, so no
-request/reply handshake is attempted. The service layer may still use the flag
-to decide whether to call `SendIndexerMessage` inline or from a background
-goroutine (for example, link/folder/document operations branch on it for their
-own error-reporting strategy), but either path results in a fire-and-forget
-`conn.Publish` at the transport layer.
+No request/reply handshake is attempted, so a successful write does not mean the
+index is up to date. `X-Sync` is accepted for backward compatibility but has no
+effect. Project create, update, and delete, and project formation updates, wait
+for the publish call and return an internal error if it fails; link, folder, and
+document writes publish from a background goroutine and only log publish errors.
 
 **Why:** `lfx-v2-indexer-service#68` migrated the indexer from core NATS
 `QueueSubscribeWithReply` to a JetStream durable consumer. Under JetStream with
