@@ -83,7 +83,7 @@ Lookup keys also live inside the owning buckets:
 
 ## Publish order
 
-Every successful write performs storage first, then publish. Project base/settings writes use synchronous goroutine groups in the request path; link/folder/document writes publish synchronously only when `X-Sync: true`, otherwise they publish in a `context.WithoutCancel(ctx)` background goroutine.
+Every successful write performs storage first, then publish. Project base/settings writes use synchronous goroutine groups in the request path; link/folder/document writes always publish in a `context.WithoutCancel(ctx)` background goroutine. `X-Sync` is accepted for backward compatibility but has no effect. Indexer messages are published fire-and-forget to a durable JetStream stream, so a successful write does not mean the index is up to date.
 
 1. Validate input and authorize via Heimdall (handled before the request reaches the service layer).
 2. Read current revision if the operation is conditional.
@@ -92,6 +92,6 @@ Every successful write performs storage first, then publish. Project base/settin
 5. Publish FGA access message (`lfx.fga-sync.update_access` on create/update, `lfx.fga-sync.delete_access` on delete) for resources with their own access model.
 6. Publish local notification subjects where documented (`lfx.projects-api.project_settings.updated`, `lfx.projects-api.project_document.created`, `lfx.projects-api.project_link.created`).
 
-Storage is not rolled back for publish failures. Project base/settings publish failures return `domain.ErrInternal` from the request after the storage write. Link/folder/document publish failures return an error when `X-Sync: true`; when `X-Sync` is omitted or false, they are logged with `slog.WarnContext` in the background. The `MessageBuilder` also logs NATS send failures with the `subject`.
+Storage is not rolled back for publish failures. Project base/settings publish failures return `domain.ErrInternal` from the request after the storage write. Link/folder/document publish failures are not returned to the caller; they are logged with `slog.WarnContext` in the background. The `MessageBuilder` also logs NATS send failures with the `subject`.
 
 Publisher implementation: `internal/infrastructure/nats/message.go`.
