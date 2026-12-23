@@ -5,6 +5,7 @@ package sync
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -12,6 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	indexerTypes "github.com/linuxfoundation/lfx-v2-indexer-service/pkg/types"
 
 	"github.com/linuxfoundation/lfx-v2-project-service/cmd/project-cli/commands"
 	"github.com/linuxfoundation/lfx-v2-project-service/internal/domain"
@@ -335,9 +338,10 @@ func (f *fakeAuditRepo) UpdateDocumentMetadata(_ context.Context, doc *models.Pr
 func TestDocumentAuditUsersRunner_run(t *testing.T) {
 	const projectUID = "00000000-0000-0000-0000-000000000001"
 
-	// Each resource was created by "alice", whose profile still needs backfilling.
+	// Each resource was created by "alice", whose profile still needs backfilling. The
+	// stored record carries her email, which the index message must not repeat.
 	newRepo := func() *fakeAuditRepo {
-		needsProfile := func() *models.UserInfo { return &models.UserInfo{Username: "alice"} }
+		needsProfile := func() *models.UserInfo { return &models.UserInfo{Username: "alice", Email: "alice@example.com"} }
 		return &fakeAuditRepo{
 			folders: []*models.ProjectFolder{{UID: "f1", ProjectUID: projectUID, Name: "Folder", CreatedBy: needsProfile()}},
 			links:   []*models.ProjectLink{{UID: "l1", ProjectUID: projectUID, Name: "Link", CreatedBy: needsProfile()}},
@@ -484,6 +488,14 @@ func TestDocumentAuditUsersRunner_run(t *testing.T) {
 			assert.Equal(t, tt.wantFailed, r.stats.Failed)
 			assert.Equal(t, tt.wantWrites, len(repo.updatedFolders)+len(repo.updatedLinks)+len(repo.updatedDocs))
 			assert.Len(t, publisher.Calls, tt.wantSent)
+			for _, call := range publisher.Calls {
+				msg, ok := call.Arguments.Get(2).(indexerTypes.IndexerMessageEnvelope)
+				require.True(t, ok)
+				raw, err := json.Marshal(msg.Data)
+				require.NoError(t, err)
+				assert.NotContains(t, string(raw), "email", "indexer data must not carry an email")
+				assert.Contains(t, string(raw), `"username":"alice"`)
+			}
 		})
 	}
 

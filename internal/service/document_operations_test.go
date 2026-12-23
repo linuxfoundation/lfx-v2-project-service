@@ -37,10 +37,28 @@ func TestProjectsService_UploadDocument(t *testing.T) {
 		folderUID   *string
 		fileName    *string // nil means "spec.pdf"
 		notReady    bool
+		principal   string
 		setupMocks  func(*domainmocks.MockProjectRepository, *domainmocks.MockDocumentRepository, *domainmocks.MockFolderRepository, *domainmocks.MockMessageBuilder)
 		wantErr     error
 		wantType    string // expected stored content type on success; empty skips the check
 	}{
+		{
+			name:        "success indexes the uploader without an email",
+			projectUID:  "proj-1",
+			docName:     "Spec",
+			contentType: "application/pdf",
+			fileData:    validFile,
+			principal:   "creator",
+			setupMocks: func(mockRepo *domainmocks.MockProjectRepository, mockDoc *domainmocks.MockDocumentRepository, mockFolder *domainmocks.MockFolderRepository, mockMsg *domainmocks.MockMessageBuilder) {
+				mockRepo.On("ProjectExists", mock.Anything, "proj-1").Return(true, nil)
+				mockDoc.On("UniqueDocumentName", mock.Anything, mock.AnythingOfType("*models.ProjectDocument")).Return("lookup/project-documents/abc", nil)
+				mockDoc.On("PutDocumentFile", mock.Anything, mock.AnythingOfType("string"), validFile).Return(nil)
+				mockDoc.On("CreateDocumentMetadata", mock.Anything, mock.MatchedBy(func(d *models.ProjectDocument) bool {
+					return d.CreatedBy != nil && d.CreatedBy.Email == "creator@example.com"
+				})).Return(nil)
+				mockMsg.On("SendProjectEventMessage", mock.Anything, constants.ProjectDocumentCreatedSubject, mock.Anything).Return(nil).Maybe()
+			},
+		},
 		{
 			name:        "success without folder",
 			projectUID:  "proj-1",
@@ -341,6 +359,16 @@ func TestProjectsService_UploadDocument(t *testing.T) {
 			svc, mockRepo, mockMsg := setupServiceForTesting()
 			mockDoc := svc.DocumentRepository.(*domainmocks.MockDocumentRepository)
 			mockFolder := svc.FolderRepository.(*domainmocks.MockFolderRepository)
+			indexed := make(chan indexerTypes.IndexerMessageEnvelope, 1)
+			ctx := context.Background()
+			if tt.principal != "" {
+				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
+				userReader := svc.UserReader.(*domainmocks.MockUserReader)
+				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
+				mockMsg.On("SendIndexerMessage", mock.Anything, constants.IndexProjectDocumentSubject, mock.Anything).
+					Run(func(a mock.Arguments) { indexed <- a.Get(2).(indexerTypes.IndexerMessageEnvelope) }).Return(nil).Once()
+			}
 			tt.setupMocks(mockRepo, mockDoc, mockFolder, mockMsg)
 			if tt.notReady {
 				svc.ProjectRepository = nil
@@ -350,7 +378,7 @@ func TestProjectsService_UploadDocument(t *testing.T) {
 				fileName = *tt.fileName
 			}
 
-			result, err := svc.UploadDocument(context.Background(), tt.projectUID, tt.docName, "", fileName, tt.contentType, tt.folderUID, tt.fileData)
+			result, err := svc.UploadDocument(ctx, tt.projectUID, tt.docName, "", fileName, tt.contentType, tt.folderUID, tt.fileData)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -362,6 +390,15 @@ func TestProjectsService_UploadDocument(t *testing.T) {
 				assert.Equal(t, tt.docName, result.Name)
 				if tt.wantType != "" {
 					assert.Equal(t, tt.wantType, result.ContentType)
+				}
+				if tt.principal != "" {
+					select {
+					case msg := <-indexed:
+						assert.Equal(t, indexerConstants.ActionCreated, msg.Action)
+						assertIndexDataHasNoEmail(t, msg.Data)
+					case <-time.After(2 * time.Second):
+						t.Fatal("expected a created indexer message")
+					}
 				}
 			}
 
@@ -713,8 +750,8 @@ func TestProjectsService_UpdateDocument(t *testing.T) {
 			FileName:    "spec.pdf",
 			FileSize:    2048,
 			ContentType: "application/pdf",
-			CreatedBy:   &models.UserInfo{Username: "creator"},
-			UpdatedBy:   &models.UserInfo{Username: "creator"},
+			CreatedBy:   &models.UserInfo{Username: "creator", Email: "creator@example.com"},
+			UpdatedBy:   &models.UserInfo{Username: "creator", Email: "creator@example.com"},
 			CreatedAt:   createdAt,
 			UpdatedAt:   createdAt,
 		}
@@ -916,7 +953,7 @@ func TestProjectsService_UpdateDocument(t *testing.T) {
 				ctx = context.WithValue(ctx, constants.PrincipalContextID, tt.principal)
 				userReader := svc.UserReader.(*domainmocks.MockUserReader)
 				userReader.On("UserMetadataByPrincipal", mock.Anything, tt.principal).Return((*domain.UserMetadata)(nil), nil)
-				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return("", nil)
+				userReader.On("PrimaryEmailByUsername", mock.Anything, tt.principal).Return(tt.principal+"@example.com", nil)
 			}
 
 			got, err := svc.UpdateDocument(ctx, "proj-1", "doc-1", tt.ifMatch, tt.docName, tt.description, tt.folderUID)
@@ -940,7 +977,8 @@ func TestProjectsService_UpdateDocument(t *testing.T) {
 				select {
 				case msg := <-m.indexed:
 					assert.Equal(t, indexerConstants.ActionUpdated, msg.Action)
-					doc, ok := msg.Data.(models.ProjectDocument)
+					doc, ok := msg.Data.(models.ProjectDocumentIndexData)
+					assertIndexDataHasNoEmail(t, msg.Data)
 					if assert.True(t, ok, "indexer data should be the updated document") {
 						assert.Equal(t, "doc-1", doc.UID)
 						assert.Equal(t, tt.docName, doc.Name)
