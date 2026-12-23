@@ -8,9 +8,8 @@ background-publish goroutines used by the sub-resource operations (links,
 folders, documents) and the project subscriber. These are data-integrity and
 contract patterns: a publish that silently never completes leaves the indexer
 or downstream services out of sync while the HTTP caller sees a 2xx. The
-`xSync` / `X-Sync` semantics and the detached-context fix recur across every
-sub-resource operation, so they are weighted high despite living in only a few
-PRs.
+detached-context fix recurs across every sub-resource operation, so it is
+weighted high despite living in only a few PRs.
 
 **Read when:** any file under `internal/service/*_operations.go`,
 `internal/service/project_subscriber.go`, `internal/service/document_subscriber.go`,
@@ -31,20 +30,6 @@ that publishes a NATS message.
 **Failure message:** Background publish goroutine captures the request-scoped ctx — request teardown cancels the publish while the endpoint already returned 2xx.
 
 **Fix:** derive `bgCtx := context.WithoutCancel(ctx)` (optionally `context.WithTimeout`) before spawning the goroutine and use `bgCtx` for the publish, mirroring `link_operations.go` / `folder_operations.go` / `document_operations.go`.
-
----
-
-## `nats-and-messaging/xsync-not-honored` — Critical
-
-**Pattern:** an operation takes an `xSync bool` (from the `X-Sync` header) but always publishes the indexer/event message in a goroutine, so `xSync=true` still returns before the publish completes and publish errors are never surfaced. This breaks the documented synchronous-operation contract.
-
-**Detect:** in `*_operations.go` functions that accept `xSync bool`, check that when `xSync` is true the `SendIndexerMessage` call is made inline (so the request blocks on the ack and the error is returned) and only spawned in a goroutine when `xSync` is false. Flag any path that publishes in a goroutine unconditionally despite an `xSync` parameter.
-
-**Empirical citation:** PR #60 `internal/service/document_operations.go:110` (CodeRabbit) — "The document indexer publish is always executed in a goroutine, so `xSync=true` still returns before the publish completes. To honor X-Sync semantics, publish inline when `xSync` is true (or use an errgroup) and only fire-and-forget when `xSync` is false." Recurred on `CreateFolder`, `DeleteFolder`, `DeleteLink`, `DeleteDocument` in the same PR; all fixed (`if xSync { ... inline ... }` present in current code).
-
-**Failure message:** Operation accepts `xSync` but always publishes async — synchronous requests return before the publish completes and errors are swallowed.
-
-**Fix:** when `xSync` is true, call `SendIndexerMessage` inline and return its error to the caller; only spawn the detached-context goroutine when `xSync` is false. Follow the existing `if xSync { ... } else { go func(){ ... }() }` shape.
 
 ---
 
