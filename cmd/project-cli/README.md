@@ -158,12 +158,16 @@ go run ./cmd/project-cli sync document-audit-users \
 
 #### `sync reindex-projects`
 
-Diffs project and project_settings documents in the OpenSearch `resources` index against
-the NATS KV project records, then republishes indexer messages for any documents found
+Diffs project, project_settings and project_formation documents in the OpenSearch `resources`
+index against the NATS KV records, then republishes indexer messages for any documents found
 missing. Use this to repair projects that exist in KV but never made it into the search
 index (and are therefore invisible to the query service and self-serve), without touching
 KV data. FGA data is untouched by default; pass `--include-access` to also republish the
 FGA access message.
+
+A project has a formation record only once one is written, so a `project_formation`
+document is expected only for projects that have a record. A missing formation bucket counts
+as no records.
 
 The hidden `ROOT` project (used for team permission assignment) is excluded from full
 scans, including `--all`, since it must not appear in the search index. Passing
@@ -252,7 +256,7 @@ The `inspect` group is read-only. It never writes to NATS, OpenSearch or OpenFGA
 
 #### `inspect project`
 
-Shows one project across every store: the KV base and settings records, the `slug/<slug>` index entry, whether the OpenSearch `project` and `project_settings` documents exist, the `global_*` OpenFGA grants against the expected set, and the number of links, folders and documents. Pass the project UID or its slug. Flags go before the argument.
+Shows one project across every store: the KV base, settings and formation records (no formation record is normal), the `slug/<slug>` index entry, whether the OpenSearch `project` and `project_settings` documents (and `project_formation`, when there is a record) exist, the `global_*` OpenFGA grants against the expected set, and the number of links, folders and documents. Pass the project UID or its slug. Flags go before the argument.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -279,11 +283,11 @@ This is a live scan, not a transactional snapshot. Reads can overlap creates, re
 
 #### `inspect orphans`
 
-Lists links, folders and documents whose project no longer exists (`orphan_link`, `orphan_folder`, `orphan_document`). `admin-delete-project` leaves these children behind on purpose, so they accumulate.
+Lists formation records, links, folders and documents whose project no longer exists (`orphan_formation`, `orphan_link`, `orphan_folder`, `orphan_document`). `admin-delete-project` leaves links, folders and documents behind on purpose (unless `--cascade-children` is passed), so they accumulate. It deletes the formation record, so an `orphan_formation` means that cleanup failed or raced a write.
 
 #### `inspect index-drift`
 
-Lists records whose OpenSearch document is missing, without publishing anything. It covers projects (the `project` and `project_settings` documents), links, folders and documents, and reports `missing_project`, `missing_project_settings`, `missing_project_link`, `missing_project_folder` and `missing_project_document`. The project diff is the one `sync reindex-projects` runs, and the hidden `ROOT` project is left out. `--resource` narrows the check to a comma-separated list of `project`, `link`, `folder` and `document` (default `all`). Needs `NATS_URL` and `OPENSEARCH_URL`.
+Lists records whose OpenSearch document is missing, without publishing anything. It covers projects (the `project`, `project_settings` and `project_formation` documents, the last only where a record exists), links, folders and documents, and reports `missing_project`, `missing_project_settings`, `missing_project_formation`, `missing_project_link`, `missing_project_folder` and `missing_project_document`. The project diff is the one `sync reindex-projects` runs, and the hidden `ROOT` project is left out. `--resource` narrows the check to a comma-separated list of `project`, `link`, `folder` and `document` (default `all`). Needs `NATS_URL` and `OPENSEARCH_URL`.
 
 Only projects can be repaired with `sync reindex-projects`; a missing link, folder or document document has no repair command yet, so it is reported here for follow-up.
 
@@ -293,7 +297,7 @@ go run ./cmd/project-cli inspect index-drift --resource=link,folder,document
 
 #### `inspect settings-access`
 
-Compares each project's direct OpenFGA tuples with what its settings call for: the `writer`, `auditor`, `meeting_coordinator`, `executive_director` and `mentorship_program_admin` rosters, plus the `parent` tuple. The expectation comes from the same message builder that `sync reindex-projects --include-access` publishes, so an email-only user, who has no username and no tuple, is not reported. Findings are `access_missing`, `access_unexpected` and `access_conditioned` with a count per relation and no usernames, plus `missing_settings` and `access_read_error`. To repair a project, run `sync reindex-projects --project-uid <uid> --force --include-access` (or `--all --include-access` for the fleet). Without `--all` or `--force`, reindex-projects skips a project whose OpenSearch documents both exist, and `--keep-direct-users` leaves `access_unexpected` tuples in place. It needs `NATS_URL`, `OPENFGA_API_URL` and `OPENFGA_STORE_ID`, and takes `--concurrency` (default 20, at most 100). Global team grants are checked by `sync verify-global-grants`.
+Compares each project's direct OpenFGA tuples with what its settings call for: the `writer`, `auditor`, `meeting_coordinator`, `executive_director` and `mentorship_program_admin` rosters, plus the `parent` tuple. The expectation comes from the same message builder that `sync reindex-projects --include-access` publishes, so an email-only user, who has no username and no tuple, is not reported. Findings are `access_missing`, `access_unexpected` and `access_conditioned` with a count per relation and no usernames, plus `missing_settings` and `access_read_error`. To repair a project, run `sync reindex-projects --project-uid <uid> --force --include-access` (or `--all --include-access` for the fleet). Without `--all` or `--force`, reindex-projects skips a project whose OpenSearch documents all exist, and `--keep-direct-users` leaves `access_unexpected` tuples in place. It needs `NATS_URL`, `OPENFGA_API_URL` and `OPENFGA_STORE_ID`, and takes `--concurrency` (default 20, at most 100). Global team grants are checked by `sync verify-global-grants`.
 
 #### `inspect children`
 

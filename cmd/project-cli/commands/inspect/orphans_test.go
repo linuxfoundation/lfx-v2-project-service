@@ -22,6 +22,12 @@ type fakeOrphanRepo struct {
 	folders   []*models.ProjectFolder
 	documents []*models.ProjectDocument
 	failOn    string
+	// formations is the formation records that exist.
+	formations []*models.ProjectFormation
+}
+
+func (f *fakeOrphanRepo) ListAllProjectFormations(context.Context) ([]*models.ProjectFormation, error) {
+	return f.formations, f.fail("formations")
 }
 
 func (f *fakeOrphanRepo) fail(op string) error {
@@ -59,24 +65,27 @@ func TestRunOrphans(t *testing.T) {
 		{
 			name: "children of live projects are not orphans",
 			repo: &fakeOrphanRepo{
-				bases:     live,
-				links:     []*models.ProjectLink{{UID: "l1", ProjectUID: uid1}},
-				folders:   []*models.ProjectFolder{{UID: "f1", ProjectUID: uid1}},
-				documents: []*models.ProjectDocument{{UID: "d1", ProjectUID: uid1}},
+				bases:      live,
+				links:      []*models.ProjectLink{{UID: "l1", ProjectUID: uid1}},
+				folders:    []*models.ProjectFolder{{UID: "f1", ProjectUID: uid1}},
+				documents:  []*models.ProjectDocument{{UID: "d1", ProjectUID: uid1}},
+				formations: []*models.ProjectFormation{{UID: uid1}},
 			},
 		},
 		{
 			name: "children of a deleted project are reported by kind",
 			repo: &fakeOrphanRepo{
-				bases:     live,
-				links:     []*models.ProjectLink{{UID: "l1", ProjectUID: uid1}, {UID: "l2", ProjectUID: uid2, Name: "docs"}},
-				folders:   []*models.ProjectFolder{{UID: "f1", ProjectUID: uid2}},
-				documents: []*models.ProjectDocument{{UID: "d1", ProjectUID: uid2}, {UID: "d2", ProjectUID: uid3}},
+				bases:      live,
+				links:      []*models.ProjectLink{{UID: "l1", ProjectUID: uid1}, {UID: "l2", ProjectUID: uid2, Name: "docs"}},
+				folders:    []*models.ProjectFolder{{UID: "f1", ProjectUID: uid2}},
+				documents:  []*models.ProjectDocument{{UID: "d1", ProjectUID: uid2}, {UID: "d2", ProjectUID: uid3}},
+				formations: []*models.ProjectFormation{{UID: uid1}, {UID: uid2}},
 			},
-			wantErr:    "found 4 problem(s)",
-			wantCounts: map[string]int{kindOrphanLink: 1, kindOrphanFolder: 1, kindOrphanDocument: 2},
+			wantErr:    "found 5 problem(s)",
+			wantCounts: map[string]int{kindOrphanFormation: 1, kindOrphanLink: 1, kindOrphanFolder: 1, kindOrphanDocument: 2},
 		},
 		{name: "project listing failure", repo: &fakeOrphanRepo{failOn: "projects"}, wantErr: "list project bases"},
+		{name: "formation listing failure", repo: &fakeOrphanRepo{failOn: "formations"}, wantErr: "list project formations"},
 		{name: "link listing failure", repo: &fakeOrphanRepo{failOn: "links"}, wantErr: "list links"},
 		{name: "folder listing failure", repo: &fakeOrphanRepo{failOn: "folders"}, wantErr: "list folders"},
 		{name: "document listing failure", repo: &fakeOrphanRepo{failOn: "documents"}, wantErr: "list documents"},
@@ -104,7 +113,7 @@ func TestRunOrphans(t *testing.T) {
 				return
 			}
 			assert.Equal(t, tt.wantCounts, report.Counts)
-			assert.Len(t, report.Findings, 4)
+			assert.Len(t, report.Findings, 5)
 		})
 	}
 }

@@ -61,6 +61,22 @@ func (p *ProjectFormation) IndexingConfig(projectUID string) *indexerTypes.Index
 	}
 }
 
+// Indexed returns the copy of the record that goes into the search index. Search
+// filters match exact values and an unset has_repositories means true, so the copy
+// carries true; the stored record and the API keep it unset.
+func (p *ProjectFormation) Indexed() ProjectFormation {
+	if p == nil {
+		return ProjectFormation{}
+	}
+
+	indexed := *p
+	if indexed.HasRepositories == nil {
+		hasRepositories := true
+		indexed.HasRepositories = &hasRepositories
+	}
+	return indexed
+}
+
 // ParentRefs generates the parent references for the project formation record.
 func (p *ProjectFormation) ParentRefs() []string {
 	if p == nil || p.UID == "" {

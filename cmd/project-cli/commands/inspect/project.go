@@ -29,6 +29,7 @@ type projectRepo interface {
 	GetProjectBase(ctx context.Context, projectUID string) (*models.ProjectBase, error)
 	GetProjectSettings(ctx context.Context, projectUID string) (*models.ProjectSettings, error)
 	GetProjectUIDFromSlug(ctx context.Context, projectSlug string) (string, error)
+	GetProjectFormation(ctx context.Context, projectUID string) (*models.ProjectFormation, uint64, error)
 	ListAllLinks(ctx context.Context, projectUID string) ([]*models.ProjectLink, error)
 	ListFolders(ctx context.Context, projectUID string) ([]*models.ProjectFolder, error)
 	ListAllDocuments(ctx context.Context, projectUID string) ([]*models.ProjectDocument, error)
@@ -44,7 +45,7 @@ type projectSubcommand struct{}
 func (s *projectSubcommand) Name() string { return "project" }
 
 func (s *projectSubcommand) Help() string {
-	return "show a project's KV records, slug index entry, OpenSearch documents and global OpenFGA grants"
+	return "show a project's KV records (formation included), slug index entry, OpenSearch documents and global OpenFGA grants"
 }
 
 func (s *projectSubcommand) Run(ctx context.Context, rc commands.RunContext) error {
@@ -114,6 +115,8 @@ type slugIndexCheck struct {
 type openSearchCheck struct {
 	ProjectDocument  bool `json:"project_document"`
 	SettingsDocument bool `json:"settings_document"`
+	// FormationDocument is set only when the project has a formation record.
+	FormationDocument *bool `json:"formation_document,omitempty"`
 }
 
 type grantCheck struct {
@@ -133,17 +136,19 @@ type childCounts struct {
 
 type projectReport struct {
 	reportStatus
-	UID             string           `json:"uid"`
-	Slug            string           `json:"slug"`
-	Name            string           `json:"name"`
-	Stage           string           `json:"stage"`
-	SettingsPresent bool             `json:"settings_present"`
-	SlugIndex       slugIndexCheck   `json:"slug_index"`
-	OpenSearch      *openSearchCheck `json:"opensearch,omitempty"`
-	Grants          *grantCheck      `json:"global_grants,omitempty"`
-	Children        childCounts      `json:"children"`
-	Skipped         []string         `json:"skipped,omitempty"`
-	Problems        []string         `json:"problems"`
+	UID             string `json:"uid"`
+	Slug            string `json:"slug"`
+	Name            string `json:"name"`
+	Stage           string `json:"stage"`
+	SettingsPresent bool   `json:"settings_present"`
+	// FormationPresent is false until the record is first written, which is not a problem.
+	FormationPresent bool             `json:"formation_present"`
+	SlugIndex        slugIndexCheck   `json:"slug_index"`
+	OpenSearch       *openSearchCheck `json:"opensearch,omitempty"`
+	Grants           *grantCheck      `json:"global_grants,omitempty"`
+	Children         childCounts      `json:"children"`
+	Skipped          []string         `json:"skipped,omitempty"`
+	Problems         []string         `json:"problems"`
 }
 
 // resolveProjectUID accepts a project UID or a slug. A UUID is taken as a UID;
@@ -209,7 +214,20 @@ func (p *projectInspector) run(ctx context.Context, target string, skipped []str
 		return fmt.Errorf("read slug index %q: %w", base.Slug, err)
 	}
 
-	if err := p.checkOpenSearch(ctx, base, report, problem); err != nil {
+	formations := map[string]*models.ProjectFormation{}
+	formation, _, err := p.repo.GetProjectFormation(ctx, uid)
+	switch {
+	case err == nil:
+		report.FormationPresent = true
+		formations[uid] = formation
+	case errors.Is(err, domain.ErrProjectFormationNotFound):
+	case errors.Is(err, domain.ErrServiceUnavailable):
+		report.Skipped = append(report.Skipped, "formation: the project formation bucket does not exist")
+	default:
+		return fmt.Errorf("get project formation %q: %w", uid, err)
+	}
+
+	if err := p.checkOpenSearch(ctx, base, formations, report, problem); err != nil {
 		return err
 	}
 	if err := p.checkGrants(ctx, base, report, problem); err != nil {
@@ -226,7 +244,7 @@ func (p *projectInspector) run(ctx context.Context, target string, skipped []str
 	return finishReport(ctx, "inspect project", out, report, len(report.Problems), "project "+report.Slug)
 }
 
-func (p *projectInspector) checkOpenSearch(ctx context.Context, base *models.ProjectBase, report *projectReport, problem func(string, ...any)) error {
+func (p *projectInspector) checkOpenSearch(ctx context.Context, base *models.ProjectBase, formations map[string]*models.ProjectFormation, report *projectReport, problem func(string, ...any)) error {
 	if p.openSearch == nil {
 		return nil
 	}
@@ -234,7 +252,7 @@ func (p *projectInspector) checkOpenSearch(ctx context.Context, base *models.Pro
 		report.Skipped = append(report.Skipped, "opensearch: the hidden ROOT project is never indexed")
 		return nil
 	}
-	missing, err := osdiff.Diff(ctx, p.openSearch, []*models.ProjectBase{base})
+	missing, err := osdiff.Diff(ctx, p.openSearch, []*models.ProjectBase{base}, formations)
 	if err != nil {
 		return fmt.Errorf("diff opensearch: %w", err)
 	}
@@ -245,6 +263,13 @@ func (p *projectInspector) checkOpenSearch(ctx context.Context, base *models.Pro
 	}
 	if m.Settings {
 		problem("OpenSearch project_settings document is missing")
+	}
+	if report.FormationPresent {
+		present := !m.Formation
+		report.OpenSearch.FormationDocument = &present
+		if m.Formation {
+			problem("OpenSearch project_formation document is missing")
+		}
 	}
 	return nil
 }

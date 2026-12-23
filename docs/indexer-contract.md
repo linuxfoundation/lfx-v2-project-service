@@ -62,7 +62,8 @@ description, or mission statement is still expanded or blanked by the indexer
 in `sort_name`, `name_and_aliases`, `fulltext`, and `tags`, and a typed `\{{`
 loses its backslash; `data` keeps the literal text. After expansion is
 removed, repair any affected documents with
-`project-cli sync reindex-projects --all --update` (projects and settings) and
+`project-cli sync reindex-projects --all --update` (projects, settings and
+formation records) and
 `project-cli sync document-audit-users --reindex-only --update` (links,
 folders, and documents).
 
@@ -233,7 +234,7 @@ A legacy nested `invite` object may appear on a user in `writers`, `auditors`, `
 
 **Source struct:** `internal/domain/models/project_formation.go` — `ProjectFormation`
 
-**Indexed on:** create and update of the project formation record, and delete when the project is deleted and had a record. The record shares the UID of its parent project and is created on the first `PUT /projects/{uid}/formation`, so a project that has never had one has no document.
+**Indexed on:** create and update of the project formation record, and delete when the project is deleted and had a record. Also republished (as `ActionCreated` or `ActionUpdated`) by `project-cli sync reindex-projects` to repair a record missing from the search index, or with `--all` or `--force` to refresh one. The record shares the UID of its parent project and is created on the first `PUT /projects/{uid}/formation`, so a project that has never had one has no document.
 
 ### Data Schema
 

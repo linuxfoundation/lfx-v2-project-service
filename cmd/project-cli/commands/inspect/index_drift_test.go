@@ -22,6 +22,12 @@ type fakeDriftRepo struct {
 	folders   []*models.ProjectFolder
 	documents []*models.ProjectDocument
 	failOn    string
+	// formations is the formation records that exist.
+	formations []*models.ProjectFormation
+}
+
+func (f fakeDriftRepo) ListAllProjectFormations(context.Context) ([]*models.ProjectFormation, error) {
+	return f.formations, f.fail("formations")
 }
 
 func (f fakeDriftRepo) fail(op string) error {
@@ -132,6 +138,17 @@ func TestRunIndexDrift(t *testing.T) {
 			selected:    map[string]bool{driftProject: true},
 			wantChecked: map[string]int{"project": 2, "project_settings": 2},
 		},
+		{
+			// uid3 is ROOT and the last record has no project: neither is expected.
+			name:         "a formation record with no document",
+			repo:         fakeDriftRepo{bases: repo.bases, formations: []*models.ProjectFormation{{UID: uid1}, {UID: uid3}, {UID: linkUID}}},
+			hits:         everything[:4],
+			selected:     map[string]bool{driftProject: true},
+			wantErr:      "found 1 problem(s)",
+			wantChecked:  map[string]int{"project": 2, "project_settings": 2, "project_formation": 1},
+			wantFindings: []string{"missing_project_formation:" + uid1},
+		},
+		{name: "formation listing failure", repo: fakeDriftRepo{failOn: "formations"}, selected: allResources(), wantErr: "list project formations"},
 		{name: "project listing failure", repo: fakeDriftRepo{failOn: "projects"}, selected: allResources(), wantErr: "list project bases"},
 		{name: "link listing failure", repo: fakeDriftRepo{failOn: "links"}, selected: allResources(), wantErr: "list links"},
 		{name: "folder listing failure", repo: fakeDriftRepo{failOn: "folders"}, selected: allResources(), wantErr: "list folders"},

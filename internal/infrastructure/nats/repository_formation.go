@@ -61,6 +61,19 @@ func (s *NatsRepository) GetProjectFormation(ctx context.Context, projectUID str
 	return formations(kv).get(ctx, projectUID)
 }
 
+// ListAllProjectFormations returns every formation record. With no formation bucket
+// there are no records, so the list is empty.
+func (s *NatsRepository) ListAllProjectFormations(ctx context.Context) ([]*models.ProjectFormation, error) {
+	kv, err := s.formationKV(ctx)
+	if err != nil {
+		if errors.Is(err, domain.ErrServiceUnavailable) {
+			return []*models.ProjectFormation{}, nil
+		}
+		return nil, err
+	}
+	return formations(kv).list(ctx, func(*models.ProjectFormation) bool { return true })
+}
+
 // PutProjectFormation stores a project's formation record. A zero revision creates the
 // record and fails with domain.ErrRevisionMismatch when one already exists; a non-zero
 // revision replaces the stored record and fails with domain.ErrRevisionMismatch when

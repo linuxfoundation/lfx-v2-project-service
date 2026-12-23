@@ -67,3 +67,29 @@ func TestProjectFormation_IndexingConfig(t *testing.T) {
 		}
 	})
 }
+
+func TestProjectFormation_Indexed(t *testing.T) {
+	yes, no := true, false
+
+	t.Run("unset has_repositories is indexed as true and the record is left alone", func(t *testing.T) {
+		p := &ProjectFormation{UID: "proj-1"}
+
+		indexed := p.Indexed()
+
+		assert.Equal(t, &yes, indexed.HasRepositories)
+		assert.Equal(t, "proj-1", indexed.UID)
+		assert.Nil(t, p.HasRepositories)
+	})
+
+	t.Run("a stored false is kept", func(t *testing.T) {
+		p := &ProjectFormation{UID: "proj-1", HasRepositories: &no}
+
+		assert.Equal(t, &no, p.Indexed().HasRepositories)
+	})
+
+	t.Run("nil record gives an empty copy", func(t *testing.T) {
+		var p *ProjectFormation
+
+		assert.Equal(t, ProjectFormation{}, p.Indexed())
+	})
+}

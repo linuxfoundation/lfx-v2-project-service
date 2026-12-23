@@ -31,6 +31,19 @@ type fakeProjectRepo struct {
 	documents   int
 	failOn      string
 	settingsErr error
+	formation   *models.ProjectFormation
+	// formationErr replaces the lookup result when set.
+	formationErr error
+}
+
+func (f *fakeProjectRepo) GetProjectFormation(context.Context, string) (*models.ProjectFormation, uint64, error) {
+	if f.formationErr != nil {
+		return nil, 0, f.formationErr
+	}
+	if f.formation == nil {
+		return nil, 0, domain.ErrProjectFormationNotFound
+	}
+	return f.formation, 1, nil
 }
 
 func (f *fakeProjectRepo) fail(op string) error {
@@ -226,6 +239,56 @@ func TestProjectInspector_run(t *testing.T) {
 				"1 unexpected global grant(s) are present",
 				"1 global grant(s) carry a condition",
 			},
+		},
+		{
+			name: "an indexed formation record",
+			repo: func() *fakeProjectRepo {
+				r := healthyRepo()
+				r.formation = &models.ProjectFormation{UID: uid1}
+				return r
+			}(),
+			target:     uid1,
+			openSearch: newOpenSearchClient(t, append(allDocs, "project_formation:"+uid1)...),
+			check: func(t *testing.T, r projectReport) {
+				assert.True(t, r.FormationPresent)
+				require.NotNil(t, r.OpenSearch.FormationDocument)
+				assert.True(t, *r.OpenSearch.FormationDocument)
+			},
+		},
+		{
+			name: "a formation record with no document",
+			repo: func() *fakeProjectRepo {
+				r := healthyRepo()
+				r.formation = &models.ProjectFormation{UID: uid1}
+				return r
+			}(),
+			target:       uid1,
+			openSearch:   newOpenSearchClient(t, allDocs...),
+			wantErr:      "found 1 problem(s)",
+			wantProblems: []string{"OpenSearch project_formation document is missing"},
+		},
+		{
+			name: "no formation bucket is noted, not a problem",
+			repo: func() *fakeProjectRepo {
+				r := healthyRepo()
+				r.formationErr = domain.ErrServiceUnavailable
+				return r
+			}(),
+			target: uid1,
+			check: func(t *testing.T, r projectReport) {
+				assert.False(t, r.FormationPresent)
+				assert.Contains(t, r.Skipped, "formation: the project formation bucket does not exist")
+			},
+		},
+		{
+			name: "formation read failure",
+			repo: func() *fakeProjectRepo {
+				r := healthyRepo()
+				r.formationErr = domain.ErrInternal
+				return r
+			}(),
+			target:  uid1,
+			wantErr: "get project formation",
 		},
 		{name: "unknown slug", repo: healthyRepo(), target: "nope", wantErr: `no slug index entry for "nope"`},
 		{name: "unknown uid", repo: healthyRepo(), target: uid2, wantErr: "not found"},

@@ -226,3 +226,34 @@ func TestNatsRepository_MissingFormationBucket(t *testing.T) {
 		assert.Equal(t, 2, lookups)
 	})
 }
+
+func TestNatsRepository_ListAllProjectFormations(t *testing.T) {
+	t.Run("returns every record", func(t *testing.T) {
+		mockKV := &MockKeyValue{}
+		mockKV.On("ListKeys", mock.Anything).Return(NewMockKeyLister([]string{"proj-1"}), nil)
+		mockKV.On("Get", mock.Anything, "proj-1").Return(NewMockKeyValueEntry(mustMarshal(t, &models.ProjectFormation{UID: "proj-1"}), 1), nil)
+		repo := &NatsRepository{ProjectFormation: mockKV}
+
+		got, err := repo.ListAllProjectFormations(context.Background())
+
+		require.NoError(t, err)
+		assert.Equal(t, []*models.ProjectFormation{{UID: "proj-1"}}, got)
+	})
+
+	open := func(err error) *NatsRepository {
+		return &NatsRepository{openProjectFormation: func(context.Context) (INatsKeyValue, error) { return nil, err }}
+	}
+
+	t.Run("a missing bucket is an empty list", func(t *testing.T) {
+		got, err := open(jetstream.ErrBucketNotFound).ListAllProjectFormations(context.Background())
+
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("another open failure is an error", func(t *testing.T) {
+		_, err := open(errors.New("boom")).ListAllProjectFormations(context.Background())
+
+		assert.Equal(t, domain.ErrInternal, err)
+	})
+}
