@@ -2024,7 +2024,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "stage moves between withheld stages — skips FGA publish",
+			name: "stage moves between withheld stages — re-sends access without user relations",
 			payload: &projsvc.UpdateProjectBasePayload{
 				UID:     misc.StringPtr("project-uid-1"),
 				IfMatch: misc.StringPtr("1"),
@@ -2037,7 +2037,15 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
-				// GetProjectSettings and PublishAccessMessage must NOT be called.
+				// GetProjectSettings must NOT be called.
+				mockBuilder.On("PublishAccessMessage", mock.Anything, "lfx.fga-sync.update_access",
+					mock.MatchedBy(func(msg fgatypes.GenericFGAMessage) bool {
+						data, ok := msg.Data.(fgatypes.GenericAccessData)
+						return ok && !data.Public && len(data.Relations) == 0 &&
+							assert.ObjectsAreEqual(directUserRelations, data.ExcludeRelations) &&
+							assert.ObjectsAreEqual(wantOwnerOnlyGrants, data.References)
+					}),
+				).Return(nil).Once()
 			},
 			wantErr: false,
 		},
@@ -2441,6 +2449,9 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 		{from: "Formation - Confidential", to: "Formation - Exploratory"},
 		{from: "Prospect", to: "Formation - Confidential"},
 		{from: "Formation - Confidential", to: "Prospect"},
+		// An ordinary edit, or the retry of a write whose access publish failed.
+		{from: "Prospect", to: "Prospect"},
+		{from: "Formation - Confidential", to: "Formation - Confidential"},
 	}
 	for _, tr := range transitions {
 		for _, public := range []bool{true, false} {
@@ -2457,15 +2468,17 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 						indexed = args.Get(2).(indexerTypes.IndexerMessageEnvelope).IndexingConfig.Public
 					})
 
-					// A move between the two withheld stages changes no grant, so
-					// no access message is sent.
 					var access *fgatypes.GenericAccessData
-					if models.StageWithholdsPublicAccess(tr.from) != models.StageWithholdsPublicAccess(tr.to) {
+					publisher.On("PublishAccessMessage", mock.Anything, fgaconstants.GenericUpdateAccessSubject, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
+						data := args.Get(2).(fgatypes.GenericFGAMessage).Data.(fgatypes.GenericAccessData)
+						access = &data
+					})
+					// Settings are read only when the grants change. A project that stays
+					// withheld has its access re-sent from the base alone, leaving direct
+					// users as they are.
+					crossed := models.StageWithholdsPublicAccess(tr.from) != models.StageWithholdsPublicAccess(tr.to)
+					if crossed {
 						repo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(&models.ProjectSettings{UID: "project-uid-1"}, nil)
-						publisher.On("PublishAccessMessage", mock.Anything, fgaconstants.GenericUpdateAccessSubject, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
-							data := args.Get(2).(fgatypes.GenericFGAMessage).Data.(fgatypes.GenericAccessData)
-							access = &data
-						})
 					}
 
 					ctx := context.WithValue(t.Context(), constants.PrincipalContextID, "alice")
@@ -2486,9 +2499,12 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 					want := public && !models.StageWithholdsPublicAccess(tr.to)
 					require.NotNil(t, indexed)
 					assert.Equal(t, want, *indexed)
-					if access != nil {
-						assert.Equal(t, want, access.Public)
-						assert.Equal(t, wantOwnerGrants, access.References["global_owner"])
+					require.NotNil(t, access)
+					assert.Equal(t, want, access.Public)
+					assert.Equal(t, wantOwnerGrants, access.References["global_owner"])
+					if !crossed {
+						assert.ElementsMatch(t, directUserRelations, access.ExcludeRelations)
+						assert.Empty(t, access.Relations)
 					}
 					require.NotNil(t, result.Public)
 					assert.Equal(t, public, *result.Public, "the stored flag is left as written")
