@@ -878,8 +878,8 @@ var directUserRelations = []string{
 // ToFGAMessageKeepingDirectUsers builds the same message as ToFGAMessage but marks the
 // settings-derived user relations as excluded. fga-sync still writes every tuple the message
 // carries, but no longer deletes a direct user tuple that settings do not list. It is for
-// backfills and for re-sending a withheld project's access on a base update: ordinary edits keep the full sync, so removing a user in settings still
-// removes the tuple.
+// backfills and for re-sending a withheld project's access on a base update. Ordinary edits
+// keep the full sync, so removing a user in settings still removes the tuple.
 func (p ProjectProjection) ToFGAMessageKeepingDirectUsers() fgatypes.GenericFGAMessage {
 	return buildFGAUpdateAccessMessage(p.Base, p.Settings, directUserRelations...)
 }

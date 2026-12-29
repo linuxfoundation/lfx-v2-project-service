@@ -114,7 +114,7 @@ Projects and content publish differently:
 | Update link | record, written at the `If-Match` revision (compare-and-swap) | indexer update (background); no created event and no FGA message |
 | Delete link, folder or document | record, then its index or name-reservation key; for a document, its file (background, a failure is only logged) | indexer delete (background) |
 
-Update base deliberately does not republish role access unless a field that affects it changed. (A withheld project's access is re-sent without roles, so no user can be re-granted.) The settings update is the authoritative publisher of role changes, and republishing access from a base update could re-grant a user that a concurrent settings write had just revoked.
+Update base deliberately does not republish role access unless a field that affects it changed. When none of them changed, a withheld project's access is still re-sent, without roles, so that send cannot re-grant a user. When one did change, the full message is built from settings, roles included. The settings update is the authoritative publisher of role changes, and republishing access from a base update could re-grant a user that a concurrent settings write had just revoked.
 
 ### Authenticated settings-event origin
 
