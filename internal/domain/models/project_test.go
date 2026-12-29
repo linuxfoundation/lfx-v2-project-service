@@ -233,6 +233,54 @@ func TestProjectBase_IndexingConfig(t *testing.T) {
 	})
 }
 
+func TestStageWithholdsPublicAccess(t *testing.T) {
+	for stage, want := range map[string]bool{
+		"Prospect":                  true,
+		"Formation - Confidential":  true,
+		"":                          false,
+		"Active":                    false,
+		"Archived":                  false,
+		"Formation - Exploratory":   false,
+		"Formation - Engaged":       false,
+		"Formation - On Hold":       false,
+		"Formation - Disengaged":    false,
+		"prospect":                  false,
+		"Formation-Confidential":    false,
+		"Formation - Confidential ": false,
+	} {
+		assert.Equal(t, want, StageWithholdsPublicAccess(stage), "stage %q", stage)
+	}
+}
+
+func TestProjectBase_PubliclyVisible(t *testing.T) {
+	t.Run("nil project is not visible", func(t *testing.T) {
+		var p *ProjectBase
+		assert.False(t, p.PubliclyVisible())
+	})
+
+	for _, tt := range []struct {
+		stage  string
+		public bool
+		want   bool
+	}{
+		{stage: "Active", public: true, want: true},
+		{stage: "Active", public: false, want: false},
+		{stage: "Prospect", public: true, want: false},
+		{stage: "Prospect", public: false, want: false},
+		{stage: "Formation - Confidential", public: true, want: false},
+		{stage: "Formation - Confidential", public: false, want: false},
+	} {
+		p := &ProjectBase{UID: "proj-1", Stage: tt.stage, Public: tt.public}
+		assert.Equal(t, tt.want, p.PubliclyVisible(), "stage %q public %t", tt.stage, tt.public)
+
+		cfg := p.IndexingConfig()
+		require.NotNil(t, cfg)
+		require.NotNil(t, cfg.Public)
+		assert.Equal(t, tt.want, *cfg.Public, "indexed public: stage %q public %t", tt.stage, tt.public)
+		assert.Equal(t, tt.public, p.Public, "the stored flag is left as written")
+	}
+}
+
 func TestProjectBase_ParentRefs(t *testing.T) {
 	tests := []struct {
 		name string

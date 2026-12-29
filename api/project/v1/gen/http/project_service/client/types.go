@@ -58,8 +58,10 @@ type CreateProjectRequestBody struct {
 	// The pretty name of the project. Required on create and update; must not be
 	// blank, start with '{' or contain control characters.
 	Name string `form:"name" json:"name" xml:"name"`
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -71,11 +73,13 @@ type CreateProjectRequestBody struct {
 	ParentUID string `form:"parent_uid" json:"parent_uid" xml:"parent_uid"`
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -191,8 +195,10 @@ type UpdateProjectBaseRequestBody struct {
 	// The pretty name of the project. Required on create and update; must not be
 	// blank, start with '{' or contain control characters.
 	Name string `form:"name" json:"name" xml:"name"`
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -204,11 +210,13 @@ type UpdateProjectBaseRequestBody struct {
 	ParentUID string `form:"parent_uid" json:"parent_uid" xml:"parent_uid"`
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -452,8 +460,10 @@ type CreateProjectResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -465,11 +475,13 @@ type CreateProjectResponseBody struct {
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -603,8 +615,10 @@ type UpdateProjectBaseResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -616,11 +630,13 @@ type UpdateProjectBaseResponseBody struct {
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -1947,8 +1963,10 @@ type ProjectFullResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -1960,11 +1978,13 @@ type ProjectFullResponseBody struct {
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -2159,8 +2179,10 @@ type ProjectBaseResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// The pretty name of the project
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool `form:"public,omitempty" json:"public,omitempty" xml:"public,omitempty"`
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -2172,11 +2194,13 @@ type ProjectBaseResponseBody struct {
 	ParentUID *string `form:"parent_uid,omitempty" json:"parent_uid,omitempty" xml:"parent_uid,omitempty"`
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -4502,8 +4526,8 @@ func ValidateCreateProjectResponseBody(body *CreateProjectResponseBody) (err err
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", *body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Formation - Confidential" || *body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Formation - Confidential", "Prospect"}))
 		}
 	}
 	if body.Category != nil {
@@ -4632,8 +4656,8 @@ func ValidateGetOneProjectBaseResponseBody(body *GetOneProjectBaseResponseBody) 
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", *body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Formation - Confidential" || *body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Formation - Confidential", "Prospect"}))
 		}
 	}
 	if body.Category != nil {
@@ -4777,8 +4801,8 @@ func ValidateUpdateProjectBaseResponseBody(body *UpdateProjectBaseResponseBody) 
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", *body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Formation - Confidential" || *body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Formation - Confidential", "Prospect"}))
 		}
 	}
 	if body.Category != nil {
@@ -6522,8 +6546,8 @@ func ValidateProjectFullResponseBody(body *ProjectFullResponseBody) (err error) 
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", *body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Formation - Confidential" || *body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Formation - Confidential", "Prospect"}))
 		}
 	}
 	if body.Category != nil {
@@ -6722,8 +6746,8 @@ func ValidateProjectBaseResponseBody(body *ProjectBaseResponseBody) (err error) 
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.slug", *body.Slug, "^[a-z0-9][a-z0-9_\\-]*[a-z0-9]$"))
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Prospect") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Prospect"}))
+		if !(*body.Stage == "Formation - Exploratory" || *body.Stage == "Formation - Engaged" || *body.Stage == "Active" || *body.Stage == "Archived" || *body.Stage == "Formation - On Hold" || *body.Stage == "Formation - Disengaged" || *body.Stage == "Formation - Confidential" || *body.Stage == "Prospect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"Formation - Exploratory", "Formation - Engaged", "Active", "Archived", "Formation - On Hold", "Formation - Disengaged", "Formation - Confidential", "Prospect"}))
 		}
 	}
 	if body.Category != nil {

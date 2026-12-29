@@ -5,6 +5,8 @@ package service
 
 import (
 	fgaconstants "github.com/linuxfoundation/lfx-v2-fga-sync/pkg/constants"
+
+	"github.com/linuxfoundation/lfx-v2-project-service/internal/domain/models"
 )
 
 // Global team grants written on every project's access message. The relations are typed
@@ -16,14 +18,12 @@ const (
 	relationGlobalMarketingOps = "global_marketing_ops"
 	relationTeamMember         = "member"
 
-	stageProspect              = "Prospect"
-	stageFormationConfidential = "Formation - Confidential"
-	teamFormation              = "formation"
-	teamProductSupport         = "product-support"
-	teamLFStaff                = "lf-staff"
-	teamGlobalProjectAuditors  = "global-project-auditors"
-	teamGlobalProjectWriters   = "global-project-writers"
-	teamMarketingOps           = "marketing-ops"
+	teamFormation             = "formation"
+	teamProductSupport        = "product-support"
+	teamLFStaff               = "lf-staff"
+	teamGlobalProjectAuditors = "global-project-auditors"
+	teamGlobalProjectWriters  = "global-project-writers"
+	teamMarketingOps          = "marketing-ops"
 )
 
 // globalOwnerTeams hold global_owner on every project, whatever its stage. Owner stays out of
@@ -47,9 +47,9 @@ var stageGatedGrants = map[string][]string{
 }
 
 // withholdsGlobalGrants reports whether a project's stage withholds the stage-gated grants.
-// The match is exact: a near-miss spelling is an ordinary stage and receives every grant.
+// It is the same set of stages that withholds the public grant.
 func withholdsGlobalGrants(stage string) bool {
-	return stage == stageProspect || stage == stageFormationConfidential
+	return models.StageWithholdsPublicAccess(stage)
 }
 
 // globalTeamGrants returns the global team grants for a project in the stage given, keyed by

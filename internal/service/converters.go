@@ -648,7 +648,8 @@ func extractUsernames(users []models.UserInfo) []string {
 
 // buildFGAUpdateAccessMessage builds a GenericFGAMessage for update_access operations.
 // It constructs the relations map from project settings, and the references map from the
-// project's parent and the global team grants its stage allows.
+// project's parent and the global team grants its stage allows. The public grant is sent
+// only when the project is publicly visible; leaving it out makes fga-sync remove it.
 func buildFGAUpdateAccessMessage(projectDB *models.ProjectBase, projectSettingsDB *models.ProjectSettings, excludeRelations ...string) fgatypes.GenericFGAMessage {
 	// Build relations map for FGA sync
 	relations := make(map[string][]string)
@@ -679,7 +680,7 @@ func buildFGAUpdateAccessMessage(projectDB *models.ProjectBase, projectSettingsD
 		Operation:  "update_access",
 		Data: fgatypes.GenericAccessData{
 			UID:        projectDB.UID,
-			Public:     projectDB.Public,
+			Public:     projectDB.PubliclyVisible(),
 			Relations:  relations,
 			References: references,
 			// nil unless the caller asks, so ordinary publishes keep the full sync.

@@ -951,6 +951,18 @@ func TestReindexProjectsRunner_accessMessage(t *testing.T) {
 		keepData.ExcludeRelations = nil
 		assert.Equal(t, plainData, keepData)
 	})
+
+	t.Run("a public project in a withheld stage is not republished as public", func(t *testing.T) {
+		for _, stage := range []string{"Prospect", "Formation - Confidential"} {
+			withheld := &models.ProjectBase{UID: base.UID, Stage: stage, Public: true}
+			for _, r := range []*reindexProjectsRunner{{}, {keepDirectUsers: true}} {
+				data, ok := r.accessMessage(withheld, settings).Data.(fgatypes.GenericAccessData)
+				require.True(t, ok)
+				assert.False(t, data.Public, "stage %q", stage)
+				assert.NotContains(t, data.ExcludeRelations, "viewer", "the public grant must stay removable")
+			}
+		}
+	})
 }
 
 func TestReindexProjectsRunner_formationRecords(t *testing.T) {

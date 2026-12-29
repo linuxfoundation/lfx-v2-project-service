@@ -342,8 +342,10 @@ type CreateProjectPayload struct {
 	// The pretty name of the project. Required on create and update; must not be
 	// blank, start with '{' or contain control characters.
 	Name string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -355,11 +357,13 @@ type CreateProjectPayload struct {
 	ParentUID string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -748,8 +752,10 @@ type ProjectBase struct {
 	Description *string
 	// The pretty name of the project
 	Name *string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -761,11 +767,13 @@ type ProjectBase struct {
 	ParentUID *string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -939,8 +947,10 @@ type ProjectFull struct {
 	Description *string
 	// The pretty name of the project
 	Name *string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -952,11 +962,13 @@ type ProjectFull struct {
 	ParentUID *string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -1189,8 +1201,10 @@ type UpdateProjectBasePayload struct {
 	// The pretty name of the project. Required on create and update; must not be
 	// blank, start with '{' or contain control characters.
 	Name string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -1202,11 +1216,13 @@ type UpdateProjectBasePayload struct {
 	ParentUID string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).

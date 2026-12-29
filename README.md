@@ -190,7 +190,7 @@ This service uses the generic FGA sync handlers for managing fine-grained access
   }
   ```
 
-  A project whose stage is `Prospect` or `Formation - Confidential` sends only `global_owner` of the four `global_*` references, which withdraws the other three tuples. For marketing that removes campaign management only, and only once the legacy `marketing_ops` relation is removed; marketing read still reaches the project from its ancestors (see [docs/fga-contract.md](docs/fga-contract.md)).
+  A project whose stage is `Prospect` or `Formation - Confidential` sends only `global_owner` of the four `global_*` references, which withdraws the other three tuples. It is also sent with `public` false whatever the stored flag says, which withdraws public read. For marketing that removes campaign management only, and only once the legacy `marketing_ops` relation is removed; marketing read still reaches the project from its ancestors (see [docs/fga-contract.md](docs/fga-contract.md)).
 
 - `lfx.fga-sync.delete_access`: Published when a project is deleted. Removes all access control tuples for the project. Message format:
 

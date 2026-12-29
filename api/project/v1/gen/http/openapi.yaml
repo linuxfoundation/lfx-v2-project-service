@@ -2140,7 +2140,7 @@ definitions:
                 example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             public:
                 type: boolean
-                description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                 example: true
             repository_url:
                 type: string
@@ -2155,7 +2155,7 @@ definitions:
                 pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
             stage:
                 type: string
-                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                 example: Formation - Exploratory
                 enum:
                     - Formation - Exploratory
@@ -2164,6 +2164,7 @@ definitions:
                     - Archived
                     - Formation - On Hold
                     - Formation - Disengaged
+                    - Formation - Confidential
                     - Prospect
             technical_activity_type:
                 type: array
@@ -2684,7 +2685,7 @@ definitions:
                 $ref: '#/definitions/UserInfo'
             public:
                 type: boolean
-                description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                 example: true
             repository_url:
                 type: string
@@ -2699,7 +2700,7 @@ definitions:
                 pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
             stage:
                 type: string
-                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                 example: Formation - Exploratory
                 enum:
                     - Formation - Exploratory
@@ -2708,6 +2709,7 @@ definitions:
                     - Archived
                     - Formation - On Hold
                     - Formation - Disengaged
+                    - Formation - Confidential
                     - Prospect
             technical_activity_type:
                 type: array
@@ -3152,7 +3154,7 @@ definitions:
                 $ref: '#/definitions/UserInfo'
             public:
                 type: boolean
-                description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                 example: true
             repository_url:
                 type: string
@@ -3167,7 +3169,7 @@ definitions:
                 pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
             stage:
                 type: string
-                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                 example: Formation - Exploratory
                 enum:
                     - Formation - Exploratory
@@ -3176,6 +3178,7 @@ definitions:
                     - Archived
                     - Formation - On Hold
                     - Formation - Disengaged
+                    - Formation - Confidential
                     - Prospect
             technical_activity_type:
                 type: array
@@ -4145,7 +4148,7 @@ definitions:
                 example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
             public:
                 type: boolean
-                description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                 example: true
             repository_url:
                 type: string
@@ -4160,7 +4163,7 @@ definitions:
                 pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
             stage:
                 type: string
-                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                 example: Formation - Exploratory
                 enum:
                     - Formation - Exploratory
@@ -4169,6 +4172,7 @@ definitions:
                     - Archived
                     - Formation - On Hold
                     - Formation - Disengaged
+                    - Formation - Confidential
                     - Prospect
             technical_activity_type:
                 type: array

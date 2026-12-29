@@ -85,6 +85,26 @@ type ProjectSettings struct {
 	UpdatedAt               *time.Time     `json:"updated_at"`
 }
 
+// Stages that keep a project out of public view and away from the global team grants.
+const (
+	StageProspect              = "Prospect"
+	StageFormationConfidential = "Formation - Confidential"
+)
+
+// StageWithholdsPublicAccess reports whether a project in this stage is kept private.
+// The match is exact: a near-miss spelling is an ordinary stage.
+func StageWithholdsPublicAccess(stage string) bool {
+	return stage == StageProspect || stage == StageFormationConfidential
+}
+
+// PubliclyVisible reports whether anyone may see the project: it is marked public and its
+// stage does not withhold public access. Everything that publishes a project as public
+// must use this, not the stored Public flag, which is left as written so that it takes
+// effect again when the stage changes.
+func (p *ProjectBase) PubliclyVisible() bool {
+	return p != nil && p.Public && !StageWithholdsPublicAccess(p.Stage)
+}
+
 // Tags generates a consistent set of tags for the project base.
 // IMPORTANT: If you modify this method, please update the Project Tags documentation in
 // docs/indexer-contract.md to ensure consumers understand how to use these tags for searching.
@@ -111,9 +131,10 @@ func (p *ProjectBase) IndexingConfig() *indexerTypes.IndexingConfig {
 		return nil
 	}
 
+	public := p.PubliclyVisible()
 	return &indexerTypes.IndexingConfig{
 		ObjectID:             p.UID,
-		Public:               &p.Public,
+		Public:               &public,
 		AccessCheckObject:    fmt.Sprintf("project:%s", p.UID),
 		AccessCheckRelation:  "viewer",
 		HistoryCheckObject:   fmt.Sprintf("project:%s", p.UID),
