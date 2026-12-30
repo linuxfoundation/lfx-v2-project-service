@@ -18,34 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRequestLoggerMiddleware_RequestHostAttribute(t *testing.T) {
-	f, err := os.CreateTemp(t.TempDir(), "logs-*.jsonl")
-	require.NoError(t, err)
-
-	origStdout, origLogger, origFlags := os.Stdout, slog.Default(), stdlog.Flags()
-	t.Cleanup(func() {
-		os.Stdout = origStdout
-		slog.SetDefault(origLogger)
-		stdlog.SetFlags(origFlags)
-		_ = f.Close()
-	})
-	t.Setenv("LOG_LEVEL", "info")
-	os.Stdout = f
-	log.InitStructureLogConfig() // handler binds to the swapped os.Stdout
-	os.Stdout = origStdout
-
-	handler := RequestLoggerMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/projects", nil))
-
-	out, err := os.ReadFile(f.Name())
-	require.NoError(t, err)
-
-	assert.Equal(t, 2, strings.Count(string(out), `"request_host":"example.com"`), "request and response lines carry the Host header")
-	assert.NotContains(t, string(out), `"host":`, `"host" is reserved by Datadog for the machine that emitted the line`)
-}
-
 func TestRequestLoggerMiddleware(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -117,6 +89,37 @@ func TestRequestLoggerMiddleware(t *testing.T) {
 			assertion.GreaterOrEqual(duration, 10*time.Millisecond)
 		})
 	}
+
+	t.Run("logs the Host header as request_host", func(t *testing.T) {
+		f, err := os.CreateTemp(t.TempDir(), "logs-*.jsonl")
+		require.NoError(t, err)
+
+		origStdout, origLogger := os.Stdout, slog.Default()
+		origLogWriter, origFlags := stdlog.Writer(), stdlog.Flags()
+		t.Cleanup(func() {
+			os.Stdout = origStdout
+			slog.SetDefault(origLogger)
+			// SetDefault does not undo its redirect of the standard logger.
+			stdlog.SetOutput(origLogWriter)
+			stdlog.SetFlags(origFlags)
+			_ = f.Close()
+		})
+		t.Setenv("LOG_LEVEL", "info")
+		os.Stdout = f
+		log.InitStructureLogConfig() // handler binds to the swapped os.Stdout
+		os.Stdout = origStdout
+
+		handler := RequestLoggerMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/projects", nil))
+
+		out, err := os.ReadFile(f.Name())
+		require.NoError(t, err)
+
+		assert.Equal(t, 2, strings.Count(string(out), `"request_host":"example.com"`), "request and response lines carry the Host header")
+		assert.NotContains(t, string(out), `"host":`, `"host" is reserved by Datadog for the machine that emitted the line`)
+	})
 }
 
 func TestResponseWriterWrapper(t *testing.T) {
