@@ -41,6 +41,12 @@ SPELL_VALE_PRE_COMMANDS:
   - command: vale sync
     cwd: "workspace"
 API_SPECTRAL_FILTER_REGEX_EXCLUDE: "gen/"
+# v8r cannot validate the generated OpenAPI files: it finds no schema for
+# openapi3.*, and stops on a circular reference for openapi.*. It still fetches
+# remote schemas to try, which fails the job when json-schema.org refuses the
+# runner. The other JSON and YAML linters still check these files.
+JSON_V8R_FILTER_REGEX_EXCLUDE: 'api/project/v1/gen/http/openapi3?\.json'
+YAML_V8R_FILTER_REGEX_EXCLUDE: 'api/project/v1/gen/http/openapi3?\.yaml'
 # Ignore YAML files with templating macros; these typically fail linting and/or
 # schema checking.
 FILTER_REGEX_EXCLUDE: '(templates/.*\.yml|templates/.*\.yaml)'

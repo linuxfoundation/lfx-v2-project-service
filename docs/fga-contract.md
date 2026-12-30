@@ -27,7 +27,7 @@ Each message carries `object_type`, `operation`, and a `data` map. The sections 
 
 ### Delivery Semantics
 
-Project create and settings update always publish `lfx.fga-sync.update_access` asynchronously. Base update publishes it only when `Public` or `ParentUID` changed from the stored value, or when the stage moved into or out of `Prospect` or `Formation - Confidential` (which withholds or restores the gated global team grants); otherwise no FGA message is sent. `X-Sync` is accepted for backward compatibility but has no effect: `CreateProject`, both update methods, and `DeleteProject` always call `SendIndexerMessage` inside an `errgroup` and `g.Wait()`, which waits for the NATS publish call, not for indexing. `X-Sync` does not wait for FGA processing or OpenFGA convergence.
+Project create and settings update always publish `lfx.fga-sync.update_access` asynchronously. Base update publishes it only when `Public` or `ParentUID` changed from the stored value, or when the stage moved into or out of `Prospect` or `Formation - Confidential` (which withholds or restores the gated global team grants and the public grant); otherwise no FGA message is sent, except that a base update which leaves a project in `Prospect` or `Formation - Confidential`, and changes neither `Public`, `ParentUID` nor the withheld status, re-sends its access with no user relations and lists them in `exclude_relations`, which removes a leftover public or gated grant without touching direct users. `X-Sync` is accepted for backward compatibility but has no effect: `CreateProject`, both update methods, and `DeleteProject` always call `SendIndexerMessage` inside an `errgroup` and `g.Wait()`, which waits for the NATS publish call, not for indexing. `X-Sync` does not wait for FGA processing or OpenFGA convergence.
 
 Project deletion also publishes `lfx.fga-sync.delete_access` asynchronously. `X-Sync` has no effect on project indexer deletion behavior and does not wait for FGA deletion processing or OpenFGA convergence. Link, folder, and document writes always publish their indexer messages in a background goroutine, so publish errors are logged and not returned to the caller, whatever `X-Sync` says.
 
@@ -37,14 +37,14 @@ Project deletion also publishes `lfx.fga-sync.delete_access` asynchronously. `X-
 
 **Source structs:** `internal/domain/models/project.go` — `ProjectBase` and `ProjectSettings`
 
-**Synced on:** create, update of project base (only when `Public` or `ParentUID` changed, or the stage crossed the withheld-stage boundary), update of project settings, delete of a project.
+**Synced on:** create, update of project base (only when `Public` or `ParentUID` changed, the stage crossed the withheld-stage boundary, or the project is in a withheld stage), update of project settings, delete of a project.
 
 ### Access Config
 
 | Field | Value |
 |---|---|
 | `object_type` | `project` |
-| `public` | `ProjectBase.Public` (passed through directly) |
+| `public` | `ProjectBase.Public`, but always `false` when the stage is exactly `Prospect` or `Formation - Confidential` |
 
 ### Relations
 
@@ -60,9 +60,9 @@ Project deletion also publishes `lfx.fga-sync.delete_access` asynchronously. `X-
 
 ### Backfill variant: `exclude_relations`
 
-Only `project-cli sync reindex-projects --include-access --keep-direct-users` sets `exclude_relations` on the project `update_access` message, listing the five relations in the table above: `writer`, `auditor`, `meeting_coordinator`, `executive_director` and `mentorship_program_admin`. fga-sync then skips deleting existing tuples on those relations, so a direct user tuple that project settings do not list survives. It still writes every tuple the message carries, and the `global_*` references are not excluded, so stage-gated grants stay removable. This applies to the ROOT access message as well.
+`project-cli sync reindex-projects --include-access --keep-direct-users` and a base update of a withheld project that leaves `Public`, `ParentUID` and the withheld status unchanged set `exclude_relations` on the project `update_access` message, listing the five relations in the table above: `writer`, `auditor`, `meeting_coordinator`, `executive_director` and `mentorship_program_admin`. fga-sync then skips deleting existing tuples on those relations, so a direct user tuple that project settings do not list survives. It still writes every tuple the message carries, and the `global_*` references are not excluded, so stage-gated grants stay removable. This applies to the ROOT access message as well.
 
-Every service-path message (create, update, settings update) leaves `exclude_relations` unset and stays full-state: a user removed from settings loses the tuple, and an omitted relation key deletes that relation. Do not rely on the backfill variant for role removal.
+Apart from a base update of a withheld project that leaves `Public`, `ParentUID` and the withheld status unchanged (see [Delivery Semantics](#delivery-semantics)), every service-path message (create, update, settings update) leaves `exclude_relations` unset and stays full-state: a user removed from settings loses the tuple, and an omitted relation key deletes that relation. Do not rely on the backfill variant for role removal.
 
 ### Project role ownership
 
@@ -96,7 +96,18 @@ roster. Send an explicit empty list to clear it.
 
 The four `global_*` relations are typed `[team#member]` in the model, so they are sent as references (full subjects), not as username relations. Omitting a withheld relation is what withdraws it: fga-sync deletes `team:` tuples on `global_*` relations that an `update_access` message no longer carries, so a project moving into `Prospect` or `Formation - Confidential` loses those grants and regains them when it moves out. `global_owner` is never withheld, because `owner` composes into `writer` and a direct `writer` grant cascades to child projects, so withholding it would not withhold anything. The deployed OpenFGA model must define all four relations on `project`.
 
+The public grant follows the same stages. fga-sync writes `user:*` as `viewer` when `public` is `true` and deletes that tuple when it is not, so sending `false` is what withdraws public read. The stored flag is not changed: when the stage moves to any other, the next message sends it again. The same applies to the `public` field of the search document (see [indexer-contract.md](indexer-contract.md)).
+
 Withdrawing a tuple is not the same as withdrawing every access it feeds. No access that `global_writer` or `global_auditor` grants is inherited by a child project, so withholding them on a project removes that access there. `global_marketing_ops` feeds two relations that behave differently. `campaign_manager` does not inherit from the parent, so withholding the tuple removes campaign management on the project once the legacy `marketing_ops` relation, which still cascades from the root, has been removed. `marketing_auditor` does inherit from the parent, so a withheld project still receives marketing read from any ancestor that holds the grant. That read gap is accepted (lfx-self-serve#2577): `marketing_auditor` confers no way to discover a project. The verifier checks the tuples, not the resulting access.
+
+### Repairing projects already public in a withheld stage
+
+A project stored as `public` in `Prospect` or `Formation - Confidential` before this rule existed keeps its `user:*` tuple and public search document until both are sent again. There is no automatic migration. A base update of the project repairs both, and a settings update republishes access but not the project document. Nothing repairs a project that nobody writes to, so after release list the projects in the two stages and repair each one:
+
+```sh
+nats req lfx.projects-api.list_projects '{"stages":["Prospect","Formation - Confidential"]}'
+go run ./cmd/project-cli sync reindex-projects --project-uid=<uid> --force --include-access --keep-direct-users --update
+```
 
 ### Delete
 
@@ -109,7 +120,7 @@ On delete, only `uid` is sent — all FGA tuples for `project:{uid}` are removed
 | Operation | Object Type | Subject | Notes |
 |---|---|---|---|
 | Create project | `project` | `lfx.fga-sync.update_access` | Always sent |
-| Update project base | `project` | `lfx.fga-sync.update_access` | Only when `Public` or `ParentUID` changed from stored value, or the stage moved into or out of `Prospect` or `Formation - Confidential` |
+| Update project base | `project` | `lfx.fga-sync.update_access` | When `Public` or `ParentUID` changed from stored value or the stage moved into or out of `Prospect` or `Formation - Confidential`; otherwise on every update of a project in those stages, without user relations |
 | Update project settings | `project` | `lfx.fga-sync.update_access` | Always sent |
 | Invite acceptance (`HandleInviteAccepted`) | `project` | `lfx.fga-sync.update_access` | After KV promotion of email-only entries to LFID; indexer is also refreshed. `project_settings.updated` is not emitted. |
 | Username scrub (`HandleUserDeleted`) | `project` | `lfx.fga-sync.update_access` | After KV username clear; indexer is also refreshed. `project_settings.updated` is not emitted. |

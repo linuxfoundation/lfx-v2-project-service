@@ -845,7 +845,7 @@ paths:
                 | Conditionally required | entity_dissolution_date, legal_entity_type, legal_parent_uid, legal_entity_name, formation_date, parent_uid | Evaluated on the resulting record, so each is judged against the values you send, not the stored ones. See the per-field descriptions: Archived requires entity_dissolution_date; Formation - Engaged, Active and Archived require legal_entity_type and, by type, legal_parent_uid, parent_uid, legal_entity_name and formation_date; funding "Supported by Parent Project" requires a non-empty parent_uid. Violations return 400. |
                 | Read-only / server-managed | uid (path parameter), created_at, updated_at | Not part of the request body. |
 
-                Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as "Prospect" that is updated without stage is no longer treated as Prospect, so the global writer, auditor and marketing-ops team grants withheld for Prospect are restored and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Changing stage when FGA is enabled requires membership of the formation team (otherwise 403, naming the reason); omitting stage on a project that has one counts as a change. Writes carrying the signed v1 sync origin are exempt. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
+                Always send stage. Omitting it clears the stored stage, which (a) skips every stage-gated rule above for this write, and (b) changes access: a project stored as "Prospect" or "Formation - Confidential" that is updated without stage is no longer treated as such, so the global writer, auditor and marketing-ops team grants are restored, the project becomes publicly visible if public is true, and the access message is republished. There is no way to send an empty stage; stage cannot be cleared explicitly other than by omitting it. slug may change on update; a slug already used by another project returns 409. Changing parent_uid when FGA is enabled requires writer_guard on both the old and the new parent. Changing stage when FGA is enabled requires membership of the formation team (otherwise 403, naming the reason); omitting stage on a project that has one counts as a change. Writes carrying the signed v1 sync origin are exempt. Other fields keep the writer_guard rule. Concurrency: send the ETag from the matching GET in If-Match; it is required (a missing or non-numeric value returns 400), and a stale value returns 409 (this service predates the 412/428 convention). If-Match is not enforced only when the service runs with SKIP_ETAG_VALIDATION=true, which is for local development.
             operationId: project-service#update-project-base
             parameters:
                 - name: v
@@ -3451,7 +3451,7 @@ components:
                     $ref: '#/components/schemas/UserInfo'
                 public:
                     type: boolean
-                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                    description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
@@ -3466,7 +3466,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -3475,6 +3475,7 @@ components:
                         - Archived
                         - Formation - On Hold
                         - Formation - Disengaged
+                        - Formation - Confidential
                         - Prospect
                 technical_activity_type:
                     type: array
@@ -4270,7 +4271,7 @@ components:
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 public:
                     type: boolean
-                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                    description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
@@ -4285,7 +4286,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4294,6 +4295,7 @@ components:
                         - Archived
                         - Formation - On Hold
                         - Formation - Disengaged
+                        - Formation - Confidential
                         - Prospect
                 technical_activity_type:
                     type: array
@@ -4812,7 +4814,7 @@ components:
                     $ref: '#/components/schemas/UserInfo'
                 public:
                     type: boolean
-                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                    description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
@@ -4827,7 +4829,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -4836,6 +4838,7 @@ components:
                         - Archived
                         - Formation - On Hold
                         - Formation - Disengaged
+                        - Formation - Confidential
                         - Prospect
                 technical_activity_type:
                     type: array
@@ -5365,7 +5368,7 @@ components:
                     example: 7cad5a8d-19d0-41a4-81a6-043453daf9ee
                 public:
                     type: boolean
-                    description: 'Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.'
+                    description: 'Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.'
                     example: true
                 repository_url:
                     type: string
@@ -5380,7 +5383,7 @@ components:
                     pattern: ^[a-z0-9][a-z0-9_\-]*[a-z0-9]$
                 stage:
                     type: string
-                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
+                    description: 'The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.'
                     example: Formation - Exploratory
                     enum:
                         - Formation - Exploratory
@@ -5389,6 +5392,7 @@ components:
                         - Archived
                         - Formation - On Hold
                         - Formation - Disengaged
+                        - Formation - Confidential
                         - Prospect
                 technical_activity_type:
                     type: array

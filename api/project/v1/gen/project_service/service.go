@@ -116,21 +116,22 @@ type Service interface {
 
 	// Always send stage. Omitting it clears the stored stage, which (a) skips
 	// every stage-gated rule above for this write, and (b) changes access: a
-	// project stored as "Prospect" that is updated without stage is no longer
-	// treated as Prospect, so the global writer, auditor and marketing-ops team
-	// grants withheld for Prospect are restored and the access message is
-	// republished. There is no way to send an empty stage; stage cannot be cleared
-	// explicitly other than by omitting it. slug may change on update; a slug
-	// already used by another project returns 409. Changing parent_uid when FGA is
-	// enabled requires writer_guard on both the old and the new parent. Changing
-	// stage when FGA is enabled requires membership of the formation team
-	// (otherwise 403, naming the reason); omitting stage on a project that has one
-	// counts as a change. Writes carrying the signed v1 sync origin are exempt.
-	// Other fields keep the writer_guard rule. Concurrency: send the ETag from the
-	// matching GET in If-Match; it is required (a missing or non-numeric value
-	// returns 400), and a stale value returns 409 (this service predates the
-	// 412/428 convention). If-Match is not enforced only when the service runs
-	// with SKIP_ETAG_VALIDATION=true, which is for local development.
+	// project stored as "Prospect" or "Formation - Confidential" that is updated
+	// without stage is no longer treated as such, so the global writer, auditor
+	// and marketing-ops team grants are restored, the project becomes publicly
+	// visible if public is true, and the access message is republished. There is
+	// no way to send an empty stage; stage cannot be cleared explicitly other than
+	// by omitting it. slug may change on update; a slug already used by another
+	// project returns 409. Changing parent_uid when FGA is enabled requires
+	// writer_guard on both the old and the new parent. Changing stage when FGA is
+	// enabled requires membership of the formation team (otherwise 403, naming the
+	// reason); omitting stage on a project that has one counts as a change. Writes
+	// carrying the signed v1 sync origin are exempt. Other fields keep the
+	// writer_guard rule. Concurrency: send the ETag from the matching GET in
+	// If-Match; it is required (a missing or non-numeric value returns 400), and a
+	// stale value returns 409 (this service predates the 412/428 convention).
+	// If-Match is not enforced only when the service runs with
+	// SKIP_ETAG_VALIDATION=true, which is for local development.
 	UpdateProjectBase(context.Context, *UpdateProjectBasePayload) (res *ProjectBase, err error)
 	// Update an existing project's settings. Update semantics: full replace (PUT),
 	// not a merge, with one exception family: mentorship_program_admins,
@@ -342,8 +343,10 @@ type CreateProjectPayload struct {
 	// The pretty name of the project. Required on create and update; must not be
 	// blank, start with '{' or contain control characters.
 	Name string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -355,11 +358,13 @@ type CreateProjectPayload struct {
 	ParentUID string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -748,8 +753,10 @@ type ProjectBase struct {
 	Description *string
 	// The pretty name of the project
 	Name *string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -761,11 +768,13 @@ type ProjectBase struct {
 	ParentUID *string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -939,8 +948,10 @@ type ProjectFull struct {
 	Description *string
 	// The pretty name of the project
 	Name *string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -952,11 +963,13 @@ type ProjectFull struct {
 	ParentUID *string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).
@@ -1189,8 +1202,10 @@ type UpdateProjectBasePayload struct {
 	// The pretty name of the project. Required on create and update; must not be
 	// blank, start with '{' or contain control characters.
 	Name string
-	// Whether the project is public. On update: omitting it stores false (the
-	// project becomes private); send the value you want.
+	// Whether the project is public. While the stage is Prospect or Formation -
+	// Confidential the value is stored but the project is not publicly visible. On
+	// update: omitting it stores false (the project becomes private); send the
+	// value you want.
 	Public *bool
 	// Whether the project is a foundation. On update: omitting it stores false;
 	// send the value you want.
@@ -1202,11 +1217,13 @@ type UpdateProjectBasePayload struct {
 	ParentUID string
 	// The stage of the project. On update: omit to clear it (an empty string is
 	// rejected). Omitting it skips the stage-gated legal-entity and
-	// dissolution-date rules for that write and, for a project stored as Prospect,
-	// restores the global writer, auditor and marketing-ops team grants withheld
-	// for Prospect. Send the current stage to keep it. Stages Formation - Engaged,
-	// Active and Archived require legal_entity_type; Archived requires
-	// entity_dissolution_date.
+	// dissolution-date rules for that write and, for a project stored as Prospect
+	// or Formation - Confidential, restores the global writer, auditor and
+	// marketing-ops team grants and the public read access withheld for those
+	// stages. Send the current stage to keep it. A Prospect or Formation -
+	// Confidential project is never publicly visible, whatever public says. Stages
+	// Formation - Engaged, Active and Archived require legal_entity_type; Archived
+	// requires entity_dissolution_date.
 	Stage *string
 	// The category of the project. On update: omit to clear (an empty string is
 	// rejected).

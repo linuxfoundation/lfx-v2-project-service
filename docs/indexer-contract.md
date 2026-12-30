@@ -90,7 +90,7 @@ These fields are indexed and queryable via `filters` or `cel_filter` in the quer
 | `slug` | string | URL-safe project identifier |
 | `name` | string | Project name |
 | `description` | string (optional) | Project description |
-| `public` | bool | Whether the project is publicly visible |
+| `public` | bool | The stored public flag. A `Prospect` or `Formation - Confidential` project is not publicly visible whatever it says (see the indexing config below) |
 | `is_foundation` | bool | Whether the project is a foundation |
 | `parent_uid` | string (optional) | UID of the parent project (if nested) |
 | `stage` | string (optional) | Project lifecycle stage |
@@ -139,7 +139,7 @@ These fields are indexed and queryable via `filters` or `cel_filter` in the quer
 | `fulltext` | `name`, `slug`, `description` (non-empty values only) |
 | `name_and_aliases` | `name`, `slug` (non-empty values only) |
 | `sort_name` | `name` |
-| `public` | set from `project.public` |
+| `public` | `project.public`, but always `false` when the stage is `Prospect` or `Formation - Confidential`; `data.public` still carries the stored value |
 
 ### Parent References
 

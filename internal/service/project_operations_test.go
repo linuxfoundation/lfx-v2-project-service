@@ -6,10 +6,13 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
+	fgaconstants "github.com/linuxfoundation/lfx-v2-fga-sync/pkg/constants"
 	fgatypes "github.com/linuxfoundation/lfx-v2-fga-sync/pkg/types"
+	indexerTypes "github.com/linuxfoundation/lfx-v2-indexer-service/pkg/types"
 	projsvc "github.com/linuxfoundation/lfx-v2-project-service/api/project/v1/gen/project_service"
 	"github.com/linuxfoundation/lfx-v2-project-service/internal/domain"
 	domainmocks "github.com/linuxfoundation/lfx-v2-project-service/internal/domain/mocks"
@@ -693,6 +696,46 @@ func TestProjectsService_CreateProject(t *testing.T) {
 			repo.AssertExpectations(t)
 			publisher.AssertExpectations(t)
 		})
+	}
+
+	for _, stage := range []string{"Prospect", "Formation - Confidential"} {
+		for _, origin := range []string{"", events.OriginV1SyncHelper} {
+			t.Run(fmt.Sprintf("public %s project is not public, origin %q", stage, origin), func(t *testing.T) {
+				svc, repo, publisher := setupServiceForTesting()
+				repo.On("ProjectSlugExists", mock.Anything, "test-project").Return(false, nil)
+				repo.On("CreateProject", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), mock.AnythingOfType("*models.ProjectSettings")).Return(nil)
+				publisher.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				publisher.On("PublishAccessMessage", mock.Anything, fgaconstants.GenericUpdateAccessSubject, mock.Anything).Return(nil)
+				publisher.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+				ctx := context.WithValue(t.Context(), constants.PrincipalContextID, "alice")
+				if origin != "" {
+					ctx = context.WithValue(ctx, constants.OriginContextID, origin)
+				}
+				_, err := svc.CreateProject(ctx, &projsvc.CreateProjectPayload{
+					Slug:   "test-project",
+					Name:   "Test Project",
+					Stage:  misc.StringPtr(stage),
+					Public: misc.BoolPtr(true),
+				})
+				require.NoError(t, err)
+
+				var checked int
+				for _, call := range publisher.Calls {
+					switch msg := call.Arguments.Get(2).(type) {
+					case fgatypes.GenericFGAMessage:
+						assert.False(t, msg.Data.(fgatypes.GenericAccessData).Public)
+						checked++
+					case indexerTypes.IndexerMessageEnvelope:
+						if call.Arguments.String(1) == constants.IndexProjectSubject {
+							assert.False(t, *msg.IndexingConfig.Public)
+							checked++
+						}
+					}
+				}
+				assert.Equal(t, 2, checked)
+			})
+		}
 	}
 }
 
@@ -1981,7 +2024,7 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "stage moves between withheld stages — skips FGA publish",
+			name: "stage moves between withheld stages — re-sends access without user relations",
 			payload: &projsvc.UpdateProjectBasePayload{
 				UID:     misc.StringPtr("project-uid-1"),
 				IfMatch: misc.StringPtr("1"),
@@ -1994,7 +2037,15 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 				mockRepo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(projectDB, uint64(1), nil)
 				mockRepo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
 				mockBuilder.On("SendIndexerMessage", mock.Anything, mock.AnythingOfType("string"), mock.AnythingOfType("types.IndexerMessageEnvelope")).Return(nil)
-				// GetProjectSettings and PublishAccessMessage must NOT be called.
+				// GetProjectSettings must NOT be called.
+				mockBuilder.On("PublishAccessMessage", mock.Anything, "lfx.fga-sync.update_access",
+					mock.MatchedBy(func(msg fgatypes.GenericFGAMessage) bool {
+						data, ok := msg.Data.(fgatypes.GenericAccessData)
+						return ok && !data.Public && len(data.Relations) == 0 &&
+							assert.ObjectsAreEqual(directUserRelations, data.ExcludeRelations) &&
+							assert.ObjectsAreEqual(wantOwnerOnlyGrants, data.References)
+					}),
+				).Return(nil).Once()
 			},
 			wantErr: false,
 		},
@@ -2385,6 +2436,83 @@ func TestProjectsService_UpdateProjectBase(t *testing.T) {
 			mockRepo.AssertExpectations(t)
 			mockBuilder.AssertExpectations(t)
 		})
+	}
+
+	// Every move into and out of the withheld stages, with the public flag both ways, for
+	// a direct write and for one carrying the v1 sync origin.
+	transitions := []struct{ from, to string }{
+		{from: "Active", to: "Prospect"},
+		{from: "Prospect", to: "Active"},
+		{from: "Active", to: "Formation - Confidential"},
+		{from: "Formation - Confidential", to: "Active"},
+		{from: "Formation - Exploratory", to: "Formation - Confidential"},
+		{from: "Formation - Confidential", to: "Formation - Exploratory"},
+		{from: "Prospect", to: "Formation - Confidential"},
+		{from: "Formation - Confidential", to: "Prospect"},
+		// An ordinary edit, or the retry of a write whose access publish failed.
+		{from: "Prospect", to: "Prospect"},
+		{from: "Formation - Confidential", to: "Formation - Confidential"},
+	}
+	for _, tr := range transitions {
+		for _, public := range []bool{true, false} {
+			for _, origin := range []string{"", events.OriginV1SyncHelper} {
+				name := fmt.Sprintf("%s to %s, public %t, origin %q", tr.from, tr.to, public, origin)
+				t.Run(name, func(t *testing.T) {
+					svc, repo, publisher := setupServiceForTesting()
+					existing := &models.ProjectBase{UID: "project-uid-1", Slug: "test-project", Name: "Test Project", Stage: tr.from, Public: public}
+					repo.On("GetProjectBaseWithRevision", mock.Anything, "project-uid-1").Return(existing, uint64(1), nil)
+					repo.On("UpdateProjectBase", mock.Anything, mock.AnythingOfType("*models.ProjectBase"), uint64(1)).Return(nil)
+
+					var indexed *bool
+					publisher.On("SendIndexerMessage", mock.Anything, constants.IndexProjectSubject, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
+						indexed = args.Get(2).(indexerTypes.IndexerMessageEnvelope).IndexingConfig.Public
+					})
+
+					var access *fgatypes.GenericAccessData
+					publisher.On("PublishAccessMessage", mock.Anything, fgaconstants.GenericUpdateAccessSubject, mock.Anything).Return(nil).Run(func(args mock.Arguments) {
+						data := args.Get(2).(fgatypes.GenericFGAMessage).Data.(fgatypes.GenericAccessData)
+						access = &data
+					})
+					// Settings are read only when the grants change. A project that stays
+					// withheld has its access re-sent from the base alone, leaving direct
+					// users as they are.
+					crossed := models.StageWithholdsPublicAccess(tr.from) != models.StageWithholdsPublicAccess(tr.to)
+					if crossed {
+						repo.On("GetProjectSettings", mock.Anything, "project-uid-1").Return(&models.ProjectSettings{UID: "project-uid-1"}, nil)
+					}
+
+					ctx := context.WithValue(t.Context(), constants.PrincipalContextID, "alice")
+					if origin != "" {
+						ctx = context.WithValue(ctx, constants.OriginContextID, origin)
+					}
+					result, err := svc.UpdateProjectBase(ctx, &projsvc.UpdateProjectBasePayload{
+						UID:             misc.StringPtr("project-uid-1"),
+						IfMatch:         misc.StringPtr("1"),
+						Slug:            "test-project",
+						Name:            "Test Project",
+						Stage:           misc.StringPtr(tr.to),
+						Public:          misc.BoolPtr(public),
+						LegalEntityType: misc.StringPtr("Unofficial Subproject"),
+					})
+					require.NoError(t, err)
+
+					want := public && !models.StageWithholdsPublicAccess(tr.to)
+					require.NotNil(t, indexed)
+					assert.Equal(t, want, *indexed)
+					require.NotNil(t, access)
+					assert.Equal(t, want, access.Public)
+					assert.Equal(t, wantOwnerGrants, access.References["global_owner"])
+					if !crossed {
+						assert.ElementsMatch(t, directUserRelations, access.ExcludeRelations)
+						assert.Empty(t, access.Relations)
+					}
+					require.NotNil(t, result.Public)
+					assert.Equal(t, public, *result.Public, "the stored flag is left as written")
+					repo.AssertExpectations(t)
+					publisher.AssertExpectations(t)
+				})
+			}
+		}
 	}
 }
 
@@ -3530,6 +3658,30 @@ func TestProjectsService_UpdateProjectSettings(t *testing.T) {
 			}
 			assert.Equal(t, 1, settingsEvents)
 			repo.AssertExpectations(t)
+			publisher.AssertExpectations(t)
+		})
+	}
+
+	for _, stage := range []string{"Prospect", "Formation - Confidential"} {
+		t.Run("settings update keeps a public "+stage+" project private", func(t *testing.T) {
+			svc, repo, publisher := setupServiceForTesting()
+			repo.On("ProjectExists", mock.Anything, "project-uid-1").Return(true, nil)
+			repo.On("GetProjectSettingsWithRevision", mock.Anything, "project-uid-1").Return(&models.ProjectSettings{UID: "project-uid-1"}, uint64(1), nil)
+			repo.On("UpdateProjectSettings", mock.Anything, mock.AnythingOfType("*models.ProjectSettings"), uint64(1)).Return(nil)
+			repo.On("GetProjectBase", mock.Anything, "project-uid-1").Return(&models.ProjectBase{UID: "project-uid-1", Stage: stage, Public: true}, nil)
+			publisher.On("SendIndexerMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+			publisher.On("PublishAccessMessage", mock.Anything, fgaconstants.GenericUpdateAccessSubject, mock.MatchedBy(func(msg fgatypes.GenericFGAMessage) bool {
+				data, ok := msg.Data.(fgatypes.GenericAccessData)
+				return ok && !data.Public
+			})).Return(nil)
+			publisher.On("SendProjectEventMessage", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+			ctx := context.WithValue(t.Context(), constants.PrincipalContextID, "alice")
+			_, err := svc.UpdateProjectSettings(ctx, &projsvc.UpdateProjectSettingsPayload{
+				UID:     misc.StringPtr("project-uid-1"),
+				IfMatch: misc.StringPtr("1"),
+			})
+			require.NoError(t, err)
 			publisher.AssertExpectations(t)
 		})
 	}

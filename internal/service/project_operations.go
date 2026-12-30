@@ -645,7 +645,7 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		return nil, domain.ErrInternal
 	}
 
-	// Only publish FGA update_access when the base fields that affect FGA state
+	// Publish FGA update_access from settings only when the base fields that affect FGA state
 	// (Public, ParentUID, or a Stage change that withholds or restores the
 	// global team grants) actually changed. UpdateProjectSettings is the
 	// authoritative publisher for relation changes; publishing here
@@ -659,7 +659,7 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 	// projectDB.Public is used (not re-derived from payload) because
 	// ConvertToDBProjectBase already applied the nil→false default; comparing
 	// projectDB values keeps the gate consistent with what was actually written.
-	var fgaProj *ProjectProjection
+	var fgaMsg *fgatypes.GenericFGAMessage
 	if projectDB.Public != existingProjectDB.Public || projectDB.ParentUID != existingProjectDB.ParentUID ||
 		withholdsGlobalGrants(projectDB.Stage) != withholdsGlobalGrants(existingProjectDB.Stage) {
 		projectSettingsDB, err := s.ProjectRepository.GetProjectSettings(ctx, *payload.UID)
@@ -667,8 +667,15 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 			slog.ErrorContext(ctx, "error getting project settings from store", constants.ErrKey, err)
 			return nil, domain.ErrInternal
 		}
-		proj := NewProjectProjection(projectDB, projectSettingsDB)
-		fgaProj = &proj
+		msg := NewProjectProjection(projectDB, projectSettingsDB).ToFGAMessage()
+		fgaMsg = &msg
+	} else if withholdsGlobalGrants(projectDB.Stage) {
+		// A project that stays withheld has its access re-sent on every base update, so
+		// that a grant left over from before, or from a publish that failed, is removed.
+		// No settings are read and direct users are left alone, so nothing can re-grant
+		// a user that a concurrent settings write has just revoked.
+		msg := NewProjectProjection(projectDB, &models.ProjectSettings{UID: projectDB.UID}).ToFGAMessageKeepingDirectUsers()
+		fgaMsg = &msg
 	}
 
 	g := new(errgroup.Group)
@@ -680,9 +687,9 @@ func (s *ProjectsService) UpdateProjectBase(ctx context.Context, payload *projsv
 		}
 		return s.Publisher.SendIndexerMessage(ctx, constants.IndexProjectSubject, msg)
 	})
-	if fgaProj != nil {
+	if fgaMsg != nil {
 		g.Go(func() error {
-			return s.Publisher.PublishAccessMessage(ctx, fgaconstants.GenericUpdateAccessSubject, fgaProj.ToFGAMessage())
+			return s.Publisher.PublishAccessMessage(ctx, fgaconstants.GenericUpdateAccessSubject, *fgaMsg)
 		})
 	}
 

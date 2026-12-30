@@ -1192,6 +1192,22 @@ func TestBuildFGAUpdateAccessMessage(t *testing.T) {
 		assert.Equal(t, wantOwnerOnlyGrants, inside.References)
 		assert.Equal(t, wantAllGrants, after.References)
 	})
+
+	t.Run("public follows the flag only outside the withheld stages", func(t *testing.T) {
+		settings := &models.ProjectSettings{UID: "project-1", Writers: []models.UserInfo{{Username: "alice"}}}
+		for _, stage := range allProjectStages {
+			for _, public := range []bool{true, false} {
+				base := &models.ProjectBase{UID: "project-1", Stage: stage, Public: public}
+				data, ok := buildFGAUpdateAccessMessage(base, settings).Data.(fgatypes.GenericAccessData)
+				require.True(t, ok)
+
+				withheld := stage == "Prospect" || stage == "Formation - Confidential"
+				assert.Equal(t, public && !withheld, data.Public, "stage %q public %t", stage, public)
+				assert.Equal(t, wantOwnerGrants, data.References["global_owner"], "stage %q", stage)
+				assert.Equal(t, []string{"alice"}, data.Relations["writer"], "stage %q", stage)
+			}
+		}
+	})
 }
 
 func TestConvertAuditUserToAPI(t *testing.T) {

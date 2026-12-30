@@ -207,7 +207,7 @@ func ProjectDescriptionAttribute() {
 
 // ProjectStageAttribute is the DSL attribute for a project stage.
 func ProjectStageAttribute() {
-	Attribute("stage", String, "The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect, restores the global writer, auditor and marketing-ops team grants withheld for Prospect. Send the current stage to keep it. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.", func() {
+	Attribute("stage", String, "The stage of the project. On update: omit to clear it (an empty string is rejected). Omitting it skips the stage-gated legal-entity and dissolution-date rules for that write and, for a project stored as Prospect or Formation - Confidential, restores the global writer, auditor and marketing-ops team grants and the public read access withheld for those stages. Send the current stage to keep it. A Prospect or Formation - Confidential project is never publicly visible, whatever public says. Stages Formation - Engaged, Active and Archived require legal_entity_type; Archived requires entity_dissolution_date.", func() {
 		Example("Formation - Exploratory")
 		Enum(
 			"Formation - Exploratory",
@@ -216,6 +216,7 @@ func ProjectStageAttribute() {
 			"Archived",
 			"Formation - On Hold",
 			"Formation - Disengaged",
+			"Formation - Confidential",
 			"Prospect",
 		)
 	})
@@ -253,7 +254,7 @@ func ProjectCategoryAttribute() {
 
 // ProjectPublicAttribute is the DSL attribute for a project public flag.
 func ProjectPublicAttribute() {
-	Attribute("public", Boolean, "Whether the project is public. On update: omitting it stores false (the project becomes private); send the value you want.", func() {
+	Attribute("public", Boolean, "Whether the project is public. While the stage is Prospect or Formation - Confidential the value is stored but the project is not publicly visible. On update: omitting it stores false (the project becomes private); send the value you want.", func() {
 		Example(true)
 	})
 }
