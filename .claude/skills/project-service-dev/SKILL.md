@@ -74,7 +74,7 @@ Deeper Goa details (project-type shape, ETag/If-Match wiring, design file layout
 
 - Use `log/slog` only. Do not use `fmt.Println`, `fmt.Printf`, `log.Print*`, or `log.Println` for runtime service logging.
 - Always use the `*Context` variants (`slog.InfoContext`, `slog.ErrorContext`, etc.) so the context attributes appended by middleware flow through.
-- Attach request-scoped fields with `log.AppendCtx(ctx, slog.String("key", value))` from `internal/infrastructure/log`. Middleware already appends `method`, `path`, `query`, `host`, `user_agent`, `remote_addr`, and `req_header_etag` when present.
+- Attach request-scoped fields with `log.AppendCtx(ctx, slog.String("key", value))` from `internal/infrastructure/log`. Middleware already appends `method`, `path`, `query`, `request_host`, `user_agent`, `remote_addr`, and `req_header_etag` when present.
 - Prefer stable structured keys: `principal`, `project_uid`, `object_type`, `object_id`, `action`, `operation`, `subject`, `bucket`, `revision`. Existing request-id middleware logs the key as `X-REQUEST-ID` via `constants.RequestIDHeader`.
 - Never log bearer tokens, raw `Authorization` headers, secrets, or full payloads that may contain PII.
 - Log level is set by `LOG_LEVEL` (`debug`, `info`, `warn`, `error`). Default is `LevelDebug`. Honor it; do not hardcode levels.
