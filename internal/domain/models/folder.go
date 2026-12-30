@@ -74,6 +74,35 @@ func (f *ProjectFolder) BuildIndexKey(_ context.Context) string {
 	return hex.EncodeToString(hash[:])
 }
 
+// ProjectFolderIndexData is the data object published on lfx.index.project_folder.
+// It mirrors ProjectFolder but carries IndexAuditUser for created_by/updated_by, so
+// no email reaches a record readable at the viewer relation.
+type ProjectFolderIndexData struct {
+	UID        string          `json:"uid"`
+	ProjectUID string          `json:"project_uid"`
+	Name       string          `json:"name"`
+	CreatedBy  *IndexAuditUser `json:"created_by,omitempty"`
+	UpdatedBy  *IndexAuditUser `json:"updated_by,omitempty"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+}
+
+// IndexData returns the data object to publish to the indexer for the project folder.
+func (f *ProjectFolder) IndexData() ProjectFolderIndexData {
+	if f == nil {
+		return ProjectFolderIndexData{}
+	}
+	return ProjectFolderIndexData{
+		UID:        f.UID,
+		ProjectUID: f.ProjectUID,
+		Name:       f.Name,
+		CreatedBy:  NewIndexAuditUser(f.CreatedBy),
+		UpdatedBy:  NewIndexAuditUser(f.UpdatedBy),
+		CreatedAt:  f.CreatedAt,
+		UpdatedAt:  f.UpdatedAt,
+	}
+}
+
 // IndexingConfig returns indexing configuration for the project folder.
 func (f *ProjectFolder) IndexingConfig() *indexerTypes.IndexingConfig {
 	if f == nil {

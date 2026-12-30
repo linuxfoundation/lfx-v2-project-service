@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -235,6 +236,20 @@ func TestProjectsService_publishIndexer(t *testing.T) {
 			mockPub.AssertExpectations(t)
 		})
 	}
+}
+
+// assertIndexDataHasNoEmail checks the indexer data as it goes on the wire: link, folder
+// and document records are readable at the viewer relation, so created_by/updated_by
+// must carry the username but no email.
+func assertIndexDataHasNoEmail(t *testing.T, data any) {
+	t.Helper()
+	raw, err := json.Marshal(data)
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.NotContains(t, string(raw), "email", "indexer data must not carry an email")
+	assert.NotContains(t, string(raw), "@example.com", "indexer data must not carry an email address")
+	assert.Contains(t, string(raw), `"username":"creator"`, "indexer data keeps the creator username")
 }
 
 // Setup helper for common test scenarios

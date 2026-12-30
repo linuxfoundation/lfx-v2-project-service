@@ -133,7 +133,7 @@ func (s *ProjectsService) UploadDocument(
 
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionCreated,
-		Data:           *doc,
+		Data:           doc.IndexData(),
 		IndexingConfig: doc.IndexingConfig(),
 	}
 	s.publishIndexer(ctx, constants.IndexProjectDocumentSubject, msg)
@@ -223,7 +223,7 @@ func (s *ProjectsService) UpdateDocument(ctx context.Context, projectUID, docume
 
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionUpdated,
-		Data:           *doc,
+		Data:           doc.IndexData(),
 		IndexingConfig: doc.IndexingConfig(),
 	}
 	s.publishIndexer(ctx, constants.IndexProjectDocumentSubject, msg)

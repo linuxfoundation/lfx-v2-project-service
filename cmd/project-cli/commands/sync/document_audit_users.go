@@ -166,7 +166,7 @@ func (r *documentAuditUsersRunner) migrateFolder(ctx context.Context, folder *mo
 		}
 		msg := indexerTypes.IndexerMessageEnvelope{
 			Action:         indexerConstants.ActionUpdated,
-			Data:           *fresh,
+			Data:           fresh.IndexData(),
 			IndexingConfig: fresh.IndexingConfig(),
 		}
 		return r.publisher.SendIndexerMessage(ctx, constants.IndexProjectFolderSubject, msg)
@@ -189,7 +189,7 @@ func (r *documentAuditUsersRunner) reindexFolder(ctx context.Context, folder *mo
 	}
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionUpdated,
-		Data:           *fresh,
+		Data:           fresh.IndexData(),
 		IndexingConfig: fresh.IndexingConfig(),
 	}
 	if err := r.publisher.SendIndexerMessage(ctx, constants.IndexProjectFolderSubject, msg); err != nil {
@@ -248,7 +248,7 @@ func (r *documentAuditUsersRunner) migrateLink(ctx context.Context, link *models
 		}
 		msg := indexerTypes.IndexerMessageEnvelope{
 			Action:         indexerConstants.ActionUpdated,
-			Data:           *fresh,
+			Data:           fresh.IndexData(),
 			IndexingConfig: fresh.IndexingConfig(),
 		}
 		return r.publisher.SendIndexerMessage(ctx, constants.IndexProjectLinkSubject, msg)
@@ -271,7 +271,7 @@ func (r *documentAuditUsersRunner) reindexLink(ctx context.Context, link *models
 	}
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionUpdated,
-		Data:           *fresh,
+		Data:           fresh.IndexData(),
 		IndexingConfig: fresh.IndexingConfig(),
 	}
 	if err := r.publisher.SendIndexerMessage(ctx, constants.IndexProjectLinkSubject, msg); err != nil {
@@ -330,7 +330,7 @@ func (r *documentAuditUsersRunner) migrateDocument(ctx context.Context, doc *mod
 		}
 		msg := indexerTypes.IndexerMessageEnvelope{
 			Action:         indexerConstants.ActionUpdated,
-			Data:           *fresh,
+			Data:           fresh.IndexData(),
 			IndexingConfig: fresh.IndexingConfig(),
 		}
 		return r.publisher.SendIndexerMessage(ctx, constants.IndexProjectDocumentSubject, msg)
@@ -353,7 +353,7 @@ func (r *documentAuditUsersRunner) reindexDocument(ctx context.Context, doc *mod
 	}
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionUpdated,
-		Data:           *fresh,
+		Data:           fresh.IndexData(),
 		IndexingConfig: fresh.IndexingConfig(),
 	}
 	if err := r.publisher.SendIndexerMessage(ctx, constants.IndexProjectDocumentSubject, msg); err != nil {

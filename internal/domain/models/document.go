@@ -117,6 +117,45 @@ func (d *ProjectDocument) BuildIndexKey(_ context.Context) string {
 	return hex.EncodeToString(hash[:])
 }
 
+// ProjectDocumentIndexData is the data object published on lfx.index.project_document.
+// It mirrors ProjectDocument but carries IndexAuditUser for created_by/updated_by, so
+// no email reaches a record readable at the viewer relation.
+type ProjectDocumentIndexData struct {
+	UID         string          `json:"uid"`
+	ProjectUID  string          `json:"project_uid"`
+	FolderUID   *string         `json:"folder_uid,omitempty"`
+	Name        string          `json:"name"`
+	Description string          `json:"description,omitempty"`
+	FileName    string          `json:"file_name"`
+	FileSize    int64           `json:"file_size"`
+	ContentType string          `json:"content_type"`
+	CreatedBy   *IndexAuditUser `json:"created_by,omitempty"`
+	UpdatedBy   *IndexAuditUser `json:"updated_by,omitempty"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+// IndexData returns the data object to publish to the indexer for the project document.
+func (d *ProjectDocument) IndexData() ProjectDocumentIndexData {
+	if d == nil {
+		return ProjectDocumentIndexData{}
+	}
+	return ProjectDocumentIndexData{
+		UID:         d.UID,
+		ProjectUID:  d.ProjectUID,
+		FolderUID:   d.FolderUID,
+		Name:        d.Name,
+		Description: d.Description,
+		FileName:    d.FileName,
+		FileSize:    d.FileSize,
+		ContentType: d.ContentType,
+		CreatedBy:   NewIndexAuditUser(d.CreatedBy),
+		UpdatedBy:   NewIndexAuditUser(d.UpdatedBy),
+		CreatedAt:   d.CreatedAt,
+		UpdatedAt:   d.UpdatedAt,
+	}
+}
+
 // IndexingConfig returns indexing configuration for the project document.
 func (d *ProjectDocument) IndexingConfig() *indexerTypes.IndexingConfig {
 	if d == nil {

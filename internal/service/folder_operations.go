@@ -69,7 +69,7 @@ func (s *ProjectsService) CreateFolder(ctx context.Context, projectUID, name str
 
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionCreated,
-		Data:           *folder,
+		Data:           folder.IndexData(),
 		IndexingConfig: folder.IndexingConfig(),
 	}
 	s.publishIndexer(ctx, constants.IndexProjectFolderSubject, msg)
@@ -143,7 +143,7 @@ func (s *ProjectsService) UpdateFolder(ctx context.Context, projectUID, folderUI
 
 	msg := indexerTypes.IndexerMessageEnvelope{
 		Action:         indexerConstants.ActionUpdated,
-		Data:           *folder,
+		Data:           folder.IndexData(),
 		IndexingConfig: folder.IndexingConfig(),
 	}
 	s.publishIndexer(ctx, constants.IndexProjectFolderSubject, msg)
