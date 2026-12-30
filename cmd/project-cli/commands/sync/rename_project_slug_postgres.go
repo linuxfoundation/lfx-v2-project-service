@@ -101,7 +101,7 @@ func connectCommitteePostgres(ctx context.Context) (*pgCommitteeDB, error) {
 	}
 	// Name the target, never the credentials, so an operator can see which database
 	// auto mode picked up from the environment.
-	slog.InfoContext(ctx, "connected to the committee PostgreSQL database", "host", cfg.Host, "database", cfg.Database)
+	slog.InfoContext(ctx, "connected to the committee PostgreSQL database", "db_host", cfg.Host, "database", cfg.Database)
 	return &pgCommitteeDB{conn: conn}, nil
 }
 
